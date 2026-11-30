@@ -586,6 +586,7 @@ export const DeckView = ({
           strokes={drawing.drawings[index] ?? []}
           tool={drawing.on ? drawing.tool : undefined}
           colour={drawing.colour}
+          width={drawing.width}
           hidden={overview}
           onStrokes={strokes => drawing.setStrokes(index, strokes)}
         />

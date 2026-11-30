@@ -98,7 +98,7 @@ const pointer = (type: string, x: number, y: number, pointerType = 'mouse'): Eve
 };
 
 /** The overlay in a `.slides` box laid out 640×360 at the origin: half the slide's size. */
-const overlay = (tool: DrawingTool | undefined, initial: DrawingStroke[] = []) => {
+const overlay = (tool: DrawingTool | undefined, initial: DrawingStroke[] = [], width?: number) => {
   const slides = document.createElement('div');
   slides.className = 'slides';
   document.body.appendChild(slides);
@@ -111,6 +111,7 @@ const overlay = (tool: DrawingTool | undefined, initial: DrawingStroke[] = []) =
       strokes,
       tool,
       colour: '#0090ff',
+      width,
       onStrokes: next => {
         changes.push(next);
         setStrokes(next);
@@ -141,6 +142,16 @@ describe('the overlay', () => {
     expect(stroke.colour).toBe('#0090ff');
     expect(svg.querySelectorAll('path')).toHaveLength(1);
     expect(svg.getAttribute('viewBox')).toBe('0 0 1280 720');
+  });
+
+  it('draws a new stroke at the size chosen, earlier strokes keeping theirs', () => {
+    const { svg, changes } = overlay('pencil', [line('before', [[0, 0], [10, 10]], 4)], 14);
+    act(() => {
+      svg.dispatchEvent(pointer('pointerdown', 100, 100));
+      svg.dispatchEvent(pointer('pointerup', 100, 100));
+    });
+    expect(changes[0].map(stroke => stroke.width)).toEqual([4, 14]);
+    expect([...svg.querySelectorAll('path')].map(path => path.getAttribute('stroke-width'))).toEqual(['4', '14']);
   });
 
   it('removes the strokes the eraser touches', () => {
@@ -227,6 +238,19 @@ describe('the Draw button', () => {
     act(() => item('Eraser').click());
     expect(state()).toMatchObject({ tool: 'eraser', on: true });
     expect(button('Eraser')).toBeTruthy();
+  });
+
+  it('offers the pencil in S, M, L and XL, M at first; a size picked switches the pencil on', () => {
+    const { state } = control();
+    expect(state().width).toBe(4);
+    act(() => button('Drawing tools').click());
+    const sizes = ['S', 'M', 'L', 'XL'].map(name =>
+      [...document.querySelectorAll('[role="menuitemradio"]')].find(each => each.textContent?.trim() === name),
+    );
+    expect(sizes.every(Boolean)).toBe(true);
+    expect(sizes[1]?.getAttribute('aria-checked')).toBe('true');
+    act(() => (sizes[3] as HTMLElement).click());
+    expect(state()).toMatchObject({ width: 14, tool: 'pencil', on: true });
   });
 
   it('clears the slide, offered only once it has a drawing', () => {

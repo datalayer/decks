@@ -136,8 +136,9 @@ one, left in the catalog for the host to save otherwise).
 everybody who sees the button: it changes nothing saved. A split button
 (primer-addons' `SplitButton`): its main part switches the tool on and off,
 its caret picks **Pencil** (freehand, with the mouse, a pen or a finger) or
-**Eraser** (removes each line it touches, whole), a colour, or **Clear
-slide**. The `d` key switches it on and off too (listed in the deck's `?`
+**Eraser** (removes each line it touches, whole), a colour, the pencil's
+size — **S**, **M** (at first), **L** or **XL**, for the lines drawn next:
+each line keeps the size it was drawn with — or **Clear slide**. The `d` key switches it on and off too (listed in the deck's `?`
 help). The lines are an SVG over the slide, in the slide's coordinates, so
 they scale with it and are there when presenting; each slide keeps its own
 while the deck is open — leave a slide and come back, its drawing is back —
@@ -204,6 +205,26 @@ PDF, in light and dark, in the template's tokens.
     - { title: Template, highlight: true }
     - { title: Render, highlight: true }
     - { title: PDF }
+```
+
+### Slide summary
+
+A columns slide (`columns`, `two-columns`, `three-columns`) or a grid slide
+may end on a `summary`: one box under its columns or cells, spanning them
+(above a grid's footnote), the sentence the slide leaves behind. `text` is
+what it says; `variant` colours it from the deck's theme — `default` (the
+muted tone, when unsaid), `accent`, `success`, `warning` or `danger`.
+
+```yaml
+- type: grid
+  title: Three ways in
+  items:
+    - { title: Channels }
+    - { title: Agentic UI }
+    - { title: Artifacts }
+  summary:
+    text: One agent, every surface your team already uses.
+    variant: accent
 ```
 
 ### Notes, Play and Video

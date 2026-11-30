@@ -26,6 +26,7 @@ import { Box, SplitButton, type SplitButtonOption } from '@datalayer/primer-addo
 import {
   DRAWING_COLOURS,
   ERASER_RADIUS,
+  PENCIL_SIZES,
   PENCIL_WIDTH,
   eraseAt,
   pathOf,
@@ -44,12 +45,15 @@ export const EraserIcon = (): JSX.Element => (
   </svg>
 );
 
-/** The drawing of an open deck: the strokes per slide, the tool, whether it is on, the colour. */
+/** The drawing of an open deck: the strokes per slide, the tool, whether it is on, the colour and the pencil's width. */
 export type DeckDrawingState = {
   drawings: SlideDrawings;
   tool: DrawingTool;
   on: boolean;
   colour: string;
+  /** The pencil's width for the next strokes, in slide coordinates (`PENCIL_SIZES`). */
+  width: number;
+  setWidth: (width: number) => void;
   setTool: (tool: DrawingTool) => void;
   setOn: (on: boolean | ((on: boolean) => boolean)) => void;
   setColour: (colour: string) => void;
@@ -65,6 +69,7 @@ export const useDeckDrawing = (): DeckDrawingState => {
   const [tool, setTool] = useState<DrawingTool>('pencil');
   const [on, setOn] = useState(false);
   const [colour, setColour] = useState(DRAWING_COLOURS[0].value);
+  const [width, setWidth] = useState(PENCIL_WIDTH);
   const setStrokes = useCallback((index: number, strokes: readonly DrawingStroke[]) => {
     setDrawings(all => ({ ...all, [index]: strokes }));
   }, []);
@@ -74,15 +79,16 @@ export const useDeckDrawing = (): DeckDrawingState => {
       return rest;
     });
   }, []);
-  return { drawings, tool, on, colour, setTool, setOn, setColour, setStrokes, clear };
+  return { drawings, tool, on, colour, width, setWidth, setTool, setOn, setColour, setStrokes, clear };
 };
 
 const CLEAR = 'clear';
+const SIZE = 'size-';
 
 /**
  * The toolbar's drawing control: the main part switches the tool on and
- * off, the caret picks Pencil or Eraser (which switches it on), a colour, or
- * Clear slide.
+ * off, the caret picks Pencil or Eraser (which switches it on), a colour, the
+ * pencil's size (S, M, L, XL), or Clear slide.
  */
 export const DrawControl = ({
   drawing,
@@ -92,7 +98,7 @@ export const DrawControl = ({
   /** The slide on screen, 0-based: the one Clear slide clears. */
   index: number;
 }): JSX.Element => {
-  const { tool, on, colour, setTool, setOn, setColour, clear } = drawing;
+  const { tool, on, colour, width, setTool, setOn, setColour, setWidth, clear } = drawing;
   const empty = !(drawing.drawings[index]?.length);
   const options: SplitButtonOption[] = [
     { value: 'pencil', label: 'Pencil', icon: PencilIcon, description: 'Draw on the slide' },
@@ -106,6 +112,18 @@ export const DrawControl = ({
       action: true,
       selected: colour === each.value,
       group: 'Colour',
+    })),
+    ...PENCIL_SIZES.map(each => ({
+      value: `${SIZE}${each.value}`,
+      label: each.label,
+      leadingVisual: (
+        <Box as="span" display="inline-flex" width={16} alignItems="center" justifyContent="center">
+          <Box as="span" display="block" width={16} height={Math.max(1, Math.round(each.width / 2))} borderRadius={2} sx={{ bg: 'fg.default' }} />
+        </Box>
+      ),
+      action: true,
+      selected: width === each.width,
+      group: 'Size',
     })),
     {
       value: CLEAR,
@@ -135,6 +153,13 @@ export const DrawControl = ({
           clear(index);
           return;
         }
+        const size = PENCIL_SIZES.find(each => `${SIZE}${each.value}` === value);
+        if (size) {
+          setWidth(size.width);
+          setTool('pencil');
+          setOn(true);
+          return;
+        }
         setColour(value);
         setTool('pencil');
         setOn(true);
@@ -161,6 +186,7 @@ export const DrawingOverlay = ({
   strokes,
   tool,
   colour,
+  width = PENCIL_WIDTH,
   hidden = false,
   onStrokes,
 }: {
@@ -171,6 +197,8 @@ export const DrawingOverlay = ({
   /** The tool at work; none lets every click through. */
   tool?: DrawingTool;
   colour: string;
+  /** The pencil's width for a new stroke, in slide coordinates; each stroke keeps its own. */
+  width?: number;
   /** Not drawn at all: the overview shows every slide, not this one. */
   hidden?: boolean;
   onStrokes: (strokes: readonly DrawingStroke[]) => void;
@@ -178,8 +206,8 @@ export const DrawingOverlay = ({
   const svg = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<DrawingStroke | undefined>();
   // The latest of what the listeners read, without listening again on every stroke.
-  const latest = useRef({ strokes, onStrokes, colour, size });
-  latest.current = { strokes, onStrokes, colour, size };
+  const latest = useRef({ strokes, onStrokes, colour, width, size });
+  latest.current = { strokes, onStrokes, colour, width, size };
 
   useEffect(() => {
     const element = svg.current;
@@ -222,7 +250,7 @@ export const DrawingOverlay = ({
         erase([point]);
         return;
       }
-      drawing = { id: nextStrokeId(), colour: latest.current.colour, width: PENCIL_WIDTH, points: [point] };
+      drawing = { id: nextStrokeId(), colour: latest.current.colour, width: latest.current.width, points: [point] };
       setLive(drawing);
     };
     const move = (event: PointerEvent) => {

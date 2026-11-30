@@ -41,7 +41,15 @@ export const DRAWING_COLOURS: readonly { value: string; label: string }[] = [
   { value: '#ffb224', label: 'Amber' },
 ];
 
-/** The pencil's width, in slide coordinates. */
+/** The pencil's sizes: each stroke keeps the width it was drawn with. */
+export const PENCIL_SIZES: readonly { value: string; label: string; width: number }[] = [
+  { value: 's', label: 'S', width: 2 },
+  { value: 'm', label: 'M', width: 4 },
+  { value: 'l', label: 'L', width: 8 },
+  { value: 'xl', label: 'XL', width: 14 },
+];
+
+/** The pencil's width at first (M), in slide coordinates. */
 export const PENCIL_WIDTH = 4;
 
 /** How far around the eraser a stroke is touched, in slide coordinates. */
