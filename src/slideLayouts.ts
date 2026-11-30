@@ -469,6 +469,146 @@ export const convertSlide = (slide: SlideSpec, to: SlideType): SlideConversion =
   return { slide: { ...head, type: 'section', title } };
 };
 
+/** A grey frame for a picture layout the slide had no picture for: to replace in the specification. */
+export const PICTURE_PLACEHOLDER =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#88888844"/></svg>');
+
+/** What a forced switch fills in for a component layout the slide named none for. */
+export const COMPONENT_PLACEHOLDER = 'Placeholder';
+
+/** The keys whose strings are what a slide says, wherever they sit in it. */
+const TEXT_KEYS = new Set(['title', 'label', 'text', 'body', 'statement', 'quote', 'name', 'heading', 'content', 'detail', 'kicker', 'when', 'value', 'coreTitle', 'author', 'attribution', 'meta', 'cta', 'caption']);
+
+/** Every sentence a slide shows, title and subtitle apart, in reading order. */
+const linesOf = (slide: SlideSpec): string[] => {
+  const skip = new Set(['id', 'type', 'title', 'subtitle', 'notes', ...Object.keys(drawing(slide))]);
+  const lines: string[] = [];
+  const walk = (value: unknown, key?: string): void => {
+    if (typeof value === 'string') {
+      const text = value.trim();
+      if (text && (key === undefined || TEXT_KEYS.has(key)) && !/^(https?:|data:|\/)/.test(text)) {
+        lines.push(text);
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach(each => walk(each));
+    } else if (value && typeof value === 'object') {
+      for (const [inner, each] of Object.entries(value)) {
+        if (!['props', 'src', 'href', 'icon', 'component', 'layout'].includes(inner)) {
+          walk(each, inner);
+        }
+      }
+    }
+  };
+  for (const [key, value] of Object.entries(slide)) {
+    if (!skip.has(key)) {
+      walk(value, Array.isArray(value) ? undefined : key);
+    }
+  }
+  return [...new Set(lines)].slice(0, 12);
+};
+
+/** A switch to a layout: the slide in it, and what could not come along, when something could not. */
+export type SlideSwitch = { slide: SlideSpec; lost?: string };
+
+/**
+ * The slide in the layout `to`, always: what {@link convertSlide} carries when it
+ * can; else the title, the line under it and the slide's sentences poured into
+ * the new layout as far as it holds them, a placeholder where it needs what the
+ * slide does not have (a picture, a component), and `lost` saying what could
+ * not come along. Nothing is changed until the host applies it.
+ */
+export const switchSlide = (slide: SlideSpec, to: SlideType): SlideSwitch => {
+  const kept = convertSlide(slide, to);
+  if ('slide' in kept) {
+    return { slide: kept.slide };
+  }
+  if (!SLIDE_TYPES.includes(to)) {
+    return { slide, lost: kept.refused };
+  }
+  const content = contentOf(slide);
+  const head: SlideBase = {
+    ...drawing(slide),
+    ...(content.heading ? { title: content.heading } : {}),
+    ...(content.subtitle ? { subtitle: content.subtitle } : {}),
+  };
+  const lines = linesOf(slide);
+  const first = content.heading ?? lines[0] ?? 'Untitled';
+  const texts = lines.length ? lines : [first];
+  const splitInto = (count: number) =>
+    Array.from({ length: count }, (_, at) => {
+      const items = texts.filter((_, index) => index % count === at);
+      return { type: 'bullets' as const, items: items.length ? items : ['…'] };
+    });
+  let placeholder = false;
+  const made = ((): Record<string, unknown> => {
+    switch (to) {
+      case 'title':
+      case 'section':
+      case 'closing':
+        return { type: to, title: first };
+      case 'statement':
+        return { type: to, statement: texts[0] };
+      case 'quote':
+        return { type: to, quote: texts[0] };
+      case 'bullets':
+        return { type: to, items: texts };
+      case 'columns':
+      case 'two-columns':
+        return { type: to, columns: splitInto(2) };
+      case 'three-columns':
+        return { type: to, columns: splitInto(3) };
+      case 'metrics':
+        return { type: to, metrics: texts.slice(0, 4).map(label => ({ value: '—', label })) };
+      case 'artifact':
+        placeholder = true;
+        return { type: to, title: first, visual: { src: PICTURE_PLACEHOLDER, alt: 'A picture to add' }, items: texts };
+      case 'image':
+      case 'screenshot':
+        placeholder = true;
+        return { type: to, src: PICTURE_PLACEHOLDER, alt: first, caption: texts[0] };
+      case 'comparison':
+        return { type: to, columns: ['', 'Note'], rows: texts.map(label => ({ label, values: ['—'] })) };
+      case 'flow':
+        return { type: to, items: texts.slice(0, 6).map(title => ({ title })) };
+      case 'timeline':
+        return { type: to, items: texts.map((title, index) => ({ when: `Step ${index + 1}`, title })) };
+      case 'feature-showcase':
+        return {
+          type: to,
+          title: first,
+          coreTitle: first,
+          features: Array.from({ length: 5 }, (_, index) => ({ title: texts[index] ?? '…', status: '—' })),
+        };
+      case 'grid':
+        return { type: to, items: texts.slice(0, GRID_MAX_ITEMS).map(title => ({ title })) };
+      case 'chart':
+        placeholder = true;
+        return { type: to, series: texts.map(label => ({ label, value: 1 })) };
+      case 'logos':
+        return { type: to, logos: texts.map(name => ({ name })) };
+      case 'code':
+        return { type: to, code: texts.join('\n') };
+      case 'mermaid':
+        return {
+          type: to,
+          diagram: [
+            'flowchart LR',
+            ...texts.slice(0, 6).map((text, index) => `  n${index}["${text.replace(/"/g, "'")}"]`),
+            ...texts.slice(1, 6).map((_, index) => `  n${index} --> n${index + 1}`),
+          ].join('\n'),
+        };
+      case 'component':
+        placeholder = true;
+        return { type: to, component: slide.type === 'component' ? slide.component : COMPONENT_PLACEHOLDER };
+    }
+  })();
+  const lost = placeholder
+    ? `${kept.refused} A placeholder stands in for what the layout needs: replace it in the specification.`
+    : kept.refused;
+  return { slide: { ...head, ...made } as SlideSpec, lost };
+};
+
 /** Which layouts this slide can go to, and why not the others. */
 export const slideLayoutChoices = (
   slide: SlideSpec,

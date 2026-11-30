@@ -28,7 +28,7 @@ import { DECK_CONTROLS, READER_DECK_CONTROLS, parseDeckControls } from '../deckC
 import { AppearancePanel, LayoutPanel, TemplatePanel } from '../DeckPanels';
 import { DeckView, printAddressOf } from '../DeckView';
 import { stashDeckForPrint, stashedDeckForPrint } from '../printStash';
-import { convertSlide, slideLayoutChoices, slideLayouts } from '../slideLayouts';
+import { convertSlide, slideLayoutChoices, slideLayouts, switchSlide } from '../slideLayouts';
 import { SLIDE_TYPES } from '../slides';
 import { BLANK_FOOTER, applyTemplate, deckTemplates } from '../templates';
 import type { DeckSpec, SlideSpec } from '../types';
@@ -269,20 +269,42 @@ describe('layout', () => {
     });
   });
 
-  it('switches from the tiles, or says why not', () => {
+  it('applies any layout only on Apply, says what it loses first, and reverts', () => {
     const onChoose = vi.fn();
     const host = mount(
       createElement(LayoutPanel, { id: 'l', slide: bullets, number: 3, onChoose, onClose: () => undefined }),
     );
     expect(host.textContent).toContain('Slide 3');
     expect(host.querySelector('[data-layout="bullets"]')!.getAttribute('aria-pressed')).toBe('true');
-    act(() => host.querySelector<HTMLElement>('[data-layout="grid"]')!.click());
-    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ type: 'grid' }));
+    // No tile is disabled: one that loses content is marked, and chosen like any other.
+    expect(host.querySelector('[aria-disabled="true"]')).toBeNull();
     const title = host.querySelector<HTMLElement>('[data-layout="title"]')!;
-    expect(title.getAttribute('aria-disabled')).toBe('true');
+    expect(title.hasAttribute('data-layout-loses')).toBe(true);
     act(() => title.click());
-    expect(onChoose).toHaveBeenCalledTimes(1);
-    expect(host.querySelector('[role="status"]')!.textContent).toContain('no room');
+    // Chosen, not applied: the warning at the top says what is lost, with Apply and Revert.
+    expect(onChoose).not.toHaveBeenCalled();
+    const status = host.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('Some of it will be lost');
+    expect(status.textContent).toContain('no room');
+    // Revert drops the choice; nothing was changed.
+    act(() => host.querySelector<HTMLElement>('[data-layout-revert]')!.click());
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-layout-pending]')).toBeNull();
+    // A layout that keeps everything says so; Apply changes the slide.
+    act(() => host.querySelector<HTMLElement>('[data-layout="grid"]')!.click());
+    expect(status.textContent).toContain('Everything the slide says comes along.');
+    act(() => host.querySelector<HTMLElement>('[data-layout-apply]')!.click());
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ type: 'grid' }));
+  });
+
+  it('pours a slide into any layout, a placeholder where the layout needs what the slide lacks', () => {
+    for (const { type } of slideLayoutChoices(bullets)) {
+      const { slide, lost } = switchSlide(bullets, type);
+      expect(slide.type).toBe(type);
+      expect(validateDeck(deck([slide])).filter(issue => issue.severity !== 'warning')).toEqual([]);
+      if (lost) expect(typeof lost).toBe('string');
+    }
+    expect(switchSlide(bullets, 'image').lost).toContain('placeholder');
   });
 });
 

@@ -19,7 +19,7 @@
 
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Flash, FormControl, Heading, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
+import { Button, Flash, FormControl, Heading, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { XIcon } from '@primer/octicons-react';
 import {
@@ -29,7 +29,7 @@ import {
   type DeckAppearanceSource,
 } from './appearance';
 import { deckTemplates } from './templates';
-import { convertSlide, slideLayoutChoices } from './slideLayouts';
+import { slideLayoutChoices, switchSlide } from './slideLayouts';
 import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
@@ -339,9 +339,16 @@ type LayoutPanelProps = {
 };
 
 export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPanelProps): JSX.Element => {
-  const [said, setSaid] = useState<{ type: SlideType; text: string } | undefined>();
-  // Another slide: what was said was about the last one.
-  useEffect(() => setSaid(undefined), [slide]);
+  // The layout chosen and not applied yet: the slide it makes and what it loses (the user, 30 November 2026: any
+  // layout may be chosen, what is lost said at the top, nothing changed until Apply).
+  const [pending, setPending] = useState<{ type: SlideType; label: string; slide: SlideSpec; lost?: string } | undefined>();
+  // The slide as it was before the last Apply: Revert puts it back.
+  const [before, setBefore] = useState<{ slide: SlideSpec; applied: SlideSpec } | undefined>();
+  // Another slide, not the one just applied: what was pending or applied was about the last one.
+  useEffect(() => {
+    setPending(undefined);
+    setBefore(previous => (previous && previous.applied === slide ? previous : undefined));
+  }, [slide]);
   if (!slide) {
     return (
       <DeckSidePanel id={id} title="Layout" onClose={onClose}>
@@ -350,22 +357,65 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
     );
   }
   const choices = slideLayoutChoices(slide);
-  const choose = (type: SlideType) => {
+  const choose = (type: SlideType, label: string) => {
     if (type === slide.type) {
+      setPending(undefined);
       return;
     }
-    const result = convertSlide(slide, type);
-    if ('refused' in result) {
-      setSaid({ type, text: result.refused });
+    const switched = switchSlide(slide, type);
+    setPending({ type, label, ...switched });
+  };
+  const apply = () => {
+    if (!pending) {
       return;
     }
-    setSaid(undefined);
-    onChoose(result.slide);
+    setBefore({ slide, applied: pending.slide });
+    setPending(undefined);
+    onChoose(pending.slide);
+  };
+  const revert = () => {
+    if (pending) {
+      setPending(undefined);
+      return;
+    }
+    if (before) {
+      onChoose(before.slide);
+      setBefore(undefined);
+    }
   };
   return (
     <DeckSidePanel id={id} title="Layout" onClose={onClose}>
+      <Box role="status" aria-live="polite">
+        {pending ? (
+          <Flash variant={pending.lost ? 'warning' : 'default'} sx={{ fontSize: 1 }} data-layout-pending={pending.type}>
+            <Text as="p" sx={{ m: 0, fontWeight: 'semibold' }}>
+              Slide {number} as {pending.label}
+            </Text>
+            <Text as="p" sx={{ m: 0, mt: 1 }}>
+              {pending.lost ? `Some of it will be lost: ${pending.lost}` : 'Everything the slide says comes along.'}
+            </Text>
+            <Box display="flex" gap={2} mt={2}>
+              <Button size="small" variant="primary" onClick={apply} data-layout-apply="">
+                Apply
+              </Button>
+              <Button size="small" onClick={revert} data-layout-revert="">
+                Revert
+              </Button>
+            </Box>
+          </Flash>
+        ) : before ? (
+          <Flash variant="success" sx={{ fontSize: 1 }} data-layout-applied="">
+            <Text as="p" sx={{ m: 0 }}>Applied. Revert puts the slide back as it was.</Text>
+            <Box display="flex" gap={2} mt={2}>
+              <Button size="small" onClick={revert} data-layout-revert="">
+                Revert
+              </Button>
+            </Box>
+          </Flash>
+        ) : null}
+      </Box>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
-        Slide {number}: pick a layout, and what the slide says moves to it. A layout that cannot hold it says why.
+        Slide {number}: pick a layout, then Apply. A layout marked • cannot hold everything the slide says: what it loses is said first.
       </Text>
       <Box
         role="list"
@@ -375,44 +425,36 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
       >
         {choices.map(({ type, label, refused }) => {
           const current = type === slide.type;
+          const chosen = pending?.type === type;
           return (
             <Box role="listitem" key={type} minWidth={0}>
               <Card
                 as="button"
                 type="button"
-                aria-pressed={current}
-                aria-disabled={refused ? true : undefined}
-                aria-label={refused ? `${label} (cannot hold this slide)` : label}
+                aria-pressed={chosen || (current && !pending)}
+                aria-label={refused ? `${label} (loses some of this slide)` : label}
                 title={refused}
-                onClick={() => choose(type)}
+                onClick={() => choose(type, label)}
                 data-layout={type}
+                data-layout-loses={refused ? '' : undefined}
                 border
                 shadow="none"
-                selected={current}
-                interactive={!refused}
+                selected={chosen || (current && !pending)}
+                interactive
                 gap={1}
                 p={2}
                 width="100%"
-                sx={{
-                  font: 'inherit',
-                  color: refused ? 'fg.muted' : 'fg.default',
-                  opacity: refused ? 0.55 : 1,
-                  cursor: refused ? 'not-allowed' : 'pointer',
-                }}
+                sx={{ font: 'inherit', color: 'fg.default', cursor: 'pointer' }}
               >
                 <LayoutPicture type={type} />
-                <Text sx={{ fontSize: 0, textAlign: 'center' }}>{label}</Text>
+                <Text sx={{ fontSize: 0, textAlign: 'center' }}>
+                  {refused ? '• ' : ''}
+                  {label}
+                </Text>
               </Card>
             </Box>
           );
         })}
-      </Box>
-      <Box role="status" aria-live="polite">
-        {said && (
-          <Flash variant="warning" sx={{ fontSize: 1 }}>
-            {said.text}
-          </Flash>
-        )}
       </Box>
     </DeckSidePanel>
   );
