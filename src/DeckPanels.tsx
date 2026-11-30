@@ -423,7 +423,7 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onPreview, onClose }:
         ) : null}
       </Box>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
-        Slide {number}: pick a layout to see it on the slide, then Apply or Cancel. A layout marked • cannot hold everything the slide says: what it loses is said first.
+        Slide {number}: pick a layout to see it on the slide, then Apply or Cancel. What a layout cannot hold is said before you apply it.
       </Text>
       <Box
         role="list"
@@ -455,10 +455,7 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onPreview, onClose }:
                 sx={{ font: 'inherit', color: 'fg.default', cursor: 'pointer' }}
               >
                 <LayoutPicture type={type} />
-                <Text sx={{ fontSize: 0, textAlign: 'center' }}>
-                  {refused ? '• ' : ''}
-                  {label}
-                </Text>
+                <Text sx={{ fontSize: 0, textAlign: 'center' }}>{label}</Text>
               </Card>
             </Box>
           );
