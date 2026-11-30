@@ -14,6 +14,7 @@
 
 import type { JSX } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import {
@@ -51,6 +52,14 @@ import {
 import { DECK_CONTROLS, type DeckControl } from './deckControls';
 import { AppearancePanel, LayoutPanel, TemplatePanel, deckPanelId, type DeckPanel } from './DeckPanels';
 import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
+import { inDeckChrome } from './deckChrome';
+import {
+  PresentMenu,
+  useEscapeKept,
+  usePresentingPortalRoot,
+  type PresentMenuItem,
+  type PresentMenuPosition,
+} from './PresentMenu';
 import { stashDeckForPrint } from './printStash';
 import { applyTemplate } from './templates';
 import type { DeckSpec, SlideSpec } from './types';
@@ -272,8 +281,8 @@ export const DeckView = ({
   // focus back when it closes.
   const panelBase = useId();
   const [panel, setPanel] = useState<DeckPanel | undefined>();
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const togglePanel = (next: DeckPanel, button: HTMLButtonElement) => {
+  const opener = useRef<HTMLElement | null>(null);
+  const togglePanel = (next: DeckPanel, button: HTMLElement | null) => {
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
@@ -402,6 +411,82 @@ export const DeckView = ({
     stashDeckForPrint(printPath, spec);
     window.open(printAddressOf(printPath, inForce), '_blank', 'noopener');
   };
+
+  // Presenting, a right-click on the deck opens its actions at the pointer
+  // (the user, 30 November 2026): fullscreen shows the deck alone, and the
+  // toolbar is out of sight. Reading in the page, the browser keeps its menu.
+  const [menu, setMenu] = useState<PresentMenuPosition | undefined>();
+  usePresentingPortalRoot(deckElement, full);
+  // A panel open over the presented deck keeps Escape too (see useEscapeKept).
+  useEscapeKept(full && Boolean(panel));
+  useEffect(() => {
+    if (!full) {
+      setMenu(undefined);
+    }
+  }, [full]);
+  useEffect(() => {
+    if (!deckElement || !full) {
+      return undefined;
+    }
+    const onContextMenu = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      // A field keeps the browser's menu (copy, paste); the overlay and the
+      // panels open nothing more (the overlay refuses the browser's itself).
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+        return;
+      }
+      if (inDeckChrome(target)) {
+        return;
+      }
+      event.preventDefault();
+      // A long press of a finger or a pen while drawing is part of the line.
+      const type = (event as Partial<PointerEvent>).pointerType;
+      if (drawingRef.current.on && type && type !== 'mouse') {
+        return;
+      }
+      const rect = deckElement.getBoundingClientRect();
+      setMenu({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    };
+    deckElement.addEventListener('contextmenu', onContextMenu);
+    return () => deckElement.removeEventListener('contextmenu', onContextMenu);
+  }, [deckElement, full]);
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  // The overlay's actions: the toolbar's, as the host allows them, in its order.
+  const openPanel = (name: DeckPanel) => {
+    // Opened from the overlay: no button to give the focus back to.
+    opener.current = null;
+    setPanel(name);
+  };
+  const menuItems: PresentMenuItem[] = [
+    ...(shows('notes')
+      ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
+      : []),
+    ...(shows('pdf') && printPath
+      ? [{ id: 'pdf', group: 'deck', label: 'Download PDF', icon: DownloadIcon, onSelect: onPdf }]
+      : []),
+    ...(shows('play') && narrator
+      ? playing || paused
+        ? [
+            { id: 'play', group: 'deck', label: paused ? 'Resume' : 'Pause', icon: paused ? PlayIcon : PauseIcon, onSelect: paused ? playback.resume : playback.pause },
+            { id: 'stop', group: 'deck', label: 'Stop', icon: SquareFillIcon, onSelect: playback.stop },
+          ]
+        : [{ id: 'play', group: 'deck', label: 'Play', icon: PlayIcon, disabled: making, onSelect: onPlay }]
+      : []),
+    ...(shows('video') && narrator?.synthesize
+      ? [{ id: 'video', group: 'deck', label: publisher?.label ?? 'Video', icon: VideoIcon, disabled: making || playing || paused, onSelect: onVideo }]
+      : []),
+    ...(offers('appearance')
+      ? [{ id: 'appearance', group: 'panels', label: 'Appearance', icon: PaintbrushIcon, active: panel === 'appearance', onSelect: () => openPanel('appearance') }]
+      : []),
+    ...(offers('template')
+      ? [{ id: 'template', group: 'panels', label: 'Template', icon: ProjectTemplateIcon, active: panel === 'template', onSelect: () => openPanel('template') }]
+      : []),
+    ...(offers('layout')
+      ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
+      : []),
+    { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
+  ];
+
   const panelButton = (name: DeckPanel, label: string, icon: typeof NoteIcon) => (
     <Button
       leadingVisual={icon}
@@ -412,6 +497,42 @@ export const DeckView = ({
       {label}
     </Button>
   );
+
+  // The open panel: beside the deck in the page, over its right edge when
+  // presenting — fullscreen shows the deck alone.
+  const panelContent = panel ? (
+    <>
+      {panel === 'appearance' && (
+        <AppearancePanel
+          id={deckPanelId(panelBase, 'appearance')}
+          spec={spec}
+          choice={appearance}
+          owner={owner}
+          current={inForce}
+          onChoose={chooseAppearance}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'template' && owner && (
+        <TemplatePanel
+          id={deckPanelId(panelBase, 'template')}
+          spec={spec}
+          onChoose={chooseTemplate}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'layout' && owner && (
+        <LayoutPanel
+          id={deckPanelId(panelBase, 'layout')}
+          slide={spec.slides[index]}
+          number={index + 1}
+          onChoose={chooseLayout}
+          onPreview={tried => setPreview(tried ? { index, slide: tried } : undefined)}
+          onClose={closePanel}
+        />
+      )}
+    </>
+  ) : null;
 
   const changed = useCallback(
     (next: number) => {
@@ -556,39 +677,49 @@ export const DeckView = ({
               slide={preview ? preview.index + 1 : slide}
               onSlideChange={changed}
             />
+            {/* Presenting: the open panel over the deck's right edge, in the
+                deck's theme, its keys and swipes its own. */}
+            {full &&
+              deckElement &&
+              panelContent &&
+              createPortal(
+                <Box
+                  className="dla-deck-present-panel"
+                  data-deck-chrome=""
+                  data-prevent-swipe=""
+                  sx={{
+                    position: 'absolute',
+                    top: 3,
+                    right: 3,
+                    width: 320,
+                    maxWidth: 'calc(100% - 32px)',
+                    maxHeight: 'calc(100% - 32px)',
+                    overflowY: 'auto',
+                    zIndex: 50,
+                    textAlign: 'left',
+                    bg: 'canvas.default',
+                    borderRadius: 2,
+                  }}
+                >
+                  {panelContent}
+                </Box>,
+                deckElement,
+              )}
+            {full && deckElement && menu && (
+              <PresentMenu
+                at={menu}
+                container={deckElement}
+                items={menuItems}
+                drawAfter="deck"
+                draw={draws ? <DrawControl drawing={drawing} index={index} onDone={closeMenu} /> : undefined}
+                onClose={closeMenu}
+              />
+            )}
           </DeckThemeScope>
         </Box>
-        {panel && (
+        {panel && !full && (
           <Box flex="0 0 320px" width={['100%', '100%', 320]} maxWidth="100%">
-            {panel === 'appearance' && (
-              <AppearancePanel
-                id={deckPanelId(panelBase, 'appearance')}
-                spec={spec}
-                choice={appearance}
-                owner={owner}
-                current={inForce}
-                onChoose={chooseAppearance}
-                onClose={closePanel}
-              />
-            )}
-            {panel === 'template' && owner && (
-              <TemplatePanel
-                id={deckPanelId(panelBase, 'template')}
-                spec={spec}
-                onChoose={chooseTemplate}
-                onClose={closePanel}
-              />
-            )}
-            {panel === 'layout' && owner && (
-              <LayoutPanel
-                id={deckPanelId(panelBase, 'layout')}
-                slide={spec.slides[index]}
-                number={index + 1}
-                onChoose={chooseLayout}
-                onPreview={tried => setPreview(tried ? { index, slide: tried } : undefined)}
-                onClose={closePanel}
-              />
-            )}
+            {panelContent}
           </Box>
         )}
       </Box>
@@ -597,7 +728,8 @@ export const DeckView = ({
           target={slidesElement}
           size={slideSize}
           strokes={drawing.drawings[index] ?? []}
-          tool={drawing.on ? drawing.tool : undefined}
+          // None while the overlay is open: the click that closes it draws nothing.
+          tool={drawing.on && !menu ? drawing.tool : undefined}
           colour={drawing.colour}
           width={drawing.width}
           hidden={overview}
@@ -623,7 +755,7 @@ export const DeckView = ({
             <strong>d</strong> draw ·{' '}
           </>
         ) : null}
-        <strong>?</strong> help · PDF: “Save as
+        <strong>?</strong> help · right-click when presenting: the buttons · PDF: “Save as
         PDF” in the print dialog
         {narrator ? ' · Play reads the notes aloud (space pauses, Esc stops)' : null}
         {narrator?.synthesize ? ' · Video records it' : null}

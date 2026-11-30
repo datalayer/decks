@@ -146,6 +146,23 @@ and none of it goes into the spec, the PDF or the video. With the tool off
 the drawing stays on screen and every click goes through to the slide; the
 overview hides it.
 
+**Presenting: right-click for the buttons** — fullscreen shows the deck
+alone, so a right-click on it opens the toolbar's actions in an overlay at the
+pointer: Notes, Download PDF, Play (Pause, Resume, Stop), Video, the Draw
+split button, Appearance, Template and Layout — the ones `controls` names,
+Template and Layout for the owner only — and **Exit fullscreen**. It is drawn
+inside the fullscreen deck and in the deck's theme; Primer's overlays (the
+Draw menu among them) open there too while presenting, and a panel opened
+from it shows over the deck's right edge. The keyboard: the focus goes into
+it, the arrows, Home, End and Tab move between its items, Enter runs one,
+Escape closes it and gives the focus back (Chromium keeps Escape from also
+leaving fullscreen while it is open; other browsers leave). A click outside
+closes it, and so does running an action. In the page, a right-click is the
+browser's own menu. With the pencil on, a right-click opens the overlay and
+draws nothing (nor does Control-click, the Mac's right-click). The keys
+pressed in what is drawn over the deck (`data-deck-chrome`: the overlay, a
+panel) are left alone by Reveal.
+
 **Appearance** — the theme and colour mode of the whole deck: *Follow the
 site* (the theme and mode the reader picked for the site), *As the deck was
 made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody

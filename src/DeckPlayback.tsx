@@ -27,6 +27,7 @@ import { useCallback, useEffect, useReducer } from 'react';
 import { createPortal } from 'react-dom';
 import { Card } from '@datalayer/primer-addons';
 import type { RevealApi } from 'reveal.js';
+import { inDeckChrome } from './deckChrome';
 import type { DeckNarrator } from './host';
 import {
   IDLE,
@@ -132,7 +133,8 @@ export const useDeckPlayback = (
     }
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+      // A field's keys, and the chrome drawn over the deck's (the presenting overlay, a panel).
+      if ((target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) || inDeckChrome(target)) {
         return;
       }
       if (event.key === ' ' || event.key === 'Spacebar') {

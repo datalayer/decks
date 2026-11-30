@@ -93,10 +93,13 @@ const SIZE = 'size-';
 export const DrawControl = ({
   drawing,
   index,
+  onDone,
 }: {
   drawing: DeckDrawingState;
   /** The slide on screen, 0-based: the one Clear slide clears. */
   index: number;
+  /** After any of its actions: the presenting overlay closes on it. */
+  onDone?: () => void;
 }): JSX.Element => {
   const { tool, on, colour, width, setTool, setOn, setColour, setWidth, clear } = drawing;
   const empty = !(drawing.drawings[index]?.length);
@@ -143,12 +146,17 @@ export const DrawControl = ({
       value={tool}
       pressed={on}
       variant={on ? 'primary' : 'default'}
-      onRun={() => setOn(current => !current)}
+      onRun={() => {
+        setOn(current => !current);
+        onDone?.();
+      }}
       onChange={next => {
         setTool(next as DrawingTool);
         setOn(true);
+        onDone?.();
       }}
       onSelect={value => {
+        onDone?.();
         if (value === CLEAR) {
           clear(index);
           return;
@@ -237,7 +245,9 @@ export const DrawingOverlay = ({
       }
     };
     const down = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) {
+      // The left button only, and not with Control: on a Mac, Control-click
+      // is the right-click, which opens the presenting overlay, not a line.
+      if (event.pointerType === 'mouse' && (event.button !== 0 || event.ctrlKey)) {
         return;
       }
       keep(event);
@@ -284,6 +294,29 @@ export const DrawingOverlay = ({
         latest.current.onStrokes(next);
       }
     };
+    // A right-click in the middle of a line (the right button pressed while
+    // the left draws) drops that line: a right-click never leaves a stroke.
+    // A long press of a finger or a pen is part of what it draws.
+    const dropped = (event: MouseEvent) => {
+      const type = (event as Partial<PointerEvent>).pointerType;
+      if (type && type !== 'mouse') {
+        return;
+      }
+      if (pointer !== undefined) {
+        try {
+          element.releasePointerCapture?.(pointer);
+        } catch {
+          // Already released: the pointer is gone.
+        }
+      }
+      pointer = undefined;
+      last = undefined;
+      if (drawing) {
+        drawing = undefined;
+        setLive(undefined);
+      }
+    };
+    element.addEventListener('contextmenu', dropped);
     element.addEventListener('pointerdown', down);
     element.addEventListener('pointermove', move);
     element.addEventListener('pointerup', up);
@@ -292,6 +325,7 @@ export const DrawingOverlay = ({
       element.addEventListener(name, keep, { passive: true });
     }
     return () => {
+      element.removeEventListener('contextmenu', dropped);
       element.removeEventListener('pointerdown', down);
       element.removeEventListener('pointermove', move);
       element.removeEventListener('pointerup', up);

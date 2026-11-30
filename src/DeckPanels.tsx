@@ -70,6 +70,8 @@ export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps):
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-deck-panel=""
+      // Its keys are its own, not the deck's (see deckChrome).
+      data-deck-chrome=""
       border
       shadow="none"
       p={3}
