@@ -264,8 +264,12 @@ export const DeckView = ({
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
+  // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
+  // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
+  const [preview, setPreview] = useState<{ index: number; slide: SlideSpec } | undefined>();
   const closePanel = useCallback(() => {
     setPanel(undefined);
+    setPreview(undefined);
     opener.current?.focus();
   }, []);
 
@@ -285,6 +289,13 @@ export const DeckView = ({
       setIndex(Math.min(spec.slides.length - 1, Math.max(0, slide - 1)));
     }
   }, [slide, spec.slides.length]);
+  // Another slide: the layout tried was the last one's.
+  useEffect(() => {
+    setPreview(current => (current && current.index !== index ? undefined : current));
+  }, [index]);
+  const shown: DeckSpec = preview
+    ? { ...spec, slides: spec.slides.map((each, position) => (position === preview.index ? preview.slide : each)) }
+    : spec;
 
   const [notesShown, setNotesShown] = useState(false);
   const narrator = useDecksNarrator();
@@ -482,11 +493,12 @@ export const DeckView = ({
       >
         <Box flex="1 1 auto" minWidth={0} width="100%">
           <DeckRenderer
-            spec={spec}
+            spec={shown}
             deckRef={onDeck}
             frameRef={frame}
             chrome={chrome}
-            slide={slide}
+            // Held on the slide being tried while a layout is previewed.
+            slide={preview ? preview.index + 1 : slide}
             onSlideChange={changed}
           />
         </Box>
@@ -517,6 +529,7 @@ export const DeckView = ({
                 slide={spec.slides[index]}
                 number={index + 1}
                 onChoose={chooseLayout}
+                onPreview={tried => setPreview(tried ? { index, slide: tried } : undefined)}
                 onClose={closePanel}
               />
             )}

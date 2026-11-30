@@ -335,10 +335,12 @@ type LayoutPanelProps = {
   /** The current slide, 1-based, for the panel to say which. */
   number: number;
   onChoose: (slide: SlideSpec) => void;
+  /** The slide a chosen layout makes, shown in place until Apply or Cancel; `undefined` to show the slide again. */
+  onPreview?: (slide: SlideSpec | undefined) => void;
   onClose: () => void;
 };
 
-export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPanelProps): JSX.Element => {
+export const LayoutPanel = ({ id, slide, number, onChoose, onPreview, onClose }: LayoutPanelProps): JSX.Element => {
   // The layout chosen and not applied yet: the slide it makes and what it loses (the user, 30 November 2026: any
   // layout may be chosen, what is lost said at the top, nothing changed until Apply).
   const [pending, setPending] = useState<{ type: SlideType; label: string; slide: SlideSpec; lost?: string } | undefined>();
@@ -360,10 +362,13 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
   const choose = (type: SlideType, label: string) => {
     if (type === slide.type) {
       setPending(undefined);
+      onPreview?.(undefined);
       return;
     }
     const switched = switchSlide(slide, type);
     setPending({ type, label, ...switched });
+    // Shown at once, to see before applying (the user, 30 November 2026).
+    onPreview?.(switched.slide);
   };
   const apply = () => {
     if (!pending) {
@@ -371,11 +376,14 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
     }
     setBefore({ slide, applied: pending.slide });
     setPending(undefined);
+    onPreview?.(undefined);
     onChoose(pending.slide);
   };
   const revert = () => {
     if (pending) {
+      // Cancel: the slide as it was, on screen again.
       setPending(undefined);
+      onPreview?.(undefined);
       return;
     }
     if (before) {
@@ -398,8 +406,8 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
               <Button size="small" variant="primary" onClick={apply} data-layout-apply="">
                 Apply
               </Button>
-              <Button size="small" onClick={revert} data-layout-revert="">
-                Revert
+              <Button size="small" onClick={revert} data-layout-cancel="">
+                Cancel
               </Button>
             </Box>
           </Flash>
@@ -415,7 +423,7 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPane
         ) : null}
       </Box>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
-        Slide {number}: pick a layout, then Apply. A layout marked • cannot hold everything the slide says: what it loses is said first.
+        Slide {number}: pick a layout to see it on the slide, then Apply or Cancel. A layout marked • cannot hold everything the slide says: what it loses is said first.
       </Text>
       <Box
         role="list"

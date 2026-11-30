@@ -269,10 +269,11 @@ describe('layout', () => {
     });
   });
 
-  it('applies any layout only on Apply, says what it loses first, and reverts', () => {
+  it('previews any layout on the slide, applies it only on Apply, says what it loses first, and cancels', () => {
     const onChoose = vi.fn();
+    const onPreview = vi.fn();
     const host = mount(
-      createElement(LayoutPanel, { id: 'l', slide: bullets, number: 3, onChoose, onClose: () => undefined }),
+      createElement(LayoutPanel, { id: 'l', slide: bullets, number: 3, onChoose, onPreview, onClose: () => undefined }),
     );
     expect(host.textContent).toContain('Slide 3');
     expect(host.querySelector('[data-layout="bullets"]')!.getAttribute('aria-pressed')).toBe('true');
@@ -281,13 +282,15 @@ describe('layout', () => {
     const title = host.querySelector<HTMLElement>('[data-layout="title"]')!;
     expect(title.hasAttribute('data-layout-loses')).toBe(true);
     act(() => title.click());
-    // Chosen, not applied: the warning at the top says what is lost, with Apply and Revert.
+    // Chosen, not applied: shown on the slide at once, the warning at the top says what is lost, with Apply and Cancel.
+    expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'title' }));
     expect(onChoose).not.toHaveBeenCalled();
     const status = host.querySelector('[role="status"]')!;
     expect(status.textContent).toContain('Some of it will be lost');
     expect(status.textContent).toContain('no room');
-    // Revert drops the choice; nothing was changed.
-    act(() => host.querySelector<HTMLElement>('[data-layout-revert]')!.click());
+    // Cancel drops the choice and shows the slide as it was; nothing was changed.
+    act(() => host.querySelector<HTMLElement>('[data-layout-cancel]')!.click());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
     expect(onChoose).not.toHaveBeenCalled();
     expect(host.querySelector('[data-layout-pending]')).toBeNull();
     // A layout that keeps everything says so; Apply changes the slide.
@@ -295,6 +298,9 @@ describe('layout', () => {
     expect(status.textContent).toContain('Everything the slide says comes along.');
     act(() => host.querySelector<HTMLElement>('[data-layout-apply]')!.click());
     expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ type: 'grid' }));
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+    // Applied: Revert puts the slide back as it was.
+    expect(host.querySelector('[data-layout-applied]')).not.toBeNull();
   });
 
   it('pours a slide into any layout, a placeholder where the layout needs what the slide lacks', () => {
