@@ -30,14 +30,12 @@ import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
 import { useDecksHost, useDecksNarrator, useDecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
-import { SILENT_SLIDE_MS } from './narration';
 import {
   DeckVideoPanel,
   useDeckVideo,
   type DeckVideoPublisher,
 } from './video/DeckVideoPanel';
 
-const SILENT_SECONDS = Math.round(SILENT_SLIDE_MS / 1000);
 import { getDeckThemeOverride, setDeckThemeOverride } from './deckThemeOverride';
 import type { DeckSpec } from './types';
 
@@ -396,25 +394,13 @@ export const DeckView = ({
         />
       )}
 
+      {/* The keys in one short line (shortened 30 November 2026); ? lists the rest. */}
       <Text sx={{ color: 'fg.muted', fontSize: 0, textAlign: 'center' }}>
-        Click the deck to steer it, then arrow keys or space to move ·{' '}
-        <strong>f</strong> or Present for fullscreen · <strong>o</strong> for the
-        overview · <strong>?</strong> for the rest · Download PDF opens the print
-        dialog, where “Save as PDF” keeps the text and the links · Notes shows the
-        speaker notes{narrator ? (
-          <>
-            {' '}
-            · Play reads them aloud, slide after slide, as captions (space pauses,
-            Escape stops; a slide without notes stays {SILENT_SECONDS} seconds)
-          </>
-        ) : null}
-        {narrator?.synthesize ? (
-          <>
-            {' '}
-            · Video records the same, voice and captions, as a video file with its
-            captions file (in real time)
-          </>
-        ) : null}
+        Click, then ← → or space · <strong>f</strong> fullscreen ·{' '}
+        <strong>o</strong> overview · <strong>?</strong> help · PDF: “Save as
+        PDF” in the print dialog
+        {narrator ? ' · Play reads the notes aloud (space pauses, Esc stops)' : null}
+        {narrator?.synthesize ? ' · Video records it' : null}
       </Text>
     </Box>
   );
