@@ -1733,3 +1733,22 @@ html.reveal-print .dla-deck {
   margin: 0;
   padding-left: 18px;
 }
+
+/* A slide's summary: one box under its columns or grid, spanning them, coloured by its variant. */
+.dla-deck .dla-summary {
+  --dla-summary-color: var(--dla-deck-muted);
+  margin: 0.9em 0 0;
+  padding: 0.65em 1em;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dla-summary-color) 45%, transparent);
+  border-left-width: 6px;
+  background: color-mix(in srgb, var(--dla-summary-color) 12%, var(--dla-deck-surface));
+  color: var(--dla-deck-foreground);
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dla-deck .dla-summary--accent { --dla-summary-color: var(--dla-deck-accent); }
+.dla-deck .dla-summary--success { --dla-summary-color: var(--dla-deck-success); }
+.dla-deck .dla-summary--warning { --dla-summary-color: var(--dla-deck-warning, #d29922); }
+.dla-deck .dla-summary--danger { --dla-summary-color: var(--dla-deck-danger); }

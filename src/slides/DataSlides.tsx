@@ -4,6 +4,7 @@
  * Datalayer License
  */
 
+import { SlideSummary } from './SlideSummary';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { inline } from '../inline';
@@ -201,6 +202,7 @@ export const GridSlide = ({
           );
         })}
       </ul>
+      <SlideSummary summary={slide.summary} />
       {slide.footnote && <p className="dla-grid-footnote">{inline(slide.footnote)}</p>}
     </SlideFrame>
   );

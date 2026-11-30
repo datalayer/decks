@@ -238,8 +238,23 @@ export type BulletsSlideSpec = SlideBase & {
   icon?: BulletIcon;
 };
 
+/** How a slide's summary reads: its colour, from the deck's theme. */
+export type SlideSummaryVariant = 'default' | 'accent' | 'success' | 'warning' | 'danger';
+
+/**
+ * A summary under a slide's columns or grid, spanning them: the one sentence the
+ * slide leaves behind, in a box coloured by its variant.
+ */
+export type SlideSummarySpec = {
+  text: string;
+  /** `default` when unsaid. */
+  variant?: SlideSummaryVariant;
+};
+
 export type ColumnsSlideSpec = SlideBase & {
   type: 'columns' | 'two-columns' | 'three-columns';
+  /** A box under the columns, spanning them. */
+  summary?: SlideSummarySpec;
   /** The columns, in reading order. */
   columns?: ColumnSpec[];
   /** The two-column spelling, which reads better for exactly two. */
@@ -332,6 +347,8 @@ export type FeatureShowcaseSlideSpec = SlideBase & {
  */
 export type GridSlideSpec = SlideBase & {
   type: 'grid';
+  /** A box under the cells, spanning them, above the footnote. */
+  summary?: SlideSummarySpec;
   /** Cells across; defaults to as many as fit the items in up to five. */
   columns?: number;
   items: GridItemSpec[];
