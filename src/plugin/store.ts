@@ -32,6 +32,8 @@ import {
   type DeckEntry,
 } from '../registry/catalog';
 import type { DeckSpec, SlideSpec } from '../types';
+import { DECK_CONTROLS, type DeckControl } from '../deckControls';
+import { stashDeckForPrint } from '../printStash';
 import { validateDeck, type DeckIssue } from '../validation';
 
 export type DecksState = {
@@ -64,9 +66,30 @@ export type DecksState = {
    * that only cleared a selection already clear had nothing for it to follow.
    */
   revealed: number;
+  /**
+   * The buttons above the open deck (`DeckView`'s `controls`): every one
+   * unless the host says otherwise (`configureDeckControls`).
+   */
+  controls: readonly DeckControl[];
+  /**
+   * Whether the open deck is the reader's to change: *Appearance* then saves
+   * into its spec, and *Template* and *Layout* are offered, through
+   * `replaceDeck` — which saves to the backend when there is one, and leaves
+   * the catalog's copy changed for the host to save otherwise. False unless
+   * the host says (`configureDeckControls`): a reader's *Appearance* is kept
+   * in their browser and the deck is not changed.
+   */
+  editable: boolean;
 };
 
-const FIRST_FRAME: DecksState = { slide: 1, creating: false, revealed: 0, canManage: true };
+const FIRST_FRAME: DecksState = {
+  slide: 1,
+  creating: false,
+  revealed: 0,
+  canManage: true,
+  controls: DECK_CONTROLS,
+  editable: false,
+};
 
 let state: DecksState = FIRST_FRAME;
 
@@ -151,6 +174,26 @@ export const configureDecksManagement = (allowed: boolean): void => {
   set(
     allowed ? { canManage: true } : { canManage: false, renaming: undefined, deleting: undefined },
   );
+};
+
+/**
+ * Say which buttons the open deck shows, and whether it is the reader's to
+ * change (see `DecksState.controls` and `editable`). A host calls it when it
+ * knows who is reading — Decker with every control and `editable`, a
+ * visitors' page with `READER_DECK_CONTROLS`.
+ */
+export const configureDeckControls = (
+  controls: readonly DeckControl[],
+  options: { editable: boolean },
+): void => {
+  if (
+    state.editable === options.editable &&
+    state.controls.length === controls.length &&
+    state.controls.every((control, index) => control === controls[index])
+  ) {
+    return;
+  }
+  set({ controls: [...controls], editable: options.editable });
 };
 
 /** For tests: back to the first frame. */
@@ -686,6 +729,8 @@ export const printOpenDeck = (): { path: string; opened: boolean } | undefined =
     return undefined;
   }
   const path = deckPrintPath(entry);
+  // The deck as it is here, for a tab that would not find it in its catalog.
+  stashDeckForPrint(path, entry.spec);
   const opened = window.open(path, '_blank', 'noopener') !== null;
   return { path, opened };
 };

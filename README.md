@@ -78,7 +78,8 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 ```
 
 - **`@datalayer/decks`** — the engine: types, `validateDeck`, the slide
-  library, the templates (`datalayer`, `datalayer-brand`, `datalayer-ink`),
+  library, the templates (`datalayer`, `datalayer-brand`, `datalayer-ink`,
+  `blank`),
   `DeckRenderer`, `DeckView`, `DeckPrintView`, `DeckAccess`, and two
   registries the host fills — the deck catalog (`registerDecks`) and the
   components a spec may name (`registerDeckComponents`).
@@ -101,6 +102,96 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
+
+### The buttons above a deck
+
+`DeckView` draws the deck's title and up to eight buttons, in this order:
+**Notes**, **Download PDF**, **Play**, **Video**, **Present**, and three that
+open a side panel beside the deck (under it on a narrow screen):
+**Appearance**, **Template** and **Layout**. One prop says which:
+
+```tsx
+<DeckView spec={spec} controls={['notes', 'pdf', 'present', 'appearance']} />
+```
+
+- `controls` — the buttons to show, in any order (they keep the toolbar's);
+  all eight when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Template and Layout. `parseDeckControls("notes,pdf")` reads a
+  comma-separated list (a docs attribute), refusing an unknown name.
+- A button named still needs what it works with: **Download PDF** a
+  `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
+  **Template** and **Layout** an `onSpecChange` — they change the deck, so
+  they are offered to its owner only.
+- `onSpecChange(spec)` — the deck is the reader's to change: the three panels
+  hand the changed spec to the host, which shows it and saves it.
+- `deckKey` — the deck's identity, under which a reader's own Appearance
+  choice is kept in their browser.
+
+In the plugin, the host says it once for the open deck:
+`configureDeckControls(controls, { editable })`. `editable` routes the
+panels' changes through `replaceDeck` (saved by the backend when there is
+one, left in the catalog for the host to save otherwise).
+
+**Appearance** — the theme and colour mode of the whole deck: *Follow the
+site* (the theme and mode the reader picked for the site), *As the deck was
+made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody
+chose), or a theme and mode picked in the panel. The deck's owner saves the
+choice into the spec (`deck.theme`, `deck.colorMode`); a reader keeps it in
+this browser's local storage, per deck, and the deck is not changed. It
+applies to the whole page, through `deckThemeOverride`, and the PDF is
+printed in it.
+
+**Template** — the template of the whole deck (`deck.template`), from the
+registered ones: Datalayer, Datalayer Brand, Datalayer Ink and **Blank**,
+plain slides in the theme in force with no footer, logo or slide numbers.
+Choosing Blank also takes the spec's own `deck.footer` settings out.
+
+**Layout** — the current slide's layout, among every slide type of the
+library, drawn as small picture tiles. What the slide says moves to the new
+layout, or the panel says in a sentence why it cannot:
+
+- always kept: the slide's `title`, `subtitle` and `notes`, and how it is
+  drawn (`background`, `backdrop`, `transition`, `footer`, `fragments`…);
+- lists (bullets, columns, grid, metrics, timeline, flow) become one another
+  item for item: a column is a heading and its text, a metric a value and a
+  label (so metrics need both), a timeline's date, a flow step's label and a
+  grid cell's kicker are the same thing (a list without one puts it before
+  the title), and going to bullets an item becomes one line,
+  `title — body`. Only a grid keeps links; icons, `current` and
+  `highlight` are dropped. Two columns take exactly two items, three
+  columns three, a grid at most twelve;
+- a statement and a quote become each other, or a one-item list;
+- a title, section or closing slide is a title and a line under it;
+- a slide whose content only its own layout draws (an image, a screenshot,
+  an artifact, a table, a chart, logos, code, a diagram, the feature
+  showcase, a component) is refused, and so is going to one of those.
+
+Each panel is a primer-addons `Card` beside the deck, framed like the
+speaker notes; it takes the focus when it opens, Escape closes it and gives
+the focus back to its button.
+
+**Download PDF** opens the print view in a tab of its own with the theme in
+force on its address, and leaves the deck as it is on screen in local storage
+for that tab (`stashDeckForPrint`; a print page reads it with
+`stashedDeckForPrint` when its catalog has no deck at the address — a deck
+from a store, or one with unsaved edits).
+
+### Grid highlight
+
+A grid slide can pick some of its cells out: `highlight: true` on a cell.
+As soon as one cell is highlighted, the others are drawn faded and greyed,
+and the highlighted ones in full with an accent frame — on screen and in the
+PDF, in light and dark, in the template's tokens.
+
+```yaml
+- type: grid
+  title: Of these, these two
+  items:
+    - { title: Spec }
+    - { title: Template, highlight: true }
+    - { title: Render, highlight: true }
+    - { title: PDF }
+```
 
 ### Notes, Play and Video
 

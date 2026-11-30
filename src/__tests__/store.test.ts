@@ -24,6 +24,7 @@ import {
   removeDeck,
   replaceDeck,
   resetDecksState,
+  configureDeckControls,
 } from '../plugin/store';
 import { DECKS_ROUTE, clearDecks, deckById, listDecks, setDecksRoute } from '../registry/catalog';
 import type { DeckSpec } from '../types';
@@ -253,5 +254,18 @@ describe('managing decks, when the host says the reader may not', () => {
     configureDecksManagement(false);
     expect(getDecksState().renaming).toBeUndefined();
     configureDecksManagement(true);
+  });
+});
+
+describe('the controls of the open deck', () => {
+  afterEach(() => resetDecksState());
+
+  it('are every one and read only until the host says, then what it said', () => {
+    expect(getDecksState().controls).toContain('layout');
+    expect(getDecksState().editable).toBe(false);
+    configureDeckControls(['notes', 'appearance'], { editable: false });
+    expect(getDecksState().controls).toEqual(['notes', 'appearance']);
+    configureDeckControls(['notes', 'template', 'layout'], { editable: true });
+    expect(getDecksState()).toMatchObject({ controls: ['notes', 'template', 'layout'], editable: true });
   });
 });

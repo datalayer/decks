@@ -28,6 +28,7 @@ import type { ComponentType, JSX, ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { useThemeStore, type ColorMode, type ThemeVariant } from '@datalayer/primer-addons';
 import type { DeckVideoPublisher } from './video/DeckVideoPanel';
+import { useDeckThemeOverride } from './deckThemeOverride';
 
 /** The theme a deck is drawn in: the application's, unless a deck asks. */
 export type DecksTheme = {
@@ -106,7 +107,8 @@ export type DecksHost = {
   /**
    * The theme the page is wearing. A hook, because it changes while a deck
    * is on screen — and a deck that asked for its own theme changes it too, see
-   * `deckThemeOverride`. The default reads primer-addons' own store.
+   * `deckThemeOverride`. The default reads primer-addons' own store with the
+   * override laid over it; a host of its own reports the override too.
    */
   useTheme: () => DecksTheme;
   /** The mark drawn in the footer when a spec asks for `logo: true`. */
@@ -134,9 +136,15 @@ export type DecksHost = {
   videoPublisher?: DeckVideoPublisher;
 };
 
+/**
+ * primer-addons' store, with what a deck asked for laid over it
+ * (`deckThemeOverride`): the theme a deck or its *Appearance* panel picked,
+ * without writing the reader's stored preference.
+ */
 const useDefaultTheme = (): DecksTheme => {
   const { theme, colorMode } = useThemeStore();
-  return { theme, colorMode };
+  const asked = useDeckThemeOverride();
+  return { theme: asked.variant ?? theme, colorMode: asked.colorMode ?? colorMode };
 };
 
 const DEFAULT_HOST: DecksHost = { useTheme: useDefaultTheme };

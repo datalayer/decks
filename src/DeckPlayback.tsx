@@ -25,6 +25,7 @@
 import type { CSSProperties, JSX, RefObject } from 'react';
 import { useCallback, useEffect, useReducer } from 'react';
 import { createPortal } from 'react-dom';
+import { Card } from '@datalayer/primer-addons';
 import type { RevealApi } from 'reveal.js';
 import type { DeckNarrator } from './host';
 import {
@@ -258,19 +259,18 @@ export const SpeakerNotes = ({
       : null;
   }
   return (
-    <div
+    // The theme's card, as the side panels beside the deck (`DeckPanels`).
+    <Card
       className="dla-deck-speaker-notes"
       data-speaker-notes=""
-      style={{
-        padding: '12px 16px',
-        borderRadius: 6,
-        border: '1px solid var(--borderColor-default, #d0d7de)',
-        fontSize: 14,
-        lineHeight: 1.5,
-      }}
+      border
+      shadow="none"
+      px={3}
+      py={2}
+      sx={{ fontSize: 1, lineHeight: 1.5 }}
     >
       <strong style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>Speaker notes</strong>
       {content}
-    </div>
+    </Card>
   );
 };

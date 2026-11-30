@@ -1,0 +1,419 @@
+/*
+ * Copyright (c) 2022-2026 Datalayer, Inc.
+ *
+ * Datalayer License
+ */
+
+/**
+ * The side panels of `DeckView`: *Appearance* (the whole deck's theme and
+ * colour mode), *Template* (the whole deck's template) and *Layout* (the
+ * current slide's layout, as picture tiles).
+ *
+ * One panel at a time, beside the deck — under it on a narrow screen —
+ * framed like the speaker notes: a primer-addons `Card` with its name and a
+ * close button. It takes the focus when it opens, Escape closes it, and the
+ * focus goes back to the button that opened it.
+ *
+ * @module DeckPanels
+ */
+
+import type { JSX, KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Flash, FormControl, Heading, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
+import { Box, Card } from '@datalayer/primer-addons';
+import { XIcon } from '@primer/octicons-react';
+import {
+  DECK_COLOR_MODES,
+  deckThemeOptions,
+  type DeckAppearance,
+  type DeckAppearanceSource,
+} from './appearance';
+import { deckTemplates } from './templates';
+import { convertSlide, slideLayoutChoices } from './slideLayouts';
+import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
+import type { DeckSpec, SlideSpec, SlideType } from './types';
+
+/** A panel `DeckView` opens beside the deck. */
+export type DeckPanel = 'appearance' | 'template' | 'layout';
+
+/** The id of a panel's region, for its button's `aria-controls`. */
+export const deckPanelId = (base: string, panel: DeckPanel): string => `${base}-${panel}`;
+
+type SidePanelProps = {
+  id: string;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+};
+
+/** The frame every panel shares. */
+export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps): JSX.Element => {
+  const headingId = useId();
+  const frame = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    // Into the panel on open, so a keyboard user is where they asked to be.
+    frame.current?.focus();
+  }, []);
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+    }
+  };
+  return (
+    <Card
+      ref={frame}
+      id={id}
+      as="section"
+      role="region"
+      aria-labelledby={headingId}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      data-deck-panel=""
+      border
+      shadow="none"
+      p={3}
+      gap={3}
+      minWidth={0}
+      sx={{ outline: 'none' }}
+    >
+      <Box display="flex" alignItems="center" justifyContent="space-between" gap={2}>
+        <Heading as="h3" id={headingId} sx={{ fontSize: 2 }}>
+          {title}
+        </Heading>
+        <IconButton icon={XIcon} aria-label={`Close ${title}`} variant="invisible" size="small" onClick={onClose} />
+      </Box>
+      {children}
+    </Card>
+  );
+};
+
+// --- Appearance -------------------------------------------------------------
+
+type AppearancePanelProps = {
+  id: string;
+  spec: DeckSpec;
+  /** The choice in force. */
+  choice: DeckAppearance;
+  /** Whether it is saved into the deck (its owner) or kept for this reader. */
+  owner: boolean;
+  /** The theme in force, for the pickers' starting point. */
+  current: { theme: ThemeVariant; colorMode: ColorMode };
+  onChoose: (choice: DeckAppearance) => void;
+  onClose: () => void;
+};
+
+const MODE_LABELS: Record<ColorMode, string> = { light: 'Light', dark: 'Dark', auto: 'Auto' };
+
+export const AppearancePanel = ({
+  id,
+  spec,
+  choice,
+  owner,
+  current,
+  onChoose,
+  onClose,
+}: AppearancePanelProps): JSX.Element => {
+  const themes = deckThemeOptions();
+  const labelOf = (variant?: string) => themes.find(option => option.variant === variant)?.label ?? variant;
+  const asked = [labelOf(spec.deck.theme), spec.deck.colorMode && MODE_LABELS[spec.deck.colorMode]]
+    .filter(Boolean)
+    .join(', ');
+  const variant = choice.variant ?? current.theme;
+  const colorMode = choice.colorMode ?? current.colorMode;
+  const custom = (patch: Partial<DeckAppearance>) =>
+    onChoose({ source: 'custom', variant, colorMode, ...patch });
+  const pick = (source: DeckAppearanceSource) =>
+    source === 'custom' ? custom({}) : onChoose({ source });
+  return (
+    <DeckSidePanel id={id} title="Appearance" onClose={onClose}>
+      <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+        {owner
+          ? 'The theme and colour mode of the whole deck, saved with it: everyone who reads it sees it so.'
+          : 'How you see this deck, kept in this browser. The deck itself is not changed.'}
+      </Text>
+      <RadioGroup name={`${id}-source`} onChange={value => value && pick(value as DeckAppearanceSource)}>
+        <RadioGroup.Label visuallyHidden>Theme source</RadioGroup.Label>
+        <FormControl>
+          <Radio value="site" checked={choice.source === 'site' || (choice.source === 'deck' && !asked)} />
+          <FormControl.Label>Follow the site</FormControl.Label>
+          <FormControl.Caption>The theme and colour mode picked for the site.</FormControl.Caption>
+        </FormControl>
+        {!owner && asked && (
+          <FormControl>
+            <Radio value="deck" checked={choice.source === 'deck'} />
+            <FormControl.Label>As the deck was made</FormControl.Label>
+            <FormControl.Caption>{asked}</FormControl.Caption>
+          </FormControl>
+        )}
+        <FormControl>
+          <Radio value="custom" checked={choice.source === 'custom'} />
+          <FormControl.Label>{owner ? 'The deck’s own' : 'Choose'}</FormControl.Label>
+          <FormControl.Caption>A theme and colour mode picked below.</FormControl.Caption>
+        </FormControl>
+      </RadioGroup>
+      {choice.source === 'custom' && (
+        <Box display="flex" flexDirection="column" gap={3}>
+          <FormControl>
+            <FormControl.Label>Theme</FormControl.Label>
+            <Select
+              block
+              value={variant}
+              onChange={event => custom({ variant: event.target.value as ThemeVariant })}
+            >
+              {themes.map(option => (
+                <Select.Option key={option.variant} value={option.variant}>
+                  {option.label}
+                </Select.Option>
+              ))}
+            </Select>
+          </FormControl>
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Text id={`${id}-mode`} sx={{ fontSize: 1, fontWeight: 'semibold' }}>
+              Colour mode
+            </Text>
+            <SegmentedControl aria-labelledby={`${id}-mode`} size="small" fullWidth>
+              {DECK_COLOR_MODES.map(mode => (
+                <SegmentedControl.Button
+                  key={mode}
+                  selected={colorMode === mode}
+                  onClick={() => custom({ colorMode: mode })}
+                >
+                  {MODE_LABELS[mode]}
+                </SegmentedControl.Button>
+              ))}
+            </SegmentedControl>
+          </Box>
+        </Box>
+      )}
+    </DeckSidePanel>
+  );
+};
+
+// --- Template ---------------------------------------------------------------
+
+type TemplatePanelProps = {
+  id: string;
+  spec: DeckSpec;
+  onChoose: (name: string) => void;
+  onClose: () => void;
+};
+
+/** A swatch of a template: its background, a heading bar and a body bar. */
+const TemplateSwatch = ({ name }: { name: string }): JSX.Element => {
+  const fixed = name === 'datalayer-ink';
+  const blank = name === 'blank';
+  return (
+    <svg viewBox="0 0 64 36" width={64} height={36} aria-hidden="true" style={{ flex: '0 0 auto', borderRadius: 4 }}>
+      <rect width="64" height="36" fill={fixed ? '#0b0f14' : 'var(--bgColor-muted, #f6f8fa)'} />
+      <rect x="6" y="7" width="30" height="4" rx="1" fill={fixed ? '#f0f6fc' : 'var(--fgColor-default, #1f2328)'} />
+      <rect x="6" y="15" width="44" height="2.5" rx="1" fill={fixed ? '#9bb0c0' : 'var(--fgColor-muted, #59636e)'} />
+      <rect x="6" y="20" width="38" height="2.5" rx="1" fill={fixed ? '#9bb0c0' : 'var(--fgColor-muted, #59636e)'} />
+      {!blank && (
+        <>
+          <rect x="6" y="29" width="8" height="2.5" rx="1" fill={fixed ? '#2ecc71' : 'var(--fgColor-accent, #0969da)'} />
+          <rect x="48" y="29" width="10" height="2" rx="1" fill={fixed ? '#9bb0c0' : 'var(--fgColor-muted, #59636e)'} />
+        </>
+      )}
+    </svg>
+  );
+};
+
+/** Arrow keys move between the options of a radio group, as a native one does. */
+const roveRadios = (event: KeyboardEvent<HTMLElement>): void => {
+  const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'];
+  if (!keys.includes(event.key)) {
+    return;
+  }
+  const group = event.currentTarget;
+  const radios = Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]'));
+  const at = radios.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) {
+    return;
+  }
+  event.preventDefault();
+  const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+  radios[(at + step + radios.length) % radios.length].focus();
+};
+
+export const TemplatePanel = ({ id, spec, onChoose, onClose }: TemplatePanelProps): JSX.Element => {
+  const templates = Object.values(deckTemplates);
+  const chosen = spec.deck.template;
+  return (
+    <DeckSidePanel id={id} title="Template" onClose={onClose}>
+      <Text sx={{ color: 'fg.muted', fontSize: 1 }}>The look of every slide of the deck.</Text>
+      <Box
+        role="radiogroup"
+        aria-label="Template"
+        display="flex"
+        flexDirection="column"
+        gap={2}
+        onKeyDown={roveRadios}
+      >
+        {templates.map(template => {
+          const selected = template.name === chosen;
+          return (
+            <Card
+              key={template.name}
+              as="button"
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              tabIndex={selected || (!templates.some(t => t.name === chosen) && template === templates[0]) ? 0 : -1}
+              onClick={() => onChoose(template.name)}
+              data-template={template.name}
+              border
+              shadow="none"
+              selected={selected}
+              interactive
+              flexDirection="row"
+              alignItems="center"
+              gap={3}
+              p={2}
+              sx={{ textAlign: 'left', width: '100%', font: 'inherit', color: 'inherit' }}
+            >
+              <TemplateSwatch name={template.name} />
+              <Box display="flex" flexDirection="column" minWidth={0}>
+                <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>{template.label}</Text>
+                <Text sx={{ color: 'fg.muted', fontSize: 0 }}>{template.description}</Text>
+              </Box>
+            </Card>
+          );
+        })}
+      </Box>
+    </DeckSidePanel>
+  );
+};
+
+// --- Layout -----------------------------------------------------------------
+
+/** The bars and boxes a layout's tile is drawn with, in a 64×36 box. */
+const TILE_SHAPES: Record<SlideType, JSX.Element> = (() => {
+  const bar = (x: number, y: number, w: number, h = 2.5, strong = false) => (
+    <rect key={`${x}-${y}-${w}`} x={x} y={y} width={w} height={h} rx={1} opacity={strong ? 1 : 0.45} />
+  );
+  const box = (x: number, y: number, w: number, h: number) => (
+    <rect key={`b${x}-${y}`} x={x} y={y} width={w} height={h} rx={1.5} fill="none" stroke="currentColor" strokeWidth={1} opacity={0.6} />
+  );
+  const heading = bar(6, 5, 26, 3.5, true);
+  return {
+    title: <>{bar(10, 13, 44, 5, true)}{bar(16, 22, 32)}</>,
+    section: <>{bar(6, 15, 36, 5, true)}{bar(6, 23, 4, 2, true)}</>,
+    statement: <>{bar(10, 12, 44, 3.5, true)}{bar(14, 18, 36, 3.5, true)}{bar(22, 26, 20)}</>,
+    bullets: <>{heading}{[13, 19, 25].map(y => <g key={y}>{bar(8, y, 2.5, 2.5, true)}{bar(13, y, 36)}</g>)}</>,
+    columns: <>{heading}{box(6, 12, 25, 19)}{box(33, 12, 25, 19)}</>,
+    'two-columns': <>{heading}{box(6, 12, 25, 19)}{box(33, 12, 25, 19)}</>,
+    'three-columns': <>{heading}{box(6, 12, 16, 19)}{box(24, 12, 16, 19)}{box(42, 12, 16, 19)}</>,
+    metrics: <>{heading}{[6, 24, 42].map(x => <g key={x}>{bar(x, 15, 14, 6, true)}{bar(x, 24, 12)}</g>)}</>,
+    artifact: <>{heading}{bar(6, 14, 22)}{bar(6, 20, 18)}{box(34, 11, 24, 21)}</>,
+    image: <>{box(10, 6, 44, 24)}<path d="M14 26 L24 16 L32 23 L38 18 L50 26 Z" opacity={0.45} /></>,
+    screenshot: <>{box(10, 6, 44, 24)}{bar(10, 6, 44, 3, true)}</>,
+    quote: <><text x={8} y={18} fontSize={14} opacity={0.6}>“</text>{bar(16, 12, 38, 3, true)}{bar(16, 18, 30, 3, true)}{bar(16, 26, 16)}</>,
+    comparison: <>{heading}{[12, 19, 26].map(y => <g key={y}>{bar(6, y, 16)}{bar(26, y, 14)}{bar(44, y, 14)}</g>)}</>,
+    flow: <>{heading}{[6, 25, 44].map(x => <g key={x}>{box(x, 15, 14, 10)}</g>)}{bar(21, 19.5, 3, 1)}{bar(40, 19.5, 3, 1)}</>,
+    'feature-showcase': <>{heading}{box(25, 14, 14, 10)}{[[8, 12], [48, 12], [8, 25], [48, 25], [28, 28]].map(([x, y]) => <g key={`${x}${y}`}>{bar(x, y, 9, 3)}</g>)}</>,
+    grid: <>{heading}{[6, 24, 42].flatMap(x => [12, 22].map(y => <g key={`${x}${y}`}>{box(x, y, 16, 8)}</g>))}</>,
+    timeline: <>{heading}{bar(6, 21, 52, 1)}{[10, 26, 42].map(x => <g key={x}><circle cx={x + 2} cy={21.5} r={2} />{bar(x - 2, 26, 10)}</g>)}</>,
+    chart: <>{heading}{[[10, 14], [22, 9], [34, 18], [46, 12]].map(([x, h]) => <g key={x}>{bar(x, 31 - h, 7, h, true)}</g>)}</>,
+    logos: <>{heading}{[6, 24, 42].flatMap(x => [13, 23].map(y => <g key={`${x}${y}`}>{bar(x + 2, y, 12, 5)}</g>))}</>,
+    code: <>{heading}{box(6, 11, 52, 21)}{bar(10, 15, 20)}{bar(14, 20, 26)}{bar(10, 25, 16)}</>,
+    mermaid: <>{heading}{box(8, 16, 12, 8)}{box(44, 12, 12, 7)}{box(44, 23, 12, 7)}{bar(20, 19.5, 24, 1)}</>,
+    component: <>{heading}{box(6, 11, 52, 21)}<path d="M28 17 L24 21.5 L28 26 M36 17 L40 21.5 L36 26" fill="none" stroke="currentColor" strokeWidth={1.2} /></>,
+    closing: <>{bar(12, 12, 40, 5, true)}{bar(20, 21, 24)}{bar(26, 27, 12, 3, true)}</>,
+  };
+})();
+
+const LayoutPicture = ({ type }: { type: SlideType }): JSX.Element => (
+  <svg viewBox="0 0 64 36" width="100%" aria-hidden="true" style={{ display: 'block', fill: 'currentColor' }}>
+    {TILE_SHAPES[type]}
+  </svg>
+);
+
+type LayoutPanelProps = {
+  id: string;
+  slide: SlideSpec | undefined;
+  /** The current slide, 1-based, for the panel to say which. */
+  number: number;
+  onChoose: (slide: SlideSpec) => void;
+  onClose: () => void;
+};
+
+export const LayoutPanel = ({ id, slide, number, onChoose, onClose }: LayoutPanelProps): JSX.Element => {
+  const [said, setSaid] = useState<{ type: SlideType; text: string } | undefined>();
+  // Another slide: what was said was about the last one.
+  useEffect(() => setSaid(undefined), [slide]);
+  if (!slide) {
+    return (
+      <DeckSidePanel id={id} title="Layout" onClose={onClose}>
+        <Text sx={{ color: 'fg.muted', fontSize: 1 }}>There is no slide to lay out.</Text>
+      </DeckSidePanel>
+    );
+  }
+  const choices = slideLayoutChoices(slide);
+  const choose = (type: SlideType) => {
+    if (type === slide.type) {
+      return;
+    }
+    const result = convertSlide(slide, type);
+    if ('refused' in result) {
+      setSaid({ type, text: result.refused });
+      return;
+    }
+    setSaid(undefined);
+    onChoose(result.slide);
+  };
+  return (
+    <DeckSidePanel id={id} title="Layout" onClose={onClose}>
+      <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+        Slide {number}: pick a layout, and what the slide says moves to it. A layout that cannot hold it says why.
+      </Text>
+      <Box
+        role="list"
+        display="grid"
+        gap={2}
+        sx={{ gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))' }}
+      >
+        {choices.map(({ type, label, refused }) => {
+          const current = type === slide.type;
+          return (
+            <Box role="listitem" key={type} minWidth={0}>
+              <Card
+                as="button"
+                type="button"
+                aria-pressed={current}
+                aria-disabled={refused ? true : undefined}
+                aria-label={refused ? `${label} (cannot hold this slide)` : label}
+                title={refused}
+                onClick={() => choose(type)}
+                data-layout={type}
+                border
+                shadow="none"
+                selected={current}
+                interactive={!refused}
+                gap={1}
+                p={2}
+                width="100%"
+                sx={{
+                  font: 'inherit',
+                  color: refused ? 'fg.muted' : 'fg.default',
+                  opacity: refused ? 0.55 : 1,
+                  cursor: refused ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <LayoutPicture type={type} />
+                <Text sx={{ fontSize: 0, textAlign: 'center' }}>{label}</Text>
+              </Card>
+            </Box>
+          );
+        })}
+      </Box>
+      <Box role="status" aria-live="polite">
+        {said && (
+          <Flash variant="warning" sx={{ fontSize: 1 }}>
+            {said.text}
+          </Flash>
+        )}
+      </Box>
+    </DeckSidePanel>
+  );
+};
