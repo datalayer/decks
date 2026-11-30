@@ -36,6 +36,21 @@ import { validateDeck } from '../validation';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// The deck's theme scope (a primer-addons provider) asks the system's colour
+// mode, which jsdom does not answer.
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
 const deck = (slides: SlideSpec[], meta: Partial<DeckSpec['deck']> = {}): DeckSpec => ({
   deck: { title: 'Deck', template: 'datalayer', ...meta },
   slides,

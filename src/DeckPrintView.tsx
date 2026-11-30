@@ -19,9 +19,7 @@
 
 import type { JSX } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
-import { DatalayerThemeProvider } from '@datalayer/primer-addons/lib/theme';
 import {
-  getThemeConfig,
   themeConfigs,
   type ColorMode,
   type ThemeVariant,
@@ -29,7 +27,7 @@ import {
 import { DeckRenderer } from './runtime/DeckRenderer';
 import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
-import { useDecksTheme } from './host';
+import { DeckThemeScope, useDecksTheme } from './host';
 
 const PRINT_FALLBACK_MS = 6000;
 
@@ -83,7 +81,6 @@ export const DeckPrintView = ({
       ? askedMode
       : stored.colorMode;
 
-  const themeConfig = getThemeConfig(variant);
   const printed = useRef(false);
 
   const print = useCallback(() => {
@@ -117,11 +114,8 @@ export const DeckPrintView = ({
   }
 
   return (
-    <DatalayerThemeProvider
-      colorMode={colorMode}
-      theme={themeConfig.primerTheme}
-      themeStyles={themeConfig.themeStyles}
-    >
+    // The theme on the address, for the provider and for the slides alike.
+    <DeckThemeScope theme={{ theme: variant, colorMode }}>
       {/*
         The same gate as the reading page. Printing is another way of asking
         for the deck, and a `/print` address that answered without it would
@@ -134,7 +128,7 @@ export const DeckPrintView = ({
       >
         <DeckRenderer spec={entry.spec} mode="print" onPdfReady={print} />
       </DeckAccess>
-    </DatalayerThemeProvider>
+    </DeckThemeScope>
   );
 };
 

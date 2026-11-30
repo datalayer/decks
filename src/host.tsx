@@ -26,7 +26,8 @@
 
 import type { ComponentType, JSX, ReactNode } from 'react';
 import { createContext, useContext } from 'react';
-import { useThemeStore, type ColorMode, type ThemeVariant } from '@datalayer/primer-addons';
+import { getThemeConfig, useThemeStore, type ColorMode, type ThemeVariant } from '@datalayer/primer-addons';
+import { DatalayerThemeProvider } from '@datalayer/primer-addons/lib/theme';
 import type { DeckVideoPublisher } from './video/DeckVideoPanel';
 import { useDeckThemeOverride } from './deckThemeOverride';
 
@@ -165,10 +166,40 @@ export const DecksHostProvider = ({
 
 export const useDecksHost = (): DecksHost => useContext(DecksHostContext);
 
-/** The theme to draw with, from whichever host is around. */
+/** The theme of the deck drawn inside a `DeckThemeScope`; none outside one. */
+const DeckThemeScopeContext = createContext<DecksTheme | undefined>(undefined);
+
+/**
+ * A deck in a theme of its own, and only the deck: a primer-addons theme
+ * provider around it — its Primer theme, its CSS variables and its colour
+ * scheme on the deck's own element — and the theme its slides, footer and
+ * notes read (`useDecksTheme`). The page around keeps the host's theme and
+ * colour mode (the user, 30 November 2026). Fullscreen keeps it too: the
+ * presented element is inside, and inherits from it.
+ */
+export const DeckThemeScope = ({
+  theme,
+  children,
+}: {
+  theme: DecksTheme;
+  children: ReactNode;
+}): JSX.Element => {
+  const config = getThemeConfig(theme.theme);
+  return (
+    <DatalayerThemeProvider colorMode={theme.colorMode} theme={config.primerTheme} themeStyles={config.themeStyles}>
+      <DeckThemeScopeContext.Provider value={theme}>{children}</DeckThemeScopeContext.Provider>
+    </DatalayerThemeProvider>
+  );
+};
+
+/**
+ * The theme to draw with: the deck's own inside a `DeckThemeScope`, the
+ * host's otherwise.
+ */
 export const useDecksTheme = (): DecksTheme => {
   const { useTheme } = useDecksHost();
-  return useTheme();
+  const hosts = useTheme();
+  return useContext(DeckThemeScopeContext) ?? hosts;
 };
 
 const useNoNarrator = (): DeckNarrator | undefined => undefined;

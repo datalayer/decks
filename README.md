@@ -152,8 +152,12 @@ made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody
 chose), or a theme and mode picked in the panel. The deck's owner saves the
 choice into the spec (`deck.theme`, `deck.colorMode`); a reader keeps it in
 this browser's local storage, per deck, and the deck is not changed. It
-applies to the whole page, through `deckThemeOverride`, and the PDF is
-printed in it.
+applies to the deck alone: the deck is drawn in a `DeckThemeScope` (a
+primer-addons theme provider around it, its CSS variables and colour scheme
+on the deck's own element), and the page around keeps the host's theme and
+colour mode. Presenting keeps it (the fullscreen deck is inside the scope),
+and the PDF is printed in it. `useDeckTheme` (through `deckThemeOverride`)
+remains for a host whose whole page is the deck.
 
 **Template** — the template of the whole deck (`deck.template`), from the
 registered ones: Datalayer, Datalayer Brand, Datalayer Ink and **Blank**,

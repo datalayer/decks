@@ -31,7 +31,7 @@ import {
 } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
-import { useDecksHost, useDecksNarrator, useDecksTheme } from './host';
+import { DeckThemeScope, useDecksHost, useDecksNarrator, useDecksTheme, type DecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
 import {
   DeckVideoPanel,
@@ -194,8 +194,10 @@ export type DeckViewProps = {
 };
 
 /**
- * Draw the page in the theme the deck asked for — or the one its *Appearance*
- * panel chose (`choice`, see `appearance.ts`) — for as long as it is shown.
+ * Draw the whole page in the theme the deck asked for — or the one its
+ * *Appearance* panel chose (`choice`, see `appearance.ts`) — for as long as it
+ * is shown. `DeckView` no longer does: it draws its deck in a `DeckThemeScope`
+ * and leaves the page alone. This stays for a host whose page is the deck.
  *
  * Checked against the registry rather than cast: a spec naming a theme that
  * does not exist should leave the reader's own alone rather than send the
@@ -252,8 +254,15 @@ export const DeckView = ({
   const owner = Boolean(onSpecChange);
   const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
-  useDeckTheme(spec, appearance);
-  const inForce = useDecksTheme();
+  // The deck's appearance is the deck's alone: drawn in a scope around the
+  // deck, the page keeping the host's theme and colour mode (the user, 30
+  // November 2026). Follow the site asks nothing, and the deck wears the host's.
+  const hosts = useDecksTheme();
+  const asked = appearanceOverride(spec, appearance);
+  const inForce: DecksTheme = {
+    theme: asked.variant ?? hosts.theme,
+    colorMode: asked.colorMode ?? hosts.colorMode,
+  };
   const shows = (control: DeckControl): boolean => controls.includes(control);
   // Template and Layout change the deck: only for its owner.
   const offers = (control: DeckControl): boolean =>
@@ -535,15 +544,19 @@ export const DeckView = ({
         sx={{ flexDirection: ['column', 'column', 'row'] }}
       >
         <Box flex="1 1 auto" minWidth={0} width="100%">
-          <DeckRenderer
-            spec={shown}
-            deckRef={onDeck}
-            frameRef={frame}
-            chrome={chrome}
-            // Held on the slide being tried while a layout is previewed.
-            slide={preview ? preview.index + 1 : slide}
-            onSlideChange={changed}
-          />
+          {/* Always scoped, the host's theme when nothing is asked: a scope that
+              came and went would remount the deck and lose its slide. */}
+          <DeckThemeScope theme={inForce}>
+            <DeckRenderer
+              spec={shown}
+              deckRef={onDeck}
+              frameRef={frame}
+              chrome={chrome}
+              // Held on the slide being tried while a layout is previewed.
+              slide={preview ? preview.index + 1 : slide}
+              onSlideChange={changed}
+            />
+          </DeckThemeScope>
         </Box>
         {panel && (
           <Box flex="0 0 320px" width={['100%', '100%', 320]} maxWidth="100%">
