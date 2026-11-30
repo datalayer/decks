@@ -24,6 +24,8 @@ export * from './runtime/SlideRenderer';
 export * from './deckControls';
 export * from './DeckView';
 export * from './DeckPanels';
+export * from './DeckDrawing';
+export * from './drawing';
 export * from './appearance';
 export * from './slideLayouts';
 export * from './printStash';

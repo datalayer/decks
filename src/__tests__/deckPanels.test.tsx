@@ -58,8 +58,9 @@ afterEach(() => {
 });
 
 describe('controls', () => {
-  it('lists eight buttons, the readers without Template and Layout', () => {
-    expect(DECK_CONTROLS).toEqual(['notes', 'pdf', 'play', 'video', 'present', 'appearance', 'template', 'layout']);
+  it('lists nine buttons, the readers without Template and Layout', () => {
+    expect(DECK_CONTROLS).toEqual(['notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout']);
+    expect(READER_DECK_CONTROLS).toContain('draw');
     expect(READER_DECK_CONTROLS).not.toContain('template');
     expect(READER_DECK_CONTROLS).not.toContain('layout');
   });
@@ -91,6 +92,17 @@ describe('controls', () => {
     expect(html).not.toContain('Download PDF');
     expect(html).not.toContain('Appearance');
     expect(html).not.toContain('Template');
+    expect(html).not.toContain('Drawing tools');
+  });
+
+  it('offers Draw to a reader and to the owner, a split button off at first', () => {
+    for (const html of [toolbar({}), toolbar({ onSpecChange: () => undefined })]) {
+      expect(html).toContain('role="group" aria-label="Draw"');
+      expect(html).toContain('aria-haspopup="true"');
+      expect(html).toContain('Drawing tools');
+      expect(html).toContain('aria-pressed="false"');
+      expect(html).toContain('Pencil');
+    }
   });
 });
 

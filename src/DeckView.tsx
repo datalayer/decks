@@ -50,6 +50,7 @@ import {
 } from './appearance';
 import { DECK_CONTROLS, type DeckControl } from './deckControls';
 import { AppearancePanel, LayoutPanel, TemplatePanel, deckPanelId, type DeckPanel } from './DeckPanels';
+import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
 import { stashDeckForPrint } from './printStash';
 import { applyTemplate } from './templates';
 import type { DeckSpec, SlideSpec } from './types';
@@ -155,7 +156,10 @@ export type DeckViewProps = {
    * it works with: a print path for `pdf`, a narrator for `play`, a narrator
    * that synthesizes for `video`, and `onSpecChange` for `template` and
    * `layout`, which change the deck. `appearance` works for everybody: saved
-   * into the deck with `onSpecChange`, kept for the reader without.
+   * into the deck with `onSpecChange`, kept for the reader without. `draw`
+   * too: a Pencil, an Eraser and Clear slide over the slide on screen (the
+   * `d` key switches it on and off), the strokes kept per slide while the
+   * deck is open and never saved into the spec.
    */
   controls?: readonly DeckControl[];
   /**
@@ -220,7 +224,7 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
  * deck: its name and its buttons — Notes, Download PDF, Play, Video, Present,
- * and the three that open a side panel, Appearance, Template and Layout —
+ * Draw, and the three that open a side panel, Appearance, Template and Layout —
  * each shown or not by `controls`.
  *
  * That chrome is Primer and primer-addons components and no CSS of its own,
@@ -296,6 +300,44 @@ export const DeckView = ({
   const shown: DeckSpec = preview
     ? { ...spec, slides: spec.slides.map((each, position) => (position === preview.index ? preview.slide : each)) }
     : spec;
+
+  // Drawing on the slide: per slide, while the deck is open (the user, 30 November 2026).
+  const drawing = useDeckDrawing();
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
+  const [overview, setOverview] = useState(false);
+  const slidesElement = (deckElement?.querySelector(':scope > .slides') as HTMLElement | null) ?? null;
+  const slideSize = (() => {
+    const config = api.current?.getConfig?.();
+    const width = Number(config?.width);
+    const height = Number(config?.height);
+    return width > 0 && height > 0 ? { width, height } : { width: 1280, height: 720 };
+  })();
+  const draws = shows('draw');
+  useEffect(() => {
+    const deck = api.current;
+    if (!deck || !deckElement) {
+      return undefined;
+    }
+    const shown = () => setOverview(true);
+    const hidden = () => setOverview(false);
+    setOverview(Boolean(deck.isOverview?.()));
+    deck.on('overviewshown', shown);
+    deck.on('overviewhidden', hidden);
+    // d: the drawing on or off — listed in Reveal's ? help.
+    if (draws) {
+      deck.addKeyBinding({ keyCode: 68, key: 'D', description: 'Draw on the slide (on/off)' }, () =>
+        drawingRef.current.setOn(on => !on),
+      );
+    }
+    return () => {
+      deck.off('overviewshown', shown);
+      deck.off('overviewhidden', hidden);
+      if (draws) {
+        deck.removeKeyBinding(68);
+      }
+    };
+  }, [deckElement, draws]);
 
   const [notesShown, setNotesShown] = useState(false);
   const narrator = useDecksNarrator();
@@ -455,6 +497,7 @@ export const DeckView = ({
               {full ? 'Exit' : 'Present'}
             </Button>
           )}
+          {shows('draw') && <DrawControl drawing={drawing} index={index} />}
           {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
           {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
@@ -536,6 +579,17 @@ export const DeckView = ({
           </Box>
         )}
       </Box>
+      {draws && (
+        <DrawingOverlay
+          target={slidesElement}
+          size={slideSize}
+          strokes={drawing.drawings[index] ?? []}
+          tool={drawing.on ? drawing.tool : undefined}
+          colour={drawing.colour}
+          hidden={overview}
+          onStrokes={strokes => drawing.setStrokes(index, strokes)}
+        />
+      )}
       <PlaybackCaptions state={playback.state} target={deckElement} />
       {video.following && <PlaybackCaptions state={video.following} target={deckElement} />}
       {notesShown && !(full && (playing || paused)) && (
@@ -549,7 +603,13 @@ export const DeckView = ({
       {/* The keys in one short line (shortened 30 November 2026); ? lists the rest. */}
       <Text sx={{ color: 'fg.muted', fontSize: 0, textAlign: 'center' }}>
         Click, then ← → or space · <strong>f</strong> fullscreen ·{' '}
-        <strong>o</strong> overview · <strong>?</strong> help · PDF: “Save as
+        <strong>o</strong> overview ·{' '}
+        {draws ? (
+          <>
+            <strong>d</strong> draw ·{' '}
+          </>
+        ) : null}
+        <strong>?</strong> help · PDF: “Save as
         PDF” in the print dialog
         {narrator ? ' · Play reads the notes aloud (space pauses, Esc stops)' : null}
         {narrator?.synthesize ? ' · Video records it' : null}

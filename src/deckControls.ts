@@ -22,6 +22,7 @@ export type DeckControl =
   | 'play'
   | 'video'
   | 'present'
+  | 'draw'
   | 'appearance'
   | 'template'
   | 'layout';
@@ -33,6 +34,7 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
   'play',
   'video',
   'present',
+  'draw',
   'appearance',
   'template',
   'layout',
@@ -40,7 +42,8 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
 
 /**
  * What a reader is offered: everything but the two that change the deck
- * (Template and Layout). The visitors' pages show these.
+ * (Template and Layout). The visitors' pages show these — Draw among them:
+ * a drawing is the reader's while the deck is open, never saved.
  */
 export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter(
   control => control !== 'template' && control !== 'layout',

@@ -105,8 +105,8 @@ with defaults that make a bare mount work.
 
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to eight buttons, in this order:
-**Notes**, **Download PDF**, **Play**, **Video**, **Present**, and three that
+`DeckView` draws the deck's title and up to nine buttons, in this order:
+**Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and three that
 open a side panel beside the deck (under it on a narrow screen):
 **Appearance**, **Template** and **Layout**. One prop says which:
 
@@ -115,7 +115,7 @@ open a side panel beside the deck (under it on a narrow screen):
 ```
 
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all eight when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  all nine when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
   one but Template and Layout. `parseDeckControls("notes,pdf")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
 - A button named still needs what it works with: **Download PDF** a
@@ -131,6 +131,19 @@ In the plugin, the host says it once for the open deck:
 `configureDeckControls(controls, { editable })`. `editable` routes the
 panels' changes through `replaceDeck` (saved by the backend when there is
 one, left in the catalog for the host to save otherwise).
+
+**Draw** (`draw`) — drawing on the slide while the deck is open, for
+everybody who sees the button: it changes nothing saved. A split button
+(primer-addons' `SplitButton`): its main part switches the tool on and off,
+its caret picks **Pencil** (freehand, with the mouse, a pen or a finger) or
+**Eraser** (removes each line it touches, whole), a colour, or **Clear
+slide**. The `d` key switches it on and off too (listed in the deck's `?`
+help). The lines are an SVG over the slide, in the slide's coordinates, so
+they scale with it and are there when presenting; each slide keeps its own
+while the deck is open — leave a slide and come back, its drawing is back —
+and none of it goes into the spec, the PDF or the video. With the tool off
+the drawing stays on screen and every click goes through to the slide; the
+overview hides it.
 
 **Appearance** — the theme and colour mode of the whole deck: *Follow the
 site* (the theme and mode the reader picked for the site), *As the deck was
