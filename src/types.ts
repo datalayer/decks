@@ -179,6 +179,13 @@ export type GridItemSpec = {
   href?: string;
   /** Emphasises the one cell that is the point of the slide. */
   current?: boolean;
+  /**
+   * Picks this cell out of the grid: as soon as one cell of a slide is
+   * highlighted, the cells that are not are drawn faded and greyed, and the
+   * highlighted ones in full with an accent frame — "of these eight, these
+   * two". On screen and in the PDF alike.
+   */
+  highlight?: boolean;
 };
 
 export type ComparisonRowSpec = {

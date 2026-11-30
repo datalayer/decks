@@ -6,9 +6,12 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { datalayerTemplate } from '../templates';
 import { DEFAULT_LAYOUTS, GRID_MAX_ITEMS, GridSlide, SLIDE_TYPES, gridColumnsOf } from '../slides';
-import type { DeckSpec, GridSlideSpec } from '../types';
+import type { DeckSpec, DeckTheme, GridSlideSpec } from '../types';
 import { validateDeck } from '../validation';
 
 const items = (count: number) => Array.from({ length: count }, (_, position) => ({ title: `Item ${position + 1}` }));
@@ -62,5 +65,41 @@ describe('grid slide', () => {
     const rules = css.slice(css.indexOf('/* --- Grid'), css.indexOf('/* --- Flow'));
     expect(rules).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i);
     expect(rules).toContain('var(--dla-deck-accent)');
+  });
+});
+
+describe('grid highlight', () => {
+  const render = (slide: Partial<GridSlideSpec>) =>
+    renderToStaticMarkup(
+      createElement(GridSlide, {
+        slide: { type: 'grid', title: 'Eight', items: items(4), ...slide } as GridSlideSpec,
+        template: datalayerTemplate,
+        theme: datalayerTemplate.theme as DeckTheme,
+        footer: null,
+        index: 1,
+        total: 1,
+      }),
+    );
+
+  it('fades the cells that are not highlighted, once one is', () => {
+    const html = render({
+      items: [{ title: 'A' }, { title: 'B', highlight: true }, { title: 'C', highlight: true }, { title: 'D' }],
+    });
+    expect(html.match(/dla-grid-item--highlight/g)).toHaveLength(2);
+    expect(html.match(/dla-grid-item--faded/g)).toHaveLength(2);
+    expect(html).toContain('data-highlight="true"');
+  });
+
+  it('changes nothing when no cell is highlighted', () => {
+    const html = render({});
+    expect(html).not.toContain('--faded');
+    expect(html).not.toContain('data-highlight');
+  });
+
+  it('is drawn in deck tokens, greyed for the others, and valid in a spec', () => {
+    const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
+    expect(css).toMatch(/\.dla-grid-item--faded \{[^}]*filter: grayscale\(1\);/);
+    expect(css).toMatch(/\.dla-grid-item--highlight \{[^}]*var\(--dla-deck-accent\)/);
+    expect(validateDeck(grid({ items: [{ title: 'A', highlight: true }, { title: 'B' }] }))).toEqual([]);
   });
 });

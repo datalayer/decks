@@ -265,6 +265,26 @@ export const everyLayout: DeckSpec = {
     },
 
     {
+      id: 'grid-highlight',
+      type: 'grid',
+      title: 'Of these, these two',
+      subtitle: '`highlight: true` on a cell: the others step back, greyed.',
+      columns: 4,
+      items: [
+        { icon: '01', kicker: 'Write it', title: 'Spec', body: 'A deck is a value.' },
+        { icon: '02', kicker: 'Check it', title: 'Validate', body: 'Types first.' },
+        { icon: '03', kicker: 'Dress it', title: 'Template', body: 'Tokens throughout.', highlight: true },
+        { icon: '04', kicker: 'Show it', title: 'Render', body: 'Reveal in the browser.', highlight: true },
+        { icon: '05', kicker: 'Say it', title: 'Notes', body: 'The argument.' },
+        { icon: '06', kicker: 'Hear it', title: 'Play', body: 'Read aloud.' },
+        { icon: '07', kicker: 'Keep it', title: 'Video', body: 'Recorded.' },
+        { icon: '08', kicker: 'Print it', title: 'PDF', body: 'One slide a page.' },
+      ],
+      notes:
+        'A grid can pick some of its cells out: mark them with highlight, and the cells that are not highlighted are drawn faded and greyed, on screen and in the PDF.',
+    },
+
+    {
       id: 'feature-showcase',
       type: 'feature-showcase',
       title: 'Five things around the one they share',

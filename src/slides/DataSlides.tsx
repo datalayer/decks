@@ -151,6 +151,8 @@ export const GridSlide = ({
 }: SlideComponentProps<GridSlideSpec>): JSX.Element => {
   const columns = gridColumnsOf(slide);
   const rows = Math.ceil(slide.items.length / columns);
+  // Any cell highlighted: the others step back.
+  const highlighting = slide.items.some(item => item.highlight);
   return (
     <SlideFrame
       theme={theme}
@@ -177,9 +179,15 @@ export const GridSlide = ({
               {item.body && <span className="dla-grid-body">{inline(item.body)}</span>}
             </>
           );
-          const className = `dla-grid-item${item.current ? ' dla-grid-item--current' : ''}`;
+          const className = [
+            'dla-grid-item',
+            item.current ? 'dla-grid-item--current' : '',
+            highlighting ? (item.highlight ? 'dla-grid-item--highlight' : 'dla-grid-item--faded') : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
           return stepped(
-            <li key={key} className={className}>
+            <li key={key} className={className} data-highlight={highlighting ? String(Boolean(item.highlight)) : undefined}>
               {item.href ? (
                 <a className="dla-grid-link" href={item.href}>
                   {body}

@@ -1075,6 +1075,24 @@ html.reveal-print .dla-deck {
   box-shadow: inset 0 4px 0 var(--dla-deck-accent);
 }
 
+/* Highlighted cells (`highlight: true` on a cell): the rest step back —
+   faded and greyed, in theme tokens so light, dark and the print view agree —
+   and the chosen ones stand in full with an accent frame. */
+.dla-deck .dla-grid-item--faded {
+  opacity: 0.38;
+  filter: grayscale(1);
+  border-color: color-mix(in srgb, var(--dla-deck-border) 60%, transparent);
+  background: color-mix(in srgb, var(--dla-deck-surface) 55%, transparent);
+}
+
+.dla-deck .dla-grid-item--highlight {
+  border: 2px solid var(--dla-deck-accent);
+  background: var(--dla-deck-accent-soft);
+  box-shadow:
+    inset 0 4px 0 var(--dla-deck-accent),
+    0 10px 28px var(--dla-deck-shadow);
+}
+
 .dla-deck .dla-grid-icon {
   align-self: flex-start;
   min-width: 30px;
