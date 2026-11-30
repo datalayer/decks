@@ -1752,3 +1752,10 @@ html.reveal-print .dla-deck {
 .dla-deck .dla-summary--success { --dla-summary-color: var(--dla-deck-success); }
 .dla-deck .dla-summary--warning { --dla-summary-color: var(--dla-deck-warning, #d29922); }
 .dla-deck .dla-summary--danger { --dla-summary-color: var(--dla-deck-danger); }
+/* A highlight in a summary: its variant's colour, from the deck's theme palette, the accent for the default
+   (the user, 30 November 2026: bold alone did not show in a summary already set semibold). */
+.dla-deck .dla-summary strong {
+  color: var(--dla-summary-strong, var(--dla-summary-color));
+  font-weight: 800;
+}
+.dla-deck .dla-summary--default { --dla-summary-strong: var(--dla-deck-accent); }
