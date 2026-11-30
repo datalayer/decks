@@ -224,6 +224,12 @@ html.reveal-print .dla-deck {
   font-weight: 650;
 }
 
+/* A bullet led by a bold label (**Channels**: …) reads the label first: in the accent, heavier. */
+.dla-deck li > span > strong:first-child {
+  color: var(--dla-deck-accent);
+  font-weight: 800;
+}
+
 .dla-deck code {
   font-family: var(--dla-deck-font-mono);
   /* Monospace sets wider than the text face at the same size; a shade
