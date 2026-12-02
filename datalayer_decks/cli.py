@@ -14,7 +14,7 @@ same group.
     datalayer decks serve talk.yaml  # load and open one YAML deck
     datalayer decks pdf talk.yaml    # the deck's print view saved as talk.pdf
     datalayer decks collage talk.yaml  # every slide on one page: talk-collage.png and .pdf
-    datalayer decks list           # what the store holds
+    datalayer decks ls             # what the store holds
     datalayer decks show <id>
     datalayer decks delete <id>
 """
@@ -348,7 +348,7 @@ def collage(
     typer.echo(f"{pdf_target}: 1 page")
 
 
-@app.command("list")
+@app.command("ls")
 def list_decks(
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
@@ -407,9 +407,9 @@ def delete(
 
 #: The identity of the extension, for the reactor that hosts the CLI.
 manifest = PluginManifest(
-    name="decks-cli",
+    name="decks",
     version=__version__,
-    description="The `decks` command group: serve, list, show, delete.",
+    description="The `decks` command group: serve, ls, show, delete, pdf, collage.",
     author="Datalayer",
     tags=["cli", "decks"],
 )

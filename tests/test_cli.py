@@ -23,9 +23,9 @@ SPEC = {"deck": {"title": "Hello"}, "slides": [{"type": "title", "title": "Hi"}]
 def test_list_show_delete(tmp_path: Path) -> None:
     store = DeckStore(tmp_path)
     store.put("talks", "hello", SPEC)
-    listed = runner.invoke(app, ["list", "--decks-dir", str(tmp_path)])
+    listed = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path)])
     assert listed.exit_code == 0 and "talks/hello" in listed.output and "Hello" in listed.output
-    as_json = runner.invoke(app, ["list", "--decks-dir", str(tmp_path), "--json"])
+    as_json = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path), "--json"])
     assert json.loads(as_json.output)[0]["id"] == "talks/hello"
     shown = runner.invoke(app, ["show", "talks/hello", "--decks-dir", str(tmp_path)])
     assert json.loads(shown.output)["spec"] == SPEC
@@ -37,12 +37,12 @@ def test_list_show_delete(tmp_path: Path) -> None:
 
 def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
     manifest, extension = plugin()
-    assert manifest.name == "decks-cli"
+    assert manifest.name == "decks"
     host = typer.Typer()
     extension.provide_cli(host)
     result = runner.invoke(host, ["decks", "--help"])
     assert result.exit_code == 0
-    for command in ("serve", "list", "show", "delete"):
+    for command in ("serve", "ls", "show", "delete"):
         assert command in result.output
 
 
