@@ -316,7 +316,7 @@ function Shell({ config }: { config: DecksHostConfig }) {
           // beside, its 280 px left the page a sliver.
           flexDirection: ['column', 'column', 'row'],
           alignItems: 'stretch',
-          minHeight: 'calc(100% - 49px)',
+          minHeight: ['auto', 'auto', 'calc(100dvh - 49px)'],
         }}
       >
         <Box

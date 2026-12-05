@@ -5,10 +5,20 @@
  */
 
 html,
-body,
-#root {
-  height: 100%;
+body {
   margin: 0;
+}
+
+/*
+ * At least the viewport, never pinned to it: the theme's background is painted
+ * by the provider's element inside #root, and a fixed height let a tall deck
+ * scroll past it onto a bare page.
+ */
+#root,
+#root > [data-datalayer-theme-scope],
+#root > div {
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 body {
