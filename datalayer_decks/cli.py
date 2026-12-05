@@ -403,13 +403,19 @@ def delete(
     typer.echo(f"Deleted {deck_id}.")
 
 
+@app.command()
+def about() -> None:
+    """Print the version of datalayer_decks."""
+    typer.echo(__version__)
+
+
 # ── The Datalayer CLI plugin ──────────────────────────────────────────────
 
 #: The identity of the extension, for the reactor that hosts the CLI.
 manifest = PluginManifest(
     name="decks",
     version=__version__,
-    description="The `decks` command group: serve, ls, show, delete, pdf, collage.",
+    description="The `decks` command group: about, serve, ls, show, delete, pdf, collage.",
     author="Datalayer",
     tags=["cli", "decks"],
 )

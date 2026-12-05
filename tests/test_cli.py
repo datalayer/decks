@@ -42,8 +42,14 @@ def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
     extension.provide_cli(host)
     result = runner.invoke(host, ["decks", "--help"])
     assert result.exit_code == 0
-    for command in ("serve", "ls", "show", "delete"):
+    for command in ("about", "serve", "ls", "show", "delete"):
         assert command in result.output
+
+
+def test_about_prints_the_version() -> None:
+    from datalayer_decks import __version__
+
+    assert runner.invoke(app, ["about"]).output.strip() == __version__
 
 
 def test_serve_loads_a_yaml_file_and_opens_its_deep_link(

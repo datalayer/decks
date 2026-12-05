@@ -26,6 +26,7 @@ pip install datalayer_decks
 datalayer decks serve          # http://127.0.0.1:8797, opens the browser
 datalayer decks serve my-deck.yaml  # load YAML and open this deck directly
 datalayer decks ls
+datalayer decks about          # the version of datalayer_decks
 datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf
 datalayer decks collage my-deck.yaml  # every slide on one page: my-deck-collage.png and .pdf
 ```
