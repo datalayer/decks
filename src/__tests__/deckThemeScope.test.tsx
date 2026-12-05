@@ -59,7 +59,7 @@ const page = (spec: DeckSpec, owner: boolean) => {
         { colorMode: 'light' },
         createElement(
           DecksHostProvider,
-          { host: { useTheme: () => ({ theme: 'datalayer', colorMode: 'light' }) } },
+          { host: { useTheme: () => ({ theme: 'datalayer' as const, colorMode: 'light' as const }) } },
           createElement(DeckView, { spec, onSpecChange: owner ? () => undefined : undefined }),
         ),
       ),

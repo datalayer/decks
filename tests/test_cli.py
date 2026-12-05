@@ -118,9 +118,13 @@ def test_pdf_prints_in_the_theme_asked_else_the_decks_own() -> None:
 
 
 def test_pdf_is_a_command_of_the_group() -> None:
+    import re
+
     result = CliRunner().invoke(app, ["pdf", "--help"])
     assert result.exit_code == 0
-    assert "--max-pages" in result.output
+    # Rich styles the help in a colour terminal (CI): its escape codes split an option's name.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--max-pages" in plain
     assert CliRunner().invoke(app, ["collage", "--help"]).exit_code == 0
 
 

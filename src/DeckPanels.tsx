@@ -19,7 +19,7 @@
 
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Flash, FormControl, Heading, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
+import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { XIcon } from '@primer/octicons-react';
 import {
@@ -80,9 +80,9 @@ export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps):
       sx={{ outline: 'none' }}
     >
       <Box display="flex" alignItems="center" justifyContent="space-between" gap={2}>
-        <Heading as="h3" id={headingId} sx={{ fontSize: 2 }}>
+        <Text as="h3" id={headingId} sx={{ fontSize: 2, fontWeight: 'bold', m: 0 }}>
           {title}
-        </Heading>
+        </Text>
         <IconButton icon={XIcon} aria-label={`Close ${title}`} variant="invisible" size="small" onClick={onClose} />
       </Box>
       {children}
