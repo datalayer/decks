@@ -122,6 +122,10 @@ export const DeckPrintView = ({
         hand the whole thing over as a PDF.
       */}
       <DeckAccess
+        // Asked again for another deck or another password: a deck the
+        // backend brings in place of one left by the opening page (the same
+        // address) is not let through on the other's unlocking.
+        key={`${deckAccessKey(entry)}\n${entry.spec.deck.access?.password ?? ''}`}
         deckId={deckAccessKey(entry)}
         title={entry.spec.deck.title}
         access={entry.spec.deck.access}

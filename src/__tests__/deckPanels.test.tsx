@@ -444,6 +444,31 @@ describe('print', () => {
     clearDecks();
   });
 
+  it('takes a print address for a whole deck: a standalone deck of the first name is not the deck at both', () => {
+    clearDecks();
+    const standalone = deck([{ type: 'section', title: 'Standalone' }]);
+    registerDecks([{ slug: 'spacer', spec: standalone }]);
+    const left = deck([{ type: 'section', title: 'Left' }]);
+    const path = deckPrintPath({ collection: 'spacer', slug: 'x' });
+    stashDeckForPrint(path, left);
+    expect(resolvePrintEntry('spacer', 'x', path)?.spec.slides[0].title).toBe('Left');
+    expect(resolvePrintEntry('spacer', undefined, deckPrintPath({ slug: 'spacer' }))?.spec).toBe(standalone);
+    clearDecks();
+  });
+
+  it('asks the password of a deck that replaces the one left at the same address', () => {
+    const open = { collection: 'spacer', slug: 'x', spec: deck([{ type: 'section', title: 'Left' }]), source: 'session' as const };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(createElement(DeckPrintView, { entry: open })));
+    expect(host.querySelector('[aria-label="Deck password"]')).toBeNull();
+    const locked = { collection: 'spacer', slug: 'x', spec: deck([{ type: 'section', title: 'Saved' }], { access: { password: 'p' } }) };
+    act(() => root.render(createElement(DeckPrintView, { entry: locked })));
+    expect(host.querySelector('[aria-label="Deck password"]')).not.toBeNull();
+  });
+
   it('resolves the application’s print page through the stash too', () => {
     const app = readFileSync(join(__dirname, '..', '..', 'app', 'src', 'App.tsx'), 'utf8');
     expect(app).toContain('resolvePrintEntry(first, second, window.location.pathname)');
