@@ -11,6 +11,8 @@
  * (content carried, or a sentence why not).
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -26,8 +28,10 @@ import {
 } from '../appearance';
 import { DECK_CONTROLS, READER_DECK_CONTROLS, parseDeckControls } from '../deckControls';
 import { AppearancePanel, LayoutPanel, TemplatePanel } from '../DeckPanels';
+import { DeckPrintView } from '../DeckPrintView';
 import { DeckView, printAddressOf } from '../DeckView';
-import { stashDeckForPrint, stashedDeckForPrint } from '../printStash';
+import { resolvePrintEntry, stashDeckForPrint, stashedDeckForPrint } from '../printStash';
+import { clearDecks, deckPrintPath, registerDecks } from '../registry/catalog';
 import { convertSlide, slideLayoutChoices, slideLayouts, switchSlide } from '../slideLayouts';
 import { SLIDE_TYPES } from '../slides';
 import { BLANK_FOOTER, applyTemplate, deckTemplates } from '../templates';
@@ -339,6 +343,69 @@ describe('layout', () => {
     }
     expect(switchSlide(bullets, 'image').lost).toContain('placeholder');
   });
+
+  it('keeps a closing slide’s button link only in a closing slide, and says so first', () => {
+    const closing: SlideSpec = { type: 'closing', title: 'Thanks', cta: 'Start now', ctaHref: 'https://datalayer.app' };
+    const refused = (convertSlide(closing, 'title') as { refused: string }).refused;
+    expect(refused).toContain("call to action's link (https://datalayer.app)");
+    expect(switchSlide(closing, 'title').lost).toContain('https://datalayer.app');
+    expect(slideLayoutChoices(closing).find(choice => choice.type === 'title')?.refused).toBeDefined();
+    // Without the link, the call to action is the title slide's line, nothing lost.
+    expect(convertSlide({ type: 'closing', title: 'Thanks', cta: 'Start now' }, 'title')).toEqual({
+      slide: { type: 'title', title: 'Thanks', meta: 'Start now' },
+    });
+  });
+
+  it('carries a summary and a footnote where the layout holds them, and says what is lost elsewhere', () => {
+    const summary = { text: 'One platform.', variant: 'accent' as const };
+    const grid: SlideSpec = {
+      type: 'grid',
+      title: 'What',
+      items: [{ title: 'A' }, { title: 'B' }],
+      summary,
+      footnote: 'Source: us.',
+    };
+    expect(convertSlide(grid, 'two-columns')).toEqual({ refused: 'A two columns slide has no place for the footnote (“Source: us.”).' });
+    expect(switchSlide(grid, 'two-columns').lost).toContain('footnote');
+    expect(convertSlide(grid, 'bullets')).toEqual({ refused: 'A bullets slide has no place for the summary (“One platform.”).' });
+    const noFootnote: SlideSpec = { type: 'grid', title: 'What', items: [{ title: 'A' }, { title: 'B' }], summary };
+    expect(convertSlide(noFootnote, 'two-columns')).toEqual({
+      slide: {
+        type: 'two-columns',
+        title: 'What',
+        columns: [
+          { type: 'text', content: 'A' },
+          { type: 'text', content: 'B' },
+        ],
+        summary,
+      },
+    });
+    const columns: SlideSpec = {
+      type: 'columns',
+      title: 'What',
+      columns: [
+        { type: 'text', content: 'A' },
+        { type: 'text', content: 'B' },
+      ],
+      summary,
+    };
+    expect(convertSlide(columns, 'grid')).toEqual({
+      slide: { type: 'grid', title: 'What', items: [{ title: 'A' }, { title: 'B' }], summary },
+    });
+    expect(convertSlide(columns, 'two-columns')).toEqual({
+      slide: { type: 'two-columns', title: 'What', columns: columns.columns, summary },
+    });
+    expect((convertSlide(columns, 'timeline') as { refused: string }).refused).toContain('summary');
+    expect(switchSlide(columns, 'quote').lost).toContain('summary');
+  });
+
+  it('makes a comparison of one header and one value a row, the row labels its first column', () => {
+    const { slide } = switchSlide(bullets, 'comparison');
+    expect(slide).toMatchObject({ type: 'comparison', columns: ['Note'] });
+    for (const row of (slide as { rows: { values: string[] }[] }).rows) {
+      expect(row.values).toHaveLength(1);
+    }
+  });
 });
 
 describe('print', () => {
@@ -356,5 +423,29 @@ describe('print', () => {
     stashDeckForPrint('/decks/spacer/x/print', spec);
     expect(stashedDeckForPrint('/decks/spacer/x/print?theme=sun')).toEqual(spec);
     expect(stashedDeckForPrint('/decks/other/print')).toBeUndefined();
+  });
+
+  it('prints a deck the tab’s catalog lacks from what the opening page left, behind its password', () => {
+    clearDecks();
+    const left = deck([{ type: 'section', title: 'Only here' }], { title: 'Session', access: { password: 'p' } });
+    const path = deckPrintPath({ collection: 'spacer', slug: 'x' });
+    stashDeckForPrint(path, left);
+    const entry = resolvePrintEntry('spacer', 'x', `${path}?theme=sun`);
+    expect(entry).toEqual({ collection: 'spacer', slug: 'x', spec: left, source: 'session' });
+    expect(resolvePrintEntry('spacer', 'y', deckPrintPath({ collection: 'spacer', slug: 'y' }))).toBeUndefined();
+    // The deck's own access still gates it.
+    const host = mount(createElement(DeckPrintView, { entry }));
+    expect(host.textContent).not.toContain('There is no deck at this address.');
+    expect(host.querySelector('[aria-label="Deck password"]')).not.toBeNull();
+    // The catalog's deck wins over what was left.
+    const catalogued = deck([{ type: 'section', title: 'Saved' }]);
+    registerDecks([{ collection: 'spacer', slug: 'x', spec: catalogued }]);
+    expect(resolvePrintEntry('spacer', 'x', path)?.spec).toBe(catalogued);
+    clearDecks();
+  });
+
+  it('resolves the application’s print page through the stash too', () => {
+    const app = readFileSync(join(__dirname, '..', '..', 'app', 'src', 'App.tsx'), 'utf8');
+    expect(app).toContain('resolvePrintEntry(first, second, window.location.pathname)');
   });
 });

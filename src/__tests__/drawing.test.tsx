@@ -191,6 +191,50 @@ describe('the overlay', () => {
     });
     expect(reveal).toHaveBeenCalledTimes(1);
   });
+
+  it('listens on the SVG drawn into the current target: one that comes after the tool, or replaces another', () => {
+    const changes: (readonly DrawingStroke[])[] = [];
+    let place: (target: HTMLElement | null) => void = () => undefined;
+    const Harness = () => {
+      const [target, setTarget] = useState<HTMLElement | null>(null);
+      const [strokes, setStrokes] = useState<readonly DrawingStroke[]>([]);
+      place = setTarget;
+      return createElement(DrawingOverlay, {
+        target,
+        size: { width: 1280, height: 720 },
+        strokes,
+        tool: 'pencil',
+        colour: '#0090ff',
+        onStrokes: next => {
+          changes.push(next);
+          setStrokes(next);
+        },
+      });
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(createElement(Harness)));
+    const draw = (slides: HTMLElement) => {
+      const svg = slides.querySelector('svg') as SVGSVGElement;
+      svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) });
+      act(() => {
+        svg.dispatchEvent(pointer('pointerdown', 10, 10));
+        svg.dispatchEvent(pointer('pointerup', 10, 10));
+      });
+    };
+    const first = document.createElement('div');
+    document.body.appendChild(first);
+    act(() => place(first));
+    draw(first);
+    expect(changes).toHaveLength(1);
+    const second = document.createElement('div');
+    document.body.appendChild(second);
+    act(() => place(second));
+    draw(second);
+    expect(changes).toHaveLength(2);
+  });
 });
 
 describe('the Draw button', () => {

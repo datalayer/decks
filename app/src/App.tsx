@@ -50,6 +50,7 @@ import {
   registerDeckComponents,
   registerDecks,
   resolveDeckRoute,
+  resolvePrintEntry,
   resolveSlide,
 } from '@datalayer/decks';
 import {
@@ -150,7 +151,9 @@ function PrintPage({ segments }: { segments: string[] }) {
     });
   }, []);
   const [first, second] = segments;
-  const { entry } = resolveDeckRoute(first, second, undefined);
+  // The catalog's deck, or the one the opening page left for this address:
+  // a deck that exists only in that page (a session deck, unsaved edits).
+  const entry = resolvePrintEntry(first, second, window.location.pathname);
   const { theme, colorMode } = printThemeFromAddress();
   // `entries` is read so the page re-renders when the server's decks land.
   void entries;

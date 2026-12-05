@@ -335,7 +335,7 @@ export const DrawingOverlay = ({
       }
       setLive(undefined);
     };
-  }, [tool]);
+  }, [tool, target]);
 
   if (!target) {
     return null;

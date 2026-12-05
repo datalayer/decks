@@ -138,7 +138,15 @@ export const DecksView = (): JSX.Element => {
 
   const id = deckId(open);
   return (
-    <DeckAccess deckId={deckAccessKey(open)} title={open.spec.deck.title} access={open.spec.deck.access}>
+    <DeckAccess
+      // One view per deck: what it keeps for the deck on screen (its unlocking,
+      // the drawings per slide, a layout tried, the open panel) never carries
+      // over to the next deck opened.
+      key={id}
+      deckId={deckAccessKey(open)}
+      title={open.spec.deck.title}
+      access={open.spec.deck.access}
+    >
       <DeckView
         spec={open.spec}
         controls={controls}

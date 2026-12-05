@@ -149,6 +149,14 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
           message: `A "grid" slide's \`columns\` is a whole number from 1 to ${GRID_MAX_COLUMNS}.`,
         });
       }
+      // A list of cells, nothing else: an object here would pass the check
+      // above (it is not empty) and break the slide as it draws.
+      if (slide.items != null && !Array.isArray(slide.items)) {
+        issues.push({
+          where: `${where}.items`,
+          message: 'A "grid" slide\'s `items` is a list of cells, each with a `title`.',
+        });
+      }
       if (Array.isArray(slide.items)) {
         if (slide.items.length > GRID_MAX_ITEMS) {
           issues.push({
