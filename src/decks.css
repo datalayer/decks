@@ -521,6 +521,24 @@ html.reveal-print .dla-deck {
   font-weight: 650;
 }
 
+/* A call to action with an address: a real button, in the theme's accent. */
+.dla-deck a.dla-closing-cta--link {
+  display: inline-block;
+  color: var(--dla-deck-accent-contrast, #fff);
+  background: var(--dla-deck-accent);
+  border-color: var(--dla-deck-accent);
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.dla-deck a.dla-closing-cta--link:hover,
+.dla-deck a.dla-closing-cta--link:focus-visible {
+  filter: brightness(1.08);
+  outline: 2px solid var(--dla-deck-accent);
+  outline-offset: 3px;
+}
+
 .dla-deck .dla-closing-contact {
   color: var(--dla-deck-accent);
   font-family: var(--dla-deck-font-mono);

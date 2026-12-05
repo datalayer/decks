@@ -402,6 +402,8 @@ export type ClosingSlideSpec = SlideBase & {
   type: 'closing';
   title: string;
   cta?: string;
+  /** Where the call to action goes: with it, the `cta` is a button that opens this address in a new tab. */
+  ctaHref?: string;
   contact?: string;
 };
 
