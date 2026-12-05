@@ -25,7 +25,7 @@ and a dark projection deck by changing one word.
 pip install datalayer_decks
 datalayer decks serve          # http://127.0.0.1:8797, opens the browser
 datalayer decks serve my-deck.yaml  # load YAML and open this deck directly
-datalayer decks new my-deck.yaml   # a deck with one title slide (or `new talks/q3` in the store)
+datalayer decks new my-deck.yaml   # three slides, a cover first (or `new talks/q3` in the store)
 datalayer decks ls
 datalayer decks about          # what Decks is, its first commands and its version
 datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf

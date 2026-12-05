@@ -148,13 +148,14 @@ def test_collage_fills_the_smallest_square_unless_told() -> None:
     assert _collage_columns(10, 5) == 5
 
 
-def test_new_stores_a_deck_with_one_title_slide(tmp_path: Path) -> None:
+def test_new_stores_a_deck_of_three_slides_a_cover_first(tmp_path: Path) -> None:
     made = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
     assert made.exit_code == 0, made.output
     assert str(tmp_path / "talks" / "q3-review.json") in made.output.replace("\n", "")
     spec = DeckStore(tmp_path).get("talks/q3-review").spec
     assert spec["deck"]["title"] == "Q3 review"
-    assert spec["slides"] == [{"id": "title", "type": "title", "title": "Q3 review"}]
+    assert [slide["type"] for slide in spec["slides"]] == ["title", "bullets", "closing"]
+    assert spec["slides"][0]["title"] == "Q3 review" and all(slide["notes"] for slide in spec["slides"])
     again = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
     assert again.exit_code == 1
     bad = runner.invoke(app, ["new", "Not An Id", "--decks-dir", str(tmp_path)])

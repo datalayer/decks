@@ -378,10 +378,37 @@ def list_decks(
 
 
 def starter_deck(title: str) -> dict[str, Any]:
-    """A new deck: its title, the Datalayer template, one title slide."""
+    """A deck to start from: a cover, a list, a closing, each with speaker notes."""
     return {
-        "deck": {"title": title, "template": "datalayer"},
-        "slides": [{"id": "title", "type": "title", "title": title}],
+        "deck": {"title": title, "template": "datalayer", "transition": "slide"},
+        "slides": [
+            {
+                "id": "cover",
+                "type": "title",
+                "title": title,
+                "subtitle": "A deck kept as data: edit its YAML, or ask an agent",
+                "notes": f"Welcome everyone. This is {title}.",
+            },
+            {
+                "id": "points",
+                "type": "bullets",
+                "title": "Three points to make",
+                "fragments": True,
+                "items": [
+                    "Say what the audience should remember",
+                    "Show the one number that proves it",
+                    "Ask for the decision you came for",
+                ],
+                "notes": "Each point appears in turn. Replace them with your own.",
+            },
+            {
+                "id": "closing",
+                "type": "closing",
+                "title": "Thank you",
+                "subtitle": "Questions?",
+                "notes": "Thank the audience and open the floor.",
+            },
+        ],
     }
 
 
@@ -400,7 +427,7 @@ def new(
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
 ) -> None:
-    """Create a deck with one title slide: a YAML file, or a deck in the store.
+    """Create a deck of three slides, a cover first: a YAML file, or a deck in the store.
 
     An existing one is refused.
     """
@@ -476,7 +503,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 #: The commands `decks about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("datalayer decks serve [DECK]", "the decks in your browser"),
-    ("datalayer decks new DECK", "a deck with one title slide"),
+    ("datalayer decks new DECK", "a deck of three slides, a cover first"),
     ("datalayer decks ls", "the decks of the store"),
     ("datalayer decks pdf DECK", "the print view as a PDF"),
     ("datalayer decks collage DECK", "every slide on one page"),
