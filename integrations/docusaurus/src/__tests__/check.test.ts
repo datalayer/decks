@@ -120,7 +120,7 @@ describe('the plugin', () => {
     expect(alias['react$']).toBe(path.join(siteDir, 'node_modules/react/index.js'));
   });
 
-  it('gives the client the site’s controls, notes, play and present by default', async () => {
+  it('gives the client the site’s controls, slides, notes, play and present by default', async () => {
     const data: unknown[] = [];
     const setGlobalData = (value: unknown) => data.push(value);
     await decksPlugin({ siteDir: '/' }).contentLoaded({ content: {}, actions: { setGlobalData } });
@@ -132,6 +132,6 @@ describe('the plugin', () => {
       { controls: [...DEFAULT_CONTROLS], theme: 'agent' },
       { controls: ['present'], theme: 'agent' },
     ]);
-    expect(DEFAULT_CONTROLS).toEqual(['notes', 'play', 'present']);
+    expect(DEFAULT_CONTROLS).toEqual(['slides', 'notes', 'play', 'present']);
   });
 });

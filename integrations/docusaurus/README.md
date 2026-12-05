@@ -47,7 +47,7 @@ export default {
 | ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `decksDir`  | `decks`                 | Where the site's `.deck.json` files are, from the site's directory, searched recursively.                            |
 | `maxSlides` | no limit                | The most slides a deck may have: a longer one fails the build.                                                       |
-| `controls`  | `['notes', 'play', 'present']` | The toolbar's buttons on every deck. `pdf` and `video` need a print route and a voice a docs site lacks. |
+| `controls`  | `['slides', 'notes', 'play', 'present']` | The toolbar's buttons on every deck; `slides` is the slides sidebar, open by default. `pdf` and `video` need a print route and a voice a docs site lacks. |
 | `theme`     | `agent`                 | The primer-addons theme variant the decks wear: `agent`, `datalayer`, `spatial` and the rest.                         |
 
 ## Write a deck
