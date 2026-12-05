@@ -11,16 +11,18 @@
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
-import { registerReactor } from '@datalayer/reactor/react';
-import { DecksPlugin } from '../plugin';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DecksView } from '../plugin/DecksView';
 import { openDeck, resetDecksState } from '../plugin/store';
 import { clearDecks, registerDecks, type DeckEntry } from '../registry/catalog';
 import type { DeckSpec } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// No other plugin contributes decks here. The reactor's React hooks are left
+// out: run from its source, the reactor would bring a React of its own.
+const NO_CONTRIBUTIONS: never[] = [];
+vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => NO_CONTRIBUTIONS }));
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
@@ -44,18 +46,13 @@ const second: DeckEntry = { collection: 'tests', slug: 'second', spec: deck('Sec
 const locked: DeckEntry = { collection: 'tests', slug: 'locked', spec: deck('Locked', { password: 'open sesame' }) };
 
 const roots: Root[] = [];
-beforeEach(async () => {
+beforeEach(() => {
   resetDecksState();
   clearDecks();
   registerDecks([first, second, locked]);
-  const reactor = buildReactorFromPlugins([configurePlugin(DecksPlugin, {})]);
-  reactor.start();
-  await reactor.whenReady();
-  registerReactor(reactor);
 });
 afterEach(() => {
   roots.splice(0).forEach(root => act(() => root.unmount()));
-  registerReactor(null);
   document.body.innerHTML = '';
 });
 
