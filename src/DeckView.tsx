@@ -27,6 +27,8 @@ import {
   PlayIcon,
   ScreenFullIcon,
   ScreenNormalIcon,
+  SidebarCollapseIcon,
+  SidebarExpandIcon,
   SquareFillIcon,
   VideoIcon,
 } from '@primer/octicons-react';
@@ -52,6 +54,7 @@ import {
 import { DECK_CONTROLS, type DeckControl } from './deckControls';
 import { AppearancePanel, LayoutPanel, TemplatePanel, deckPanelId, type DeckPanel } from './DeckPanels';
 import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
+import { DeckSlidesSidebar, VIGNETTE_WIDTH, useSlidesSidebar } from './DeckSlidesSidebar';
 import { inDeckChrome } from './deckChrome';
 import {
   PresentMenu,
@@ -161,7 +164,9 @@ export type DeckViewProps = {
   spec: DeckSpec;
   /**
    * The toolbar's buttons to show, in any order (they keep the toolbar's);
-   * every one when absent (`DECK_CONTROLS`). A button shown still needs what
+   * every one when absent (`DECK_CONTROLS`). `slides` shows and hides the
+   * vignettes of every slide on the left of the deck (open unless this browser
+   * closed it). A button shown still needs what
    * it works with: a print path for `pdf`, a narrator for `play`, a narrator
    * that synthesizes for `video`, and `onSpecChange` for `template` and
    * `layout`, which change the deck. `appearance` works for everybody: saved
@@ -234,7 +239,7 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
- * deck: its name and its buttons — Notes, Download PDF, Play, Video, Present,
+ * deck: its name and its buttons — Slides, Notes, Download PDF, Play, Video, Present,
  * Draw, and the three that open a side panel, Appearance, Template and Layout —
  * each shown or not by `controls`.
  *
@@ -286,6 +291,11 @@ export const DeckView = ({
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
+  // The Slides sidebar, on the left and apart from the side panels: open
+  // unless this browser closed it.
+  const slidesId = `${panelBase}-slides`;
+  const [slidesOpen, setSlidesOpen] = useSlidesSidebar();
+  const slidesShown = shows('slides') && slidesOpen;
   // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
   // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
   // `source` is the slide it was tried on: a spec that replaces it drops the preview.
@@ -396,12 +406,12 @@ export const DeckView = ({
     setExplained(false);
     video.start();
   };
-  // The deck's width changed with the panel: Reveal scales to what it has
+  // The deck's width changed with the panel or the sidebar: Reveal scales to what it has
   // only on a window resize, so it is told.
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => api.current?.layout());
     return () => window.cancelAnimationFrame(frameId);
-  }, [panel]);
+  }, [panel, slidesShown]);
 
   const chooseAppearance = (choice: DeckAppearance) => {
     if (onSpecChange) {
@@ -470,6 +480,9 @@ export const DeckView = ({
     setPanel(name);
   };
   const menuItems: PresentMenuItem[] = [
+    ...(shows('slides')
+      ? [{ id: 'slides', group: 'deck', label: slidesOpen ? 'Hide slides' : 'Slides', icon: slidesOpen ? SidebarCollapseIcon : SidebarExpandIcon, active: slidesOpen, onSelect: () => setSlidesOpen(!slidesOpen) }]
+      : []),
     ...(shows('notes')
       ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
       : []),
@@ -546,6 +559,12 @@ export const DeckView = ({
     </>
   ) : null;
 
+  // A vignette chosen: the deck moves there, and tells as it always does.
+  const goTo = (position: number) => api.current?.slide(position);
+  const slidesSidebar = slidesShown ? (
+    <DeckSlidesSidebar id={slidesId} spec={spec} theme={inForce} current={index} onGo={goTo} />
+  ) : null;
+
   const changed = useCallback(
     (next: number) => {
       setIndex(next - 1);
@@ -589,6 +608,16 @@ export const DeckView = ({
           )}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          {shows('slides') && (
+            <Button
+              leadingVisual={slidesOpen ? SidebarCollapseIcon : SidebarExpandIcon}
+              aria-expanded={slidesOpen}
+              aria-controls={slidesOpen ? slidesId : undefined}
+              onClick={() => setSlidesOpen(!slidesOpen)}
+            >
+              Slides
+            </Button>
+          )}
           {shows('notes') && (
             <Button
               leadingVisual={NoteIcon}
@@ -669,13 +698,32 @@ export const DeckView = ({
         <Text sx={{ color: 'fg.muted', fontSize: 1 }}>Played to the last slide.</Text>
       )}
 
-      {/* The deck, and the side panel open beside it — under it on a narrow screen. */}
+      {/* The Slides sidebar on the left, the deck, and the side panel open
+          beside it — under one another on a narrow screen. */}
       <Box
         display="flex"
         gap={3}
         alignItems="flex-start"
         sx={{ flexDirection: ['column', 'column', 'row'] }}
       >
+        {slidesSidebar && !full && (
+          <Box
+            flex={`0 0 ${VIGNETTE_WIDTH + 52}px`}
+            width={['100%', '100%', VIGNETTE_WIDTH + 52]}
+            maxWidth="100%"
+            sx={{
+              maxHeight: [240, 240, `calc(100vh - ${chrome}px)`],
+              borderWidth: 1,
+              borderStyle: 'solid',
+              borderColor: 'border.default',
+              borderRadius: 2,
+              overflow: 'hidden',
+              display: 'flex',
+            }}
+          >
+            {slidesSidebar}
+          </Box>
+        )}
         <Box flex="1 1 auto" minWidth={0} width="100%">
           {/* Always scoped, the host's theme when nothing is asked: a scope that
               came and went would remount the deck and lose its slide. */}
@@ -714,6 +762,32 @@ export const DeckView = ({
                   }}
                 >
                   {panelContent}
+                </Box>,
+                deckElement,
+              )}
+            {/* Presenting: the sidebar over the deck's left edge. */}
+            {full &&
+              deckElement &&
+              slidesSidebar &&
+              createPortal(
+                <Box
+                  className="dla-deck-present-slides"
+                  data-deck-chrome=""
+                  data-prevent-swipe=""
+                  sx={{
+                    position: 'absolute',
+                    top: 3,
+                    left: 3,
+                    width: VIGNETTE_WIDTH + 52,
+                    maxHeight: 'calc(100% - 32px)',
+                    display: 'flex',
+                    zIndex: 50,
+                    textAlign: 'left',
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {slidesSidebar}
                 </Box>,
                 deckElement,
               )}

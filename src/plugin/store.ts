@@ -694,7 +694,9 @@ export const presentOpenDeck = async (): Promise<PresentOutcome> => {
   if (typeof document === 'undefined') {
     return 'none';
   }
-  const deck = document.querySelector('.dla-deck') as HTMLElement | null;
+  // The running deck, in its frame: the Slides sidebar's vignettes carry the
+  // deck's class too.
+  const deck = document.querySelector('.dla-deck-frame > .dla-deck') as HTMLElement | null;
   if (!deck) {
     return 'none';
   }

@@ -308,7 +308,7 @@ describe('DeckView', () => {
   };
   const view = (props: Partial<Parameters<typeof DeckView>[0]> = {}) => {
     const host = mount(createElement(DeckView, { spec, ...props }));
-    const deck = host.querySelector('.dla-deck') as HTMLElement | null;
+    const deck = host.querySelector('.dla-deck-frame > .dla-deck') as HTMLElement | null;
     return { host, deck };
   };
   const present = (deck: HTMLElement) =>
@@ -356,6 +356,7 @@ describe('DeckView', () => {
     const event = rightClick(deck as HTMLElement);
     expect(event.defaultPrevented).toBe(true);
     expect(labels(deck as HTMLElement)).toEqual([
+      'slides',
       'notes',
       'pdf',
       'appearance',
@@ -371,7 +372,7 @@ describe('DeckView', () => {
     await ready();
     present(reader.deck as HTMLElement);
     rightClick(reader.deck as HTMLElement);
-    expect(labels(reader.deck as HTMLElement)).toEqual(['notes', 'appearance', 'exit']);
+    expect(labels(reader.deck as HTMLElement)).toEqual(['slides', 'notes', 'appearance', 'exit']);
     roots.splice(0).forEach((root) => act(() => root.unmount()));
     document.body.innerHTML = '';
 

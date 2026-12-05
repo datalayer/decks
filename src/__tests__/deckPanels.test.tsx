@@ -77,9 +77,10 @@ afterEach(() => {
 });
 
 describe('controls', () => {
-  it('lists nine buttons, the readers without Template and Layout', () => {
-    expect(DECK_CONTROLS).toEqual(['notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout']);
+  it('lists ten buttons, Slides first, the readers without Template and Layout', () => {
+    expect(DECK_CONTROLS).toEqual(['slides', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout']);
     expect(READER_DECK_CONTROLS).toContain('draw');
+    expect(READER_DECK_CONTROLS).toContain('slides');
     expect(READER_DECK_CONTROLS).not.toContain('template');
     expect(READER_DECK_CONTROLS).not.toContain('layout');
   });
@@ -88,7 +89,7 @@ describe('controls', () => {
     expect(parseDeckControls()).toEqual([...DECK_CONTROLS]);
     expect(parseDeckControls('present, notes')).toEqual(['notes', 'present']);
     expect(parseDeckControls(['layout', 'appearance'])).toEqual(['appearance', 'layout']);
-    expect(() => parseDeckControls('notes,slides')).toThrow('Unknown deck control: slides');
+    expect(() => parseDeckControls('notes,slide')).toThrow('Unknown deck control: slide');
   });
 
   const toolbar = (props: Partial<Parameters<typeof DeckView>[0]>) =>

@@ -44,7 +44,7 @@ export type DecksPluginOptions = {
   /** The most slides a deck may have; no limit when absent. */
   maxSlides?: number;
   /**
-   * The toolbar's controls of every deck (`notes`, `play`, `present`, and
+   * The toolbar's controls of every deck (`slides`, `notes`, `play`, `present`, and
    * the engine's `pdf` and `video`), unless a `<Deck controls="…">` says
    * otherwise. `notes`, `play` and `present` when absent. *Play* shows each
    * slide's notes as captions at reading pace, with no voice; `pdf` needs a

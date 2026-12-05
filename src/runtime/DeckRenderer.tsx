@@ -19,7 +19,7 @@ import { inDeckChrome } from '../deckChrome';
 import { useDecksTheme } from '../host';
 import { resolveTemplate, resolveTheme } from '../templates';
 import { validateDeck } from '../validation';
-import type { DeckFooterSpec, DeckSpec, DeckTheme } from '../types';
+import type { DeckFooterSpec, DeckSpec, DeckTemplate, DeckTheme } from '../types';
 import { SlideRenderer } from './SlideRenderer';
 
 // Reveal's stylesheet, imported the ordinary way: it lives in reveal's own
@@ -172,7 +172,8 @@ type DeckRendererProps = {
   slide?: number;
 };
 
-const cssVariables = (theme: DeckTheme): CSSProperties =>
+/** The deck's theme as the CSS variables its stylesheet reads. */
+export const cssVariables = (theme: DeckTheme): CSSProperties =>
   ({
     '--dla-deck-color-scheme': theme.colorScheme,
     '--dla-deck-font': theme.fontFamily,
@@ -295,6 +296,36 @@ const jumpTo = (api: RevealApi, index: number): void => {
 };
 
 /**
+ * What a deck looks like in the theme in force (`useDecksTheme`): its
+ * template, the theme that template resolves to and the footer its slides
+ * carry. The running deck draws with it, and so does a slide drawn without
+ * Reveal (the *Slides* sidebar's vignettes).
+ */
+export const useDeckLook = (
+  spec: DeckSpec,
+): { template: DeckTemplate; theme: DeckTheme; footer: DeckFooterSpec } => {
+  const { colorMode, theme: themeVariant } = useDecksTheme();
+  const palette = getColorPalette(themeVariant, colorMode);
+  const template = resolveTemplate(spec.deck.template);
+
+  // `colorMode` is a preference and may be `auto`; a theme wants the mode that
+  // is actually showing.
+  const effectiveColorMode: 'light' | 'dark' =
+    colorMode === 'auto' ? (palette.isLight ? 'light' : 'dark') : colorMode;
+
+  const theme = useMemo(
+    () => resolveTheme(template, { palette, colorMode: effectiveColorMode }),
+    [template, palette, effectiveColorMode],
+  );
+
+  const footer: DeckFooterSpec = useMemo(
+    () => ({ ...template.footer, ...spec.deck.footer }),
+    [template.footer, spec.deck.footer],
+  );
+  return { template, theme, footer };
+};
+
+/**
  * A spec, rendered.
  *
  * The four layers meet here and nowhere else: the spec says what the deck is,
@@ -325,24 +356,7 @@ export const DeckRenderer = ({
       jumpTo(deck, slide - 1);
     }
   }, [slide, printing]);
-  const { colorMode, theme: themeVariant } = useDecksTheme();
-  const palette = getColorPalette(themeVariant, colorMode);
-  const template = resolveTemplate(spec.deck.template);
-
-  // `colorMode` is a preference and may be `auto`; a theme wants the mode that
-  // is actually showing.
-  const effectiveColorMode: 'light' | 'dark' =
-    colorMode === 'auto' ? (palette.isLight ? 'light' : 'dark') : colorMode;
-
-  const theme = useMemo(
-    () => resolveTheme(template, { palette, colorMode: effectiveColorMode }),
-    [template, palette, effectiveColorMode],
-  );
-
-  const footer: DeckFooterSpec = useMemo(
-    () => ({ ...template.footer, ...spec.deck.footer }),
-    [template.footer, spec.deck.footer],
-  );
+  const { template, theme, footer } = useDeckLook(spec);
 
   const config = useMemo(
     () => ({

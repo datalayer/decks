@@ -24,14 +24,15 @@ type SlideRendererProps = {
 };
 
 /**
- * One slide: the `<section>` Reveal wants, filled by whichever component the
- * template says draws this type.
+ * What a slide draws inside its `<section>`: whichever component the template
+ * says draws this type. Reveal's slide below wraps it; a slide drawn without
+ * Reveal (a vignette of the *Slides* sidebar) takes it alone.
  *
  * This is the whole of the resolution the spec asked for —
  * `template.layouts[slide.type] ?? library[slide.type]` — and it is the only
  * place that knows a slide has a type at all.
  */
-export const SlideRenderer = ({
+export const SlideContent = ({
   slide,
   template,
   theme,
@@ -40,6 +41,29 @@ export const SlideRenderer = ({
   total,
 }: SlideRendererProps): JSX.Element => {
   const Layout = resolveLayout(template, slide.type);
+  return Layout ? (
+    <Layout
+      slide={slide}
+      template={template}
+      theme={theme}
+      // `footer: false` on a slide turns it off for that slide alone; the
+      // spec's other footer settings are the deck's and are already merged.
+      footer={slide.footer === false || !footer.enabled ? null : footer}
+      index={index}
+      total={total}
+    />
+  ) : (
+    <div className="dla-slide">
+      <div className="dla-slide-error">
+        No layout for slide type <code>{slide.type}</code>.
+      </div>
+    </div>
+  );
+};
+
+/** One slide: the `<section>` Reveal wants, around its content. */
+export const SlideRenderer = (props: SlideRendererProps): JSX.Element => {
+  const { slide } = props;
   return (
     <Slide
       id={slide.id}
@@ -48,24 +72,7 @@ export const SlideRenderer = ({
       backgroundImage={slide.backgroundImage}
       transition={slide.transition}
     >
-      {Layout ? (
-        <Layout
-          slide={slide}
-          template={template}
-          theme={theme}
-          // `footer: false` on a slide turns it off for that slide alone; the
-          // spec's other footer settings are the deck's and are already merged.
-          footer={slide.footer === false || !footer.enabled ? null : footer}
-          index={index}
-          total={total}
-        />
-      ) : (
-        <div className="dla-slide">
-          <div className="dla-slide-error">
-            No layout for slide type <code>{slide.type}</code>.
-          </div>
-        </div>
-      )}
+      <SlideContent {...props} />
     </Slide>
   );
 };
