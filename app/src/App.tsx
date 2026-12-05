@@ -326,7 +326,9 @@ function Shell({ config }: { config: DecksHostConfig }) {
         >
           <ReactorSlot slot="sidebar" />
         </Box>
-        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0 }}>
+        {/* The page frames what the decks plugin draws (it keeps no margins of its own):
+            one margin on every side, the list of decks and an open deck alike. */}
+        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}>
           <ReactorSlot slot="main" />
         </Box>
       </Box>
