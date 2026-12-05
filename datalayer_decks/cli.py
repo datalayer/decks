@@ -40,7 +40,7 @@ import yaml
 from reactor import PluginManifest
 
 from .__version__ import __version__
-from .storage import DeckNotFound, DeckStore
+from .storage import DeckNotFound, DeckStore, InvalidDeckId, split_id
 
 app = typer.Typer(
     name="decks",
@@ -367,6 +367,59 @@ def list_decks(
         typer.echo(f"{record.id:40s} {slides:3d} slides  {title}")
 
 
+def starter_deck(title: str) -> dict[str, Any]:
+    """A new deck: its title, the Datalayer template, one title slide."""
+    return {
+        "deck": {"title": title, "template": "datalayer"},
+        "slides": [{"id": "title", "type": "title", "title": title}],
+    }
+
+
+def _title_of(name: str) -> str:
+    """`q3-review` → `Q3 review`: a deck named after its file or slug."""
+    words = re.split(r"[-_.\s]+", name.strip())
+    said = " ".join(word for word in words if word)
+    return (said[:1].upper() + said[1:]) or "Untitled deck"
+
+
+@app.command()
+def new(
+    deck: str = typer.Argument(
+        ..., help="A YAML file (a name ending in .yaml or .yml), or a deck id in the store (`collection/slug` or `slug`)."
+    ),
+    title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
+    decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
+) -> None:
+    """Create a deck with one title slide: a YAML file, or a deck in the store.
+
+    An existing one is refused.
+    """
+    if deck.endswith((".yaml", ".yml")):
+        path = Path(deck)
+        if path.exists():
+            typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+        spec = starter_deck(title or _title_of(path.stem))
+        path.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        typer.echo(f"Created {path}. Open it with `datalayer decks serve {path}`.")
+        return
+    store = _store(decks_dir)
+    try:
+        collection, slug = split_id(deck)
+    except InvalidDeckId:
+        typer.secho(f"{deck} is not a deck id: `collection/slug` or `slug`.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from None
+    try:
+        store.get(deck)
+    except DeckNotFound:
+        pass
+    else:
+        typer.secho(f"There is a deck {deck} already.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    record = store.put(collection, slug, starter_deck(title or _title_of(slug)))
+    typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks serve`.")
+
+
 @app.command()
 def show(
     deck_id: str = typer.Argument(..., help="The deck id, `collection/slug` or `slug`."),
@@ -413,6 +466,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 #: The commands `decks about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("datalayer decks serve [DECK]", "the decks in your browser"),
+    ("datalayer decks new DECK", "a deck with one title slide"),
     ("datalayer decks ls", "the decks of the store"),
     ("datalayer decks pdf DECK", "the print view as a PDF"),
     ("datalayer decks collage DECK", "every slide on one page"),
@@ -456,7 +510,7 @@ def about() -> None:
 manifest = PluginManifest(
     name="decks",
     version=__version__,
-    description="The `decks` command group: about, serve, ls, show, delete, pdf, collage.",
+    description="The `decks` command group: about, new, serve, ls, show, delete, pdf, collage.",
     author="Datalayer",
     tags=["cli", "decks"],
 )

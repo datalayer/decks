@@ -42,7 +42,7 @@ def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
     extension.provide_cli(host)
     result = runner.invoke(host, ["decks", "--help"])
     assert result.exit_code == 0
-    for command in ("about", "serve", "ls", "show", "delete"):
+    for command in ("about", "new", "serve", "ls", "show", "delete"):
         assert command in result.output
 
 
@@ -143,3 +143,30 @@ def test_collage_fills_the_smallest_square_unless_told() -> None:
     assert _collage_columns(9, None) == 3
     assert _collage_columns(1, None) == 1
     assert _collage_columns(10, 5) == 5
+
+
+def test_new_stores_a_deck_with_one_title_slide(tmp_path: Path) -> None:
+    made = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
+    assert made.exit_code == 0, made.output
+    assert str(tmp_path / "talks" / "q3-review.json") in made.output.replace("\n", "")
+    spec = DeckStore(tmp_path).get("talks/q3-review").spec
+    assert spec["deck"]["title"] == "Q3 review"
+    assert spec["slides"] == [{"id": "title", "type": "title", "title": "Q3 review"}]
+    again = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
+    assert again.exit_code == 1
+    bad = runner.invoke(app, ["new", "Not An Id", "--decks-dir", str(tmp_path)])
+    assert bad.exit_code == 1
+
+
+def test_new_writes_a_yaml_file_and_refuses_an_existing_one(tmp_path: Path) -> None:
+    import yaml
+
+    path = tmp_path / "launch.yaml"
+    made = runner.invoke(app, ["new", str(path), "--title", "Launch day"])
+    assert made.exit_code == 0, made.output
+    assert yaml.safe_load(path.read_text())["deck"]["title"] == "Launch day"
+    assert runner.invoke(app, ["new", str(path)]).exit_code == 1
+
+
+def test_about_lists_new() -> None:
+    assert "decks new DECK" in runner.invoke(app, ["about"]).output
