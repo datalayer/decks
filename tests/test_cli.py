@@ -23,8 +23,11 @@ SPEC = {"deck": {"title": "Hello"}, "slides": [{"type": "title", "title": "Hi"}]
 def test_list_show_delete(tmp_path: Path) -> None:
     store = DeckStore(tmp_path)
     store.put("talks", "hello", SPEC)
-    listed = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path)])
-    assert listed.exit_code == 0 and "talks/hello" in listed.output and "Hello" in listed.output
+    listed = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path)], env={"COLUMNS": "400"})
+    assert listed.exit_code == 0, listed.output
+    row = next(line for line in listed.output.splitlines() if "talks/hello" in line)
+    assert row.split()[:3] == ["talks/hello", "1", "Hello"]
+    assert "Location" in listed.output and str(tmp_path / "talks" / "hello.json") in row
     as_json = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path), "--json"])
     assert json.loads(as_json.output)[0]["id"] == "talks/hello"
     shown = runner.invoke(app, ["show", "talks/hello", "--decks-dir", str(tmp_path)])

@@ -354,17 +354,27 @@ def list_decks(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
     """The decks in the store, one per line."""
-    records = _store(decks_dir).list()
+    store = _store(decks_dir)
+    records = store.list()
     if as_json:
         typer.echo(json.dumps([r.to_dict() for r in records], indent=2))
         return
     if not records:
-        typer.echo("No decks. Make one with `datalayer decks serve`, or an agent.")
+        typer.echo(f"No decks in {store.directory}. Make one with `datalayer decks new`, or an agent.")
         return
+    from rich.console import Console
+    from rich.table import Table
+
+    table = Table(box=None, header_style="bold", pad_edge=False)
+    table.add_column("Deck", style="cyan", no_wrap=True)
+    table.add_column("Slides", justify="right")
+    table.add_column("Title")
+    table.add_column("Location", style="dim", overflow="fold")
     for record in records:
         title = record.spec.get("deck", {}).get("title", "")
         slides = len(record.spec.get("slides", []))
-        typer.echo(f"{record.id:40s} {slides:3d} slides  {title}")
+        table.add_row(record.id, str(slides), title, str(store._path(record.id)))
+    Console().print(table)
 
 
 def starter_deck(title: str) -> dict[str, Any]:
