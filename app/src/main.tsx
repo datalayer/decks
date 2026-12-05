@@ -55,7 +55,25 @@ async function hostConfig(): Promise<DecksHostConfig> {
   }
 }
 
+/**
+ * The Decks shell opens in the metal theme, dark, until the reader picks
+ * another in it: applied once, then the stored choice is theirs (the user,
+ * 5 December 2026).
+ */
+const DEFAULT_THEME_APPLIED = 'datalayer-decks-default-theme';
+
+function applyDefaultTheme() {
+  if (window.localStorage.getItem(DEFAULT_THEME_APPLIED) === 'metal-dark') {
+    return;
+  }
+  const store = useThemeStore.getState();
+  store.setTheme('metal', false);
+  store.setColorMode('dark');
+  window.localStorage.setItem(DEFAULT_THEME_APPLIED, 'metal-dark');
+}
+
 async function main() {
+  applyDefaultTheme();
   // This is the standalone Decks product, whose plugins are bundled above.
   // Generic extension discovery belongs to a generic Reactor host; doing it
   // here started every unrelated extension installed in the Python environment.
