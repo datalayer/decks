@@ -12,7 +12,7 @@
   "dependencies": {
     "@datalayer/decks": "file:..",
     "@datalayer/decks-plugin-ai-agents": "file:../plugins/ai-agents",
-    "@datalayer/design": "^1.0.2",
+    "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.17",
     "@datalayer/primer-addons": "^1.0.54",
     "@datalayer/reactor": "file:../../reactor",

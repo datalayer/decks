@@ -66,6 +66,7 @@ import {
   useOpenDeck,
 } from '@datalayer/decks/plugin';
 import { exampleDecks } from '../../examples';
+import { Band, DecksHero, Eyebrow } from './FrontPage';
 import { appDeckComponents } from './deckComponents';
 import { browserNarrator } from './browserNarrator';
 
@@ -308,6 +309,9 @@ function Shell({ config }: { config: DecksHostConfig }) {
       <Box
         sx={{
           display: 'flex',
+          // On a phone the sidebar goes above the page rather than beside it:
+          // beside, its 280 px left the page a sliver.
+          flexDirection: ['column', 'column', 'row'],
           alignItems: 'stretch',
           minHeight: 'calc(100% - 49px)',
         }}
@@ -315,12 +319,13 @@ function Shell({ config }: { config: DecksHostConfig }) {
         <Box
           as="aside"
           sx={{
-            flex: '0 0 280px',
+            flex: ['0 0 auto', '0 0 auto', '0 0 280px'],
             // A flex item's minimum is its content's width unless told
             // otherwise, and the plugins list truncates against *this* width:
             // without the zero the column grows to the longest description.
             minWidth: 0,
-            borderRight: '1px solid',
+            borderRight: ['none', 'none', '1px solid'],
+            borderBottom: ['1px solid', '1px solid', 'none'],
             borderColor: 'border.default',
           }}
         >
@@ -329,9 +334,29 @@ function Shell({ config }: { config: DecksHostConfig }) {
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
             one margin on every side, the list of decks and an open deck alike. */}
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}>
-          <ReactorSlot slot="main" />
+          <MainSlot />
         </Box>
       </Box>
     </DecksHostProvider>
+  );
+}
+
+/**
+ * The main slot, and on the front page — no deck open — the hero above it,
+ * the list of decks in a band of its own. An open deck is the slot alone.
+ */
+function MainSlot() {
+  const open = useOpenDeck();
+  if (open) {
+    return <ReactorSlot slot="main" />;
+  }
+  return (
+    <>
+      <DecksHero />
+      <Band>
+        <Eyebrow>Your decks</Eyebrow>
+        <ReactorSlot slot="main" />
+      </Band>
+    </>
   );
 }
