@@ -5,7 +5,12 @@
  */
 
 /**
- * The theme a deck asks for, while it is on screen.
+ * The theme a deck asks for, while it is on screen — for the whole page.
+ *
+ * `DeckView` does not use it any more: its deck wears its appearance in a
+ * `DeckThemeScope` and the page keeps the host's theme and colour mode (the
+ * user, 30 November 2026). What follows stays for a host whose page is the
+ * deck (`useDeckTheme`).
  *
  * A deck may be drawn in a theme of its own — an architecture deck in matrix
  * dark, say — and it has to be the theme of the WHOLE page, not of the deck

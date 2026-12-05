@@ -13,12 +13,16 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Button, Flash, Heading, Text } from '@primer/react';
-import { themeConfigs, type ColorMode, type ThemeVariant } from '@datalayer/primer-addons';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button, Flash, Heading, Text } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import {
+  ColumnsIcon,
   DownloadIcon,
   NoteIcon,
+  PaintbrushIcon,
+  ProjectTemplateIcon,
   PauseIcon,
   PlayIcon,
   ScreenFullIcon,
@@ -28,18 +32,37 @@ import {
 } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
-import { useDecksHost, useDecksNarrator, useDecksTheme } from './host';
+import { DeckThemeScope, useDecksHost, useDecksNarrator, useDecksTheme, type DecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
-import { SILENT_SLIDE_MS } from './narration';
 import {
   DeckVideoPanel,
   useDeckVideo,
   type DeckVideoPublisher,
 } from './video/DeckVideoPanel';
 
-const SILENT_SECONDS = Math.round(SILENT_SLIDE_MS / 1000);
 import { getDeckThemeOverride, setDeckThemeOverride } from './deckThemeOverride';
-import type { DeckSpec } from './types';
+import {
+  AS_THE_DECK_ASKS,
+  appearanceOverride,
+  applyAppearance,
+  ownerAppearance,
+  useViewerAppearance,
+  type DeckAppearance,
+} from './appearance';
+import { DECK_CONTROLS, type DeckControl } from './deckControls';
+import { AppearancePanel, LayoutPanel, TemplatePanel, deckPanelId, type DeckPanel } from './DeckPanels';
+import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
+import { inDeckChrome } from './deckChrome';
+import {
+  PresentMenu,
+  useEscapeKept,
+  usePresentingPortalRoot,
+  type PresentMenuItem,
+  type PresentMenuPosition,
+} from './PresentMenu';
+import { stashDeckForPrint } from './printStash';
+import { applyTemplate } from './templates';
+import type { DeckSpec, SlideSpec } from './types';
 
 /**
  * The room to leave around a deck whose top is `top` down the page: that top,
@@ -119,23 +142,52 @@ const useFullscreen = (
   return [full, toggle];
 };
 
-/** A control of the deck's toolbar. */
-export type DeckControl = 'notes' | 'pdf' | 'play' | 'video' | 'present';
+/**
+ * The print address with the theme in force on it, so the PDF is the deck as
+ * the reader sees it — their *Appearance* choice included.
+ */
+export const printAddressOf = (
+  printPath: string,
+  theme: { theme: string; colorMode: string },
+): string => {
+  const [base, query = ''] = printPath.split('?');
+  const params = new URLSearchParams(query);
+  params.set('theme', theme.theme);
+  params.set('mode', theme.colorMode);
+  return `${base}?${params.toString()}`;
+};
 
-/** Every control, in the toolbar's order: what a deck shows when it is not told otherwise. */
-export const DECK_CONTROLS: readonly DeckControl[] = ['notes', 'pdf', 'play', 'video', 'present'];
-
-type DeckViewProps = {
+export type DeckViewProps = {
   spec: DeckSpec;
   /**
-   * The toolbar's controls to show; every one when absent. A control shown
-   * still needs what it works with (a print path for `pdf`, a narrator for
-   * `play`, a narrator that synthesizes for `video`).
+   * The toolbar's buttons to show, in any order (they keep the toolbar's);
+   * every one when absent (`DECK_CONTROLS`). A button shown still needs what
+   * it works with: a print path for `pdf`, a narrator for `play`, a narrator
+   * that synthesizes for `video`, and `onSpecChange` for `template` and
+   * `layout`, which change the deck. `appearance` works for everybody: saved
+   * into the deck with `onSpecChange`, kept for the reader without. `draw`
+   * too: a Pencil, an Eraser and Clear slide over the slide on screen (the
+   * `d` key switches it on and off), the strokes kept per slide while the
+   * deck is open and never saved into the spec.
    */
   controls?: readonly DeckControl[];
   /**
+   * The deck is the reader's to change: *Appearance*, *Template* and *Layout*
+   * hand the changed spec here, for the host to show and save. Absent, the
+   * deck is read only — no *Template*, no *Layout*, and *Appearance* is the
+   * reader's own, kept in their browser under `deckKey`.
+   */
+  onSpecChange?: (spec: DeckSpec) => void;
+  /**
+   * The deck's identity, for what a reader keeps about it in their browser
+   * (their *Appearance* choice). Absent, that choice lasts the page's life.
+   */
+  deckKey?: string;
+  /**
    * Where the deck prints itself, when it has such a place. Opened in a tab of
-   * its own by the Download PDF button; see `DeckPrintPage` for why a tab.
+   * its own by the Download PDF button (see `DeckPrintPage` for why a tab),
+   * with the theme in force on its address and the deck as it is on screen
+   * left for that tab (`stashDeckForPrint`).
    */
   printPath?: string;
   /** The slide to show, 1-based; the first when absent. */
@@ -151,21 +203,10 @@ type DeckViewProps = {
 };
 
 /**
- * One deck, with the little chrome that belongs to the page rather than to the
- * deck: its name, and a way to present it.
- *
- * That chrome is Primer components and no CSS of its own, so it is themed by
- * the application exactly like every other view. The deck below it is themed
- * by whichever template its spec names — which, for the default `datalayer`
- * template, comes to the same thing: Primer tokens throughout, so the slides
- * wear whichever primer-addons theme and colour mode the reader picked.
- *
- * There is deliberately no template switcher here. Which template a deck wears
- * is the spec's decision, made once by whoever wrote it; a control offering to
- * change it is three unexplained words above somebody else's presentation.
- */
-/**
- * Draw the page in the theme the deck asked for, for as long as it is shown.
+ * Draw the whole page in the theme the deck asked for — or the one its
+ * *Appearance* panel chose (`choice`, see `appearance.ts`) — for as long as it
+ * is shown. `DeckView` no longer does: it draws its deck in a `DeckThemeScope`
+ * and leaves the page alone. This stays for a host whose page is the deck.
  *
  * Checked against the registry rather than cast: a spec naming a theme that
  * does not exist should leave the reader's own alone rather than send the
@@ -174,16 +215,9 @@ type DeckViewProps = {
  * Exported for a host that draws a deck with `DeckRenderer` alone — a slide
  * made a picture (`renderSlideImage`) in the theme its public page shows.
  */
-export const useDeckTheme = (spec: DeckSpec): void => {
-  const asked = spec.deck.theme;
-  const mode = spec.deck.colorMode;
+export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DECK_ASKS): void => {
+  const { variant, colorMode } = appearanceOverride(spec, choice);
   useEffect(() => {
-    const variant =
-      asked && asked in themeConfigs ? (asked as ThemeVariant) : undefined;
-    const colorMode =
-      mode === 'light' || mode === 'dark' || mode === 'auto'
-        ? (mode as ColorMode)
-        : undefined;
     if (!variant && !colorMode) {
       return undefined;
     }
@@ -195,12 +229,29 @@ export const useDeckTheme = (spec: DeckSpec): void => {
     // Cleared on the way out — and on a spec change, which is what makes
     // moving from one deck to another land in the right theme.
     return () => setDeckThemeOverride(before);
-  }, [asked, mode]);
+  }, [variant, colorMode]);
 };
 
+/**
+ * One deck, with the little chrome that belongs to the page rather than to the
+ * deck: its name and its buttons — Notes, Download PDF, Play, Video, Present,
+ * Draw, and the three that open a side panel, Appearance, Template and Layout —
+ * each shown or not by `controls`.
+ *
+ * That chrome is Primer and primer-addons components and no CSS of its own,
+ * so it is themed by the application exactly like every other view. The deck
+ * is themed by whichever template its spec names — which, for the default
+ * `datalayer` template, comes to the same thing: Primer tokens throughout.
+ *
+ * Template and Layout change the spec, so they are the deck owner's
+ * (`onSpecChange`); a reader is never offered a switcher over somebody else's
+ * presentation.
+ */
 export const DeckView = ({
   spec,
   controls = DECK_CONTROLS,
+  onSpecChange,
+  deckKey,
   printPath,
   slide,
   onSlideChange,
@@ -209,8 +260,40 @@ export const DeckView = ({
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
   const [full, toggleFullscreen] = useFullscreen(frame);
-  useDeckTheme(spec);
+  const owner = Boolean(onSpecChange);
+  const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
+  const appearance = owner ? ownerAppearance(spec) : viewerChoice;
+  // The deck's appearance is the deck's alone: drawn in a scope around the
+  // deck, the page keeping the host's theme and colour mode (the user, 30
+  // November 2026). Follow the site asks nothing, and the deck wears the host's.
+  const hosts = useDecksTheme();
+  const asked = appearanceOverride(spec, appearance);
+  const inForce: DecksTheme = {
+    theme: asked.variant ?? hosts.theme,
+    colorMode: asked.colorMode ?? hosts.colorMode,
+  };
   const shows = (control: DeckControl): boolean => controls.includes(control);
+  // Template and Layout change the deck: only for its owner.
+  const offers = (control: DeckControl): boolean =>
+    shows(control) && (owner || (control !== 'template' && control !== 'layout'));
+
+  // One side panel at a time, by name; the button that opened it gets the
+  // focus back when it closes.
+  const panelBase = useId();
+  const [panel, setPanel] = useState<DeckPanel | undefined>();
+  const opener = useRef<HTMLElement | null>(null);
+  const togglePanel = (next: DeckPanel, button: HTMLElement | null) => {
+    opener.current = button;
+    setPanel(open => (open === next ? undefined : next));
+  };
+  // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
+  // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
+  const [preview, setPreview] = useState<{ index: number; slide: SlideSpec } | undefined>();
+  const closePanel = useCallback(() => {
+    setPanel(undefined);
+    setPreview(undefined);
+    opener.current?.focus();
+  }, []);
 
   // The running deck and its element, once Reveal is ready: playing moves
   // it, and the captions and presenting notes are drawn inside it.
@@ -228,6 +311,51 @@ export const DeckView = ({
       setIndex(Math.min(spec.slides.length - 1, Math.max(0, slide - 1)));
     }
   }, [slide, spec.slides.length]);
+  // Another slide: the layout tried was the last one's.
+  useEffect(() => {
+    setPreview(current => (current && current.index !== index ? undefined : current));
+  }, [index]);
+  const shown: DeckSpec = preview
+    ? { ...spec, slides: spec.slides.map((each, position) => (position === preview.index ? preview.slide : each)) }
+    : spec;
+
+  // Drawing on the slide: per slide, while the deck is open (the user, 30 November 2026).
+  const drawing = useDeckDrawing();
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
+  const [overview, setOverview] = useState(false);
+  const slidesElement = (deckElement?.querySelector(':scope > .slides') as HTMLElement | null) ?? null;
+  const slideSize = (() => {
+    const config = api.current?.getConfig?.();
+    const width = Number(config?.width);
+    const height = Number(config?.height);
+    return width > 0 && height > 0 ? { width, height } : { width: 1280, height: 720 };
+  })();
+  const draws = shows('draw');
+  useEffect(() => {
+    const deck = api.current;
+    if (!deck || !deckElement) {
+      return undefined;
+    }
+    const shown = () => setOverview(true);
+    const hidden = () => setOverview(false);
+    setOverview(Boolean(deck.isOverview?.()));
+    deck.on('overviewshown', shown);
+    deck.on('overviewhidden', hidden);
+    // d: the drawing on or off — listed in Reveal's ? help.
+    if (draws) {
+      deck.addKeyBinding({ keyCode: 68, key: 'D', description: 'Draw on the slide (on/off)' }, () =>
+        drawingRef.current.setOn(on => !on),
+      );
+    }
+    return () => {
+      deck.off('overviewshown', shown);
+      deck.off('overviewhidden', hidden);
+      if (draws) {
+        deck.removeKeyBinding(68);
+      }
+    };
+  }, [deckElement, draws]);
 
   const [notesShown, setNotesShown] = useState(false);
   const narrator = useDecksNarrator();
@@ -256,6 +384,156 @@ export const DeckView = ({
     setExplained(false);
     video.start();
   };
+  // The deck's width changed with the panel: Reveal scales to what it has
+  // only on a window resize, so it is told.
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => api.current?.layout());
+    return () => window.cancelAnimationFrame(frameId);
+  }, [panel]);
+
+  const chooseAppearance = (choice: DeckAppearance) => {
+    if (onSpecChange) {
+      onSpecChange(applyAppearance(spec, choice));
+    } else {
+      chooseForViewer(choice);
+    }
+  };
+  const chooseTemplate = (name: string) => onSpecChange?.(applyTemplate(spec, name));
+  const chooseLayout = (slideSpec: SlideSpec) =>
+    onSpecChange?.({
+      ...spec,
+      slides: spec.slides.map((each, position) => (position === index ? slideSpec : each)),
+    });
+  const onPdf = () => {
+    if (!printPath) {
+      return;
+    }
+    stashDeckForPrint(printPath, spec);
+    window.open(printAddressOf(printPath, inForce), '_blank', 'noopener');
+  };
+
+  // Presenting, a right-click on the deck opens its actions at the pointer
+  // (the user, 30 November 2026): fullscreen shows the deck alone, and the
+  // toolbar is out of sight. Reading in the page, the browser keeps its menu.
+  const [menu, setMenu] = useState<PresentMenuPosition | undefined>();
+  usePresentingPortalRoot(deckElement, full);
+  // A panel open over the presented deck keeps Escape too (see useEscapeKept).
+  useEscapeKept(full && Boolean(panel));
+  useEffect(() => {
+    if (!full) {
+      setMenu(undefined);
+    }
+  }, [full]);
+  useEffect(() => {
+    if (!deckElement || !full) {
+      return undefined;
+    }
+    const onContextMenu = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      // A field keeps the browser's menu (copy, paste); the overlay and the
+      // panels open nothing more (the overlay refuses the browser's itself).
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+        return;
+      }
+      if (inDeckChrome(target)) {
+        return;
+      }
+      event.preventDefault();
+      // A long press of a finger or a pen while drawing is part of the line.
+      const type = (event as Partial<PointerEvent>).pointerType;
+      if (drawingRef.current.on && type && type !== 'mouse') {
+        return;
+      }
+      const rect = deckElement.getBoundingClientRect();
+      setMenu({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    };
+    deckElement.addEventListener('contextmenu', onContextMenu);
+    return () => deckElement.removeEventListener('contextmenu', onContextMenu);
+  }, [deckElement, full]);
+  const closeMenu = useCallback(() => setMenu(undefined), []);
+  // The overlay's actions: the toolbar's, as the host allows them, in its order.
+  const openPanel = (name: DeckPanel) => {
+    // Opened from the overlay: no button to give the focus back to.
+    opener.current = null;
+    setPanel(name);
+  };
+  const menuItems: PresentMenuItem[] = [
+    ...(shows('notes')
+      ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
+      : []),
+    ...(shows('pdf') && printPath
+      ? [{ id: 'pdf', group: 'deck', label: 'Download PDF', icon: DownloadIcon, onSelect: onPdf }]
+      : []),
+    ...(shows('play') && narrator
+      ? playing || paused
+        ? [
+            { id: 'play', group: 'deck', label: paused ? 'Resume' : 'Pause', icon: paused ? PlayIcon : PauseIcon, onSelect: paused ? playback.resume : playback.pause },
+            { id: 'stop', group: 'deck', label: 'Stop', icon: SquareFillIcon, onSelect: playback.stop },
+          ]
+        : [{ id: 'play', group: 'deck', label: 'Play', icon: PlayIcon, disabled: making, onSelect: onPlay }]
+      : []),
+    ...(shows('video') && narrator?.synthesize
+      ? [{ id: 'video', group: 'deck', label: publisher?.label ?? 'Video', icon: VideoIcon, disabled: making || playing || paused, onSelect: onVideo }]
+      : []),
+    ...(offers('appearance')
+      ? [{ id: 'appearance', group: 'panels', label: 'Appearance', icon: PaintbrushIcon, active: panel === 'appearance', onSelect: () => openPanel('appearance') }]
+      : []),
+    ...(offers('template')
+      ? [{ id: 'template', group: 'panels', label: 'Template', icon: ProjectTemplateIcon, active: panel === 'template', onSelect: () => openPanel('template') }]
+      : []),
+    ...(offers('layout')
+      ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
+      : []),
+    { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
+  ];
+
+  const panelButton = (name: DeckPanel, label: string, icon: typeof NoteIcon) => (
+    <Button
+      leadingVisual={icon}
+      aria-expanded={panel === name}
+      aria-controls={panel === name ? deckPanelId(panelBase, name) : undefined}
+      onClick={event => togglePanel(name, event.currentTarget)}
+    >
+      {label}
+    </Button>
+  );
+
+  // The open panel: beside the deck in the page, over its right edge when
+  // presenting — fullscreen shows the deck alone.
+  const panelContent = panel ? (
+    <>
+      {panel === 'appearance' && (
+        <AppearancePanel
+          id={deckPanelId(panelBase, 'appearance')}
+          spec={spec}
+          choice={appearance}
+          owner={owner}
+          current={inForce}
+          onChoose={chooseAppearance}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'template' && owner && (
+        <TemplatePanel
+          id={deckPanelId(panelBase, 'template')}
+          spec={spec}
+          onChoose={chooseTemplate}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'layout' && owner && (
+        <LayoutPanel
+          id={deckPanelId(panelBase, 'layout')}
+          slide={spec.slides[index]}
+          number={index + 1}
+          onChoose={chooseLayout}
+          onPreview={tried => setPreview(tried ? { index, slide: tried } : undefined)}
+          onClose={closePanel}
+        />
+      )}
+    </>
+  ) : null;
+
   const changed = useCallback(
     (next: number) => {
       setIndex(next - 1);
@@ -309,10 +587,7 @@ export const DeckView = ({
             </Button>
           )}
           {shows('pdf') && printPath && (
-            <Button
-              leadingVisual={DownloadIcon}
-              onClick={() => window.open(printPath, '_blank', 'noopener')}
-            >
+            <Button leadingVisual={DownloadIcon} onClick={onPdf}>
               Download PDF
             </Button>
           )}
@@ -352,6 +627,10 @@ export const DeckView = ({
               {full ? 'Exit' : 'Present'}
             </Button>
           )}
+          {shows('draw') && <DrawControl drawing={drawing} index={index} />}
+          {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
+          {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
+          {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
         </Box>
       </Box>
 
@@ -378,14 +657,85 @@ export const DeckView = ({
         <Text sx={{ color: 'fg.muted', fontSize: 1 }}>Played to the last slide.</Text>
       )}
 
-      <DeckRenderer
-        spec={spec}
-        deckRef={onDeck}
-        frameRef={frame}
-        chrome={chrome}
-        slide={slide}
-        onSlideChange={changed}
-      />
+      {/* The deck, and the side panel open beside it — under it on a narrow screen. */}
+      <Box
+        display="flex"
+        gap={3}
+        alignItems="flex-start"
+        sx={{ flexDirection: ['column', 'column', 'row'] }}
+      >
+        <Box flex="1 1 auto" minWidth={0} width="100%">
+          {/* Always scoped, the host's theme when nothing is asked: a scope that
+              came and went would remount the deck and lose its slide. */}
+          <DeckThemeScope theme={inForce}>
+            <DeckRenderer
+              spec={shown}
+              deckRef={onDeck}
+              frameRef={frame}
+              chrome={chrome}
+              // Held on the slide being tried while a layout is previewed.
+              slide={preview ? preview.index + 1 : slide}
+              onSlideChange={changed}
+            />
+            {/* Presenting: the open panel over the deck's right edge, in the
+                deck's theme, its keys and swipes its own. */}
+            {full &&
+              deckElement &&
+              panelContent &&
+              createPortal(
+                <Box
+                  className="dla-deck-present-panel"
+                  data-deck-chrome=""
+                  data-prevent-swipe=""
+                  sx={{
+                    position: 'absolute',
+                    top: 3,
+                    right: 3,
+                    width: 320,
+                    maxWidth: 'calc(100% - 32px)',
+                    maxHeight: 'calc(100% - 32px)',
+                    overflowY: 'auto',
+                    zIndex: 50,
+                    textAlign: 'left',
+                    bg: 'canvas.default',
+                    borderRadius: 2,
+                  }}
+                >
+                  {panelContent}
+                </Box>,
+                deckElement,
+              )}
+            {full && deckElement && menu && (
+              <PresentMenu
+                at={menu}
+                container={deckElement}
+                items={menuItems}
+                drawAfter="deck"
+                draw={draws ? <DrawControl drawing={drawing} index={index} onDone={closeMenu} /> : undefined}
+                onClose={closeMenu}
+              />
+            )}
+          </DeckThemeScope>
+        </Box>
+        {panel && !full && (
+          <Box flex="0 0 320px" width={['100%', '100%', 320]} maxWidth="100%">
+            {panelContent}
+          </Box>
+        )}
+      </Box>
+      {draws && (
+        <DrawingOverlay
+          target={slidesElement}
+          size={slideSize}
+          strokes={drawing.drawings[index] ?? []}
+          // None while the overlay is open: the click that closes it draws nothing.
+          tool={drawing.on && !menu ? drawing.tool : undefined}
+          colour={drawing.colour}
+          width={drawing.width}
+          hidden={overview}
+          onStrokes={strokes => drawing.setStrokes(index, strokes)}
+        />
+      )}
       <PlaybackCaptions state={playback.state} target={deckElement} />
       {video.following && <PlaybackCaptions state={video.following} target={deckElement} />}
       {notesShown && !(full && (playing || paused)) && (
@@ -396,25 +746,19 @@ export const DeckView = ({
         />
       )}
 
+      {/* The keys in one short line (shortened 30 November 2026); ? lists the rest. */}
       <Text sx={{ color: 'fg.muted', fontSize: 0, textAlign: 'center' }}>
-        Click the deck to steer it, then arrow keys or space to move ·{' '}
-        <strong>f</strong> or Present for fullscreen · <strong>o</strong> for the
-        overview · <strong>?</strong> for the rest · Download PDF opens the print
-        dialog, where “Save as PDF” keeps the text and the links · Notes shows the
-        speaker notes{narrator ? (
+        Click, then ← → or space · <strong>f</strong> fullscreen ·{' '}
+        <strong>o</strong> overview ·{' '}
+        {draws ? (
           <>
-            {' '}
-            · Play reads them aloud, slide after slide, as captions (space pauses,
-            Escape stops; a slide without notes stays {SILENT_SECONDS} seconds)
+            <strong>d</strong> draw ·{' '}
           </>
         ) : null}
-        {narrator?.synthesize ? (
-          <>
-            {' '}
-            · Video records the same, voice and captions, as a video file with its
-            captions file (in real time)
-          </>
-        ) : null}
+        <strong>?</strong> help · right-click when presenting: the buttons · PDF: “Save as
+        PDF” in the print dialog
+        {narrator ? ' · Play reads the notes aloud (space pauses, Esc stops)' : null}
+        {narrator?.synthesize ? ' · Video records it' : null}
       </Text>
     </Box>
   );

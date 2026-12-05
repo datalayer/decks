@@ -4,6 +4,7 @@
  * Datalayer License
  */
 
+import { SlideSummary } from './SlideSummary';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { Column, stepped } from './Blocks';
@@ -93,6 +94,7 @@ export const ColumnsSlide = ({
           );
         })}
       </div>
+      <SlideSummary summary={slide.summary} />
     </SlideFrame>
   );
 };

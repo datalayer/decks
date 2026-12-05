@@ -33,7 +33,22 @@ export const ClosingSlide = ({
       <div className="dla-closing-rule" aria-hidden />
       <h2 className="dla-closing-title">{inline(slide.title)}</h2>
       {slide.subtitle && <p className="dla-closing-subtitle">{inline(slide.subtitle)}</p>}
-      {slide.cta && <p className="dla-closing-cta">{inline(slide.cta)}</p>}
+      {slide.cta &&
+        (slide.ctaHref ? (
+          // A real button: a link that opens its address in a new tab, the deck staying where it is.
+          <a
+            className="dla-closing-cta dla-closing-cta--link"
+            href={slide.ctaHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={event => event.stopPropagation()}
+            onKeyDown={event => event.stopPropagation()}
+          >
+            {inline(slide.cta)}
+          </a>
+        ) : (
+          <p className="dla-closing-cta">{inline(slide.cta)}</p>
+        ))}
       {slide.contact && <div className="dla-closing-contact">{inline(slide.contact)}</div>}
     </div>
     {footer && <DeckFooter footer={footer} theme={theme} index={index} total={total} />}

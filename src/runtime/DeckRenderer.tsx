@@ -15,6 +15,7 @@ import { getColorPalette } from '@datalayer/primer-addons';
 // persisted store — see `views/decks/deckThemeOverride`. Reading the base
 // store here is what left the footer logo in the reader's own theme while
 // everything around it had moved.
+import { inDeckChrome } from '../deckChrome';
 import { useDecksTheme } from '../host';
 import { resolveTemplate, resolveTheme } from '../templates';
 import { validateDeck } from '../validation';
@@ -95,6 +96,10 @@ const APPLICATION_CONFIG: RevealConfig = {
   margin: 0,
   minScale: 0.1,
   maxScale: 2,
+  // The keys pressed in what is drawn over the deck — the presenting
+  // overlay, a side panel, a menu — are theirs: an arrow in a menu is not
+  // the next slide, Escape in it not the overview.
+  keyboardCondition: (event: KeyboardEvent) => !inDeckChrome(event.target),
 };
 
 /**

@@ -23,9 +23,9 @@ SPEC = {"deck": {"title": "Hello"}, "slides": [{"type": "title", "title": "Hi"}]
 def test_list_show_delete(tmp_path: Path) -> None:
     store = DeckStore(tmp_path)
     store.put("talks", "hello", SPEC)
-    listed = runner.invoke(app, ["list", "--decks-dir", str(tmp_path)])
+    listed = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path)])
     assert listed.exit_code == 0 and "talks/hello" in listed.output and "Hello" in listed.output
-    as_json = runner.invoke(app, ["list", "--decks-dir", str(tmp_path), "--json"])
+    as_json = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path), "--json"])
     assert json.loads(as_json.output)[0]["id"] == "talks/hello"
     shown = runner.invoke(app, ["show", "talks/hello", "--decks-dir", str(tmp_path)])
     assert json.loads(shown.output)["spec"] == SPEC
@@ -37,12 +37,12 @@ def test_list_show_delete(tmp_path: Path) -> None:
 
 def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
     manifest, extension = plugin()
-    assert manifest.name == "decks-cli"
+    assert manifest.name == "decks"
     host = typer.Typer()
     extension.provide_cli(host)
     result = runner.invoke(host, ["decks", "--help"])
     assert result.exit_code == 0
-    for command in ("serve", "list", "show", "delete"):
+    for command in ("serve", "ls", "show", "delete"):
         assert command in result.output
 
 
@@ -106,3 +106,32 @@ def test_every_description_keeps_the_house_style() -> None:
     host.add_typer(app)
 
     assert help_style_violations(host) == []
+
+
+def test_pdf_prints_in_the_theme_asked_else_the_decks_own() -> None:
+    from datalayer_decks.cli import _print_query
+
+    deck = {"deck": {"title": "T", "theme": "metal", "colorMode": "dark"}}
+    assert _print_query(deck, None, None) == "theme=metal&mode=dark"
+    assert _print_query(deck, "datalayer", "light") == "theme=datalayer&mode=light"
+    assert _print_query({"deck": {"title": "T"}}, None, None) == "mode=light"
+
+
+def test_pdf_is_a_command_of_the_group() -> None:
+    import re
+
+    result = CliRunner().invoke(app, ["pdf", "--help"])
+    assert result.exit_code == 0
+    # Rich styles the help in a colour terminal (CI): its escape codes split an option's name.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--max-pages" in plain
+    assert CliRunner().invoke(app, ["collage", "--help"]).exit_code == 0
+
+
+def test_collage_fills_the_smallest_square_unless_told() -> None:
+    from datalayer_decks.cli import _collage_columns
+
+    assert _collage_columns(10, None) == 4
+    assert _collage_columns(9, None) == 3
+    assert _collage_columns(1, None) == 1
+    assert _collage_columns(10, 5) == 5

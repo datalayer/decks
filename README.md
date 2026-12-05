@@ -25,8 +25,18 @@ and a dark projection deck by changing one word.
 pip install datalayer_decks
 datalayer decks serve          # http://127.0.0.1:8797, opens the browser
 datalayer decks serve my-deck.yaml  # load YAML and open this deck directly
-datalayer decks list
+datalayer decks ls
+datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf
+datalayer decks collage my-deck.yaml  # every slide on one page: my-deck-collage.png and .pdf
 ```
+
+`pdf` serves the deck on a free local port, opens its print view in headless
+Chromium and saves it, one slide a page, in the deck's `theme` and `colorMode`
+(or `--theme` and `--mode`); `--max-pages N` fails when a slide overflows onto a
+second page. It needs the `pdf` extra: `pip install 'datalayer_decks[pdf]'`
+then `playwright install chromium`. `collage` captures each slide of the same print view
+and lays them out in a grid (`--columns`, else the smallest square; `--gap`;
+`--scale 2` for a sharper picture), saved as a PNG and a one-page PDF.
 
 Installing the package adds a `decks` group to the Datalayer CLI — `serve`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
@@ -68,7 +78,8 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 ```
 
 - **`@datalayer/decks`** — the engine: types, `validateDeck`, the slide
-  library, the templates (`datalayer`, `datalayer-brand`, `datalayer-ink`),
+  library, the templates (`datalayer`, `datalayer-brand`, `datalayer-ink`,
+  `blank`),
   `DeckRenderer`, `DeckView`, `DeckPrintView`, `DeckAccess`, and two
   registries the host fills — the deck catalog (`registerDecks`) and the
   components a spec may name (`registerDeckComponents`).
@@ -91,6 +102,151 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
+
+### The buttons above a deck
+
+`DeckView` draws the deck's title and up to nine buttons, in this order:
+**Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and three that
+open a side panel beside the deck (under it on a narrow screen):
+**Appearance**, **Template** and **Layout**. One prop says which:
+
+```tsx
+<DeckView spec={spec} controls={['notes', 'pdf', 'present', 'appearance']} />
+```
+
+- `controls` — the buttons to show, in any order (they keep the toolbar's);
+  all nine when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Template and Layout. `parseDeckControls("notes,pdf")` reads a
+  comma-separated list (a docs attribute), refusing an unknown name.
+- A button named still needs what it works with: **Download PDF** a
+  `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
+  **Template** and **Layout** an `onSpecChange` — they change the deck, so
+  they are offered to its owner only.
+- `onSpecChange(spec)` — the deck is the reader's to change: the three panels
+  hand the changed spec to the host, which shows it and saves it.
+- `deckKey` — the deck's identity, under which a reader's own Appearance
+  choice is kept in their browser.
+
+In the plugin, the host says it once for the open deck:
+`configureDeckControls(controls, { editable })`. `editable` routes the
+panels' changes through `replaceDeck` (saved by the backend when there is
+one, left in the catalog for the host to save otherwise).
+
+**Draw** (`draw`) — drawing on the slide while the deck is open, for
+everybody who sees the button: it changes nothing saved. A split button
+(primer-addons' `SplitButton`): its main part switches the tool on and off,
+its caret picks **Pencil** (freehand, with the mouse, a pen or a finger) or
+**Eraser** (removes each line it touches, whole), a colour, the pencil's
+size — **S**, **M** (at first), **L** or **XL**, for the lines drawn next:
+each line keeps the size it was drawn with — or **Clear slide**. The `d` key switches it on and off too (listed in the deck's `?`
+help). The lines are an SVG over the slide, in the slide's coordinates, so
+they scale with it and are there when presenting; each slide keeps its own
+while the deck is open — leave a slide and come back, its drawing is back —
+and none of it goes into the spec, the PDF or the video. With the tool off
+the drawing stays on screen and every click goes through to the slide; the
+overview hides it.
+
+**Presenting: right-click for the buttons** — fullscreen shows the deck
+alone, so a right-click on it opens the toolbar's actions in an overlay at the
+pointer: Notes, Download PDF, Play (Pause, Resume, Stop), Video, the Draw
+split button, Appearance, Template and Layout — the ones `controls` names,
+Template and Layout for the owner only — and **Exit fullscreen**. It is drawn
+inside the fullscreen deck and in the deck's theme; Primer's overlays (the
+Draw menu among them) open there too while presenting, and a panel opened
+from it shows over the deck's right edge. The keyboard: the focus goes into
+it, the arrows, Home, End and Tab move between its items, Enter runs one,
+Escape closes it and gives the focus back (Chromium keeps Escape from also
+leaving fullscreen while it is open; other browsers leave). A click outside
+closes it, and so does running an action. In the page, a right-click is the
+browser's own menu. With the pencil on, a right-click opens the overlay and
+draws nothing (nor does Control-click, the Mac's right-click). The keys
+pressed in what is drawn over the deck (`data-deck-chrome`: the overlay, a
+panel) are left alone by Reveal.
+
+**Appearance** — the theme and colour mode of the whole deck: *Follow the
+site* (the theme and mode the reader picked for the site), *As the deck was
+made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody
+chose), or a theme and mode picked in the panel. The deck's owner saves the
+choice into the spec (`deck.theme`, `deck.colorMode`); a reader keeps it in
+this browser's local storage, per deck, and the deck is not changed. It
+applies to the deck alone: the deck is drawn in a `DeckThemeScope` (a
+primer-addons theme provider around it, its CSS variables and colour scheme
+on the deck's own element), and the page around keeps the host's theme and
+colour mode. Presenting keeps it (the fullscreen deck is inside the scope),
+and the PDF is printed in it. `useDeckTheme` (through `deckThemeOverride`)
+remains for a host whose whole page is the deck.
+
+**Template** — the template of the whole deck (`deck.template`), from the
+registered ones: Datalayer, Datalayer Brand, Datalayer Ink and **Blank**,
+plain slides in the theme in force with no footer, logo or slide numbers.
+Choosing Blank also takes the spec's own `deck.footer` settings out.
+
+**Layout** — the current slide's layout, among every slide type of the
+library, drawn as small picture tiles. What the slide says moves to the new
+layout, or the panel says in a sentence why it cannot:
+
+- always kept: the slide's `title`, `subtitle` and `notes`, and how it is
+  drawn (`background`, `backdrop`, `transition`, `footer`, `fragments`…);
+- lists (bullets, columns, grid, metrics, timeline, flow) become one another
+  item for item: a column is a heading and its text, a metric a value and a
+  label (so metrics need both), a timeline's date, a flow step's label and a
+  grid cell's kicker are the same thing (a list without one puts it before
+  the title), and going to bullets an item becomes one line,
+  `title — body`. Only a grid keeps links; icons, `current` and
+  `highlight` are dropped. Two columns take exactly two items, three
+  columns three, a grid at most twelve;
+- a statement and a quote become each other, or a one-item list;
+- a title, section or closing slide is a title and a line under it;
+- a slide whose content only its own layout draws (an image, a screenshot,
+  an artifact, a table, a chart, logos, code, a diagram, the feature
+  showcase, a component) is refused, and so is going to one of those.
+
+Each panel is a primer-addons `Card` beside the deck, framed like the
+speaker notes; it takes the focus when it opens, Escape closes it and gives
+the focus back to its button.
+
+**Download PDF** opens the print view in a tab of its own with the theme in
+force on its address, and leaves the deck as it is on screen in local storage
+for that tab (`stashDeckForPrint`; a print page reads it with
+`stashedDeckForPrint` when its catalog has no deck at the address — a deck
+from a store, or one with unsaved edits).
+
+### Grid highlight
+
+A grid slide can pick some of its cells out: `highlight: true` on a cell.
+As soon as one cell is highlighted, the others are drawn faded and greyed,
+and the highlighted ones in full with an accent frame — on screen and in the
+PDF, in light and dark, in the template's tokens.
+
+```yaml
+- type: grid
+  title: Of these, these two
+  items:
+    - { title: Spec }
+    - { title: Template, highlight: true }
+    - { title: Render, highlight: true }
+    - { title: PDF }
+```
+
+### Slide summary
+
+A columns slide (`columns`, `two-columns`, `three-columns`) or a grid slide
+may end on a `summary`: one box under its columns or cells, spanning them
+(above a grid's footnote), the sentence the slide leaves behind. `text` is
+what it says; `variant` colours it from the deck's theme — `default` (the
+muted tone, when unsaid), `accent`, `success`, `warning` or `danger`.
+
+```yaml
+- type: grid
+  title: Three ways in
+  items:
+    - { title: Channels }
+    - { title: Agentic UI }
+    - { title: Artifacts }
+  summary:
+    text: One agent, every surface your team already uses.
+    variant: accent
+```
 
 ### Notes, Play and Video
 

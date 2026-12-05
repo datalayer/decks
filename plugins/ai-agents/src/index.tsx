@@ -62,7 +62,7 @@ export const DEFAULT_AGENT_ID = 'example-decks';
  * whatever the core store held before this plugin was built — a value that
  * may have been set by another application on the same origin.
  */
-export const DEFAULT_INFERENCE_URL = 'https://r1.datalayer.run';
+export const DEFAULT_INFERENCE_URL = 'https://run1.datalayer.run';
 
 export type DecksAiAgentsPluginConfig = {
   /** Where the chat renders; a slot the host renders once, at the root. */

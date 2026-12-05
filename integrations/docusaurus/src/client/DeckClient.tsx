@@ -27,11 +27,10 @@ import { DatalayerThemeProvider, themeConfigs, useThemeStore, type ThemeVariant 
 // The `agent` theme's face, Inter, served from the site's own build.
 import '@datalayer/primer-addons/style/agent-face.css';
 import {
-  DECK_CONTROLS,
   DeckView,
   DecksHostProvider,
+  parseDeckControls,
   validateDeckSpec,
-  type DeckControl,
   type DecksHost,
 } from '@datalayer/decks';
 import { createSilentNarrator } from './silentNarrator.js';
@@ -54,15 +53,12 @@ const watchColorMode = (changed: () => void): (() => void) => {
   return () => observer.disconnect();
 };
 
-/** The controls named, in the toolbar's order; unknown names are dropped. */
-export const controlsOf = (names: readonly string[]): DeckControl[] =>
-  DECK_CONTROLS.filter(control => names.includes(control));
-
 export default function DeckClient({ spec, controls, theme }: DeckClientProps): JSX.Element {
   const variant = (theme in themeConfigs ? theme : 'agent') as ThemeVariant;
   const config = themeConfigs[variant];
   const colorMode = useSyncExternalStore(watchColorMode, siteColorMode, () => 'light' as const);
-  const shown = controlsOf(controls.split(',').map(name => name.trim()));
+  // The engine's own reading of the list: toolbar order, a typo refused.
+  const shown = parseDeckControls(controls);
   const checked = useMemo(() => validateDeckSpec(spec), [spec]);
 
   useEffect(() => {

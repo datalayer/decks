@@ -27,12 +27,12 @@ import {
   registerDecks,
   type DeckEntry,
 } from '../registry/catalog';
-import { useDecksTheme } from '../host';
 import { DeckCatalog } from './points';
 import {
   beginNewDeck,
   goToSlide,
   openDeck,
+  replaceDeck,
   useDeckEntries,
   useDecksState,
   useOpenDeck,
@@ -51,8 +51,7 @@ export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
-  const { slide } = useDecksState();
-  const { theme, colorMode } = useDecksTheme();
+  const { slide, controls, editable } = useDecksState();
 
   if (!open) {
     return (
@@ -137,14 +136,18 @@ export const DecksView = (): JSX.Element => {
     );
   }
 
+  const id = deckId(open);
   return (
     <DeckAccess deckId={deckAccessKey(open)} title={open.spec.deck.title} access={open.spec.deck.access}>
       <DeckView
         spec={open.spec}
-        printPath={deckPrintPath(open, {
-          variant: open.spec.deck.theme ?? theme,
-          colorMode: open.spec.deck.colorMode ?? colorMode,
-        })}
+        controls={controls}
+        deckKey={id}
+        // The reader's to change (`configureDeckControls`): the change replaces
+        // the catalog's copy — saved by the backend when there is one, by the
+        // host otherwise (Decker's Save).
+        onSpecChange={editable ? spec => void replaceDeck(id, { spec }) : undefined}
+        printPath={deckPrintPath(open)}
         slide={slide}
         onSlideChange={goToSlide}
       />

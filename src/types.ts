@@ -48,6 +48,7 @@ export type SlideType =
   | 'comparison'
   | 'flow'
   | 'feature-showcase'
+  | 'grid'
   | 'timeline'
   | 'chart'
   | 'logos'
@@ -167,6 +168,26 @@ export type FeatureShowcaseItemSpec = {
   detail?: string;
 };
 
+export type GridItemSpec = {
+  title: string;
+  /** A line over the title: what the cell answers, its category, its status. */
+  kicker?: string;
+  /** A sentence or two under the title. */
+  body?: string;
+  /** A short mark in the corner badge: a step number, a symbol, an emoji. */
+  icon?: string;
+  href?: string;
+  /** Emphasises the one cell that is the point of the slide. */
+  current?: boolean;
+  /**
+   * Picks this cell out of the grid: as soon as one cell of a slide is
+   * highlighted, the cells that are not are drawn faded and greyed, and the
+   * highlighted ones in full with an accent frame — "of these eight, these
+   * two". On screen and in the PDF alike.
+   */
+  highlight?: boolean;
+};
+
 export type ComparisonRowSpec = {
   label: string;
   /** One cell per column of the comparison, in the columns' own order. */
@@ -217,8 +238,23 @@ export type BulletsSlideSpec = SlideBase & {
   icon?: BulletIcon;
 };
 
+/** How a slide's summary reads: its colour, from the deck's theme. */
+export type SlideSummaryVariant = 'default' | 'accent' | 'success' | 'warning' | 'danger';
+
+/**
+ * A summary under a slide's columns or grid, spanning them: the one sentence the
+ * slide leaves behind, in a box coloured by its variant.
+ */
+export type SlideSummarySpec = {
+  text: string;
+  /** `default` when unsaid. */
+  variant?: SlideSummaryVariant;
+};
+
 export type ColumnsSlideSpec = SlideBase & {
   type: 'columns' | 'two-columns' | 'three-columns';
+  /** A box under the columns, spanning them. */
+  summary?: SlideSummarySpec;
   /** The columns, in reading order. */
   columns?: ColumnSpec[];
   /** The two-column spelling, which reads better for exactly two. */
@@ -304,6 +340,22 @@ export type FeatureShowcaseSlideSpec = SlideBase & {
   channels?: string[];
 };
 
+/**
+ * Many things of one kind, as equal cells in rows: the features of a product,
+ * the members of a team, the cases of a catalogue. Up to ten read on one 16:9
+ * slide — two rows of five — before the words get too small.
+ */
+export type GridSlideSpec = SlideBase & {
+  type: 'grid';
+  /** A box under the cells, spanning them, above the footnote. */
+  summary?: SlideSummarySpec;
+  /** Cells across; defaults to as many as fit the items in up to five. */
+  columns?: number;
+  items: GridItemSpec[];
+  /** A line under the grid: its source, its scope or its date. */
+  footnote?: string;
+};
+
 export type ChartSlideSpec = SlideBase & {
   type: 'chart';
   /** Bars, drawn in CSS: a deck chart is a shape, not a visualisation. */
@@ -350,6 +402,8 @@ export type ClosingSlideSpec = SlideBase & {
   type: 'closing';
   title: string;
   cta?: string;
+  /** Where the call to action goes: with it, the `cta` is a button that opens this address in a new tab. */
+  ctaHref?: string;
   contact?: string;
 };
 
@@ -366,6 +420,7 @@ export type SlideSpec =
   | ComparisonSlideSpec
   | FlowSlideSpec
   | FeatureShowcaseSlideSpec
+  | GridSlideSpec
   | TimelineSlideSpec
   | ChartSlideSpec
   | LogosSlideSpec
