@@ -2,10 +2,10 @@
 #
 # Datalayer License
 
-"""The ``datalayer-decks`` command: the decks API and its interface, one origin.
+"""The ``decks`` command: the decks API and its interface, one origin.
 
     pip install datalayer_decks
-    datalayer-decks
+    decks serve
 
 The interface is the Rsbuild app in ``app/``, built into the wheel's
 ``share/`` — or, in a checkout, whatever ``npm run build`` last wrote to
@@ -90,7 +90,7 @@ def create_app(
 
 
 def main() -> None:
-    """``datalayer-decks`` before it had a command group; ``serve`` with the defaults."""
+    """``decks`` before it had a command group; ``serve`` with the defaults."""
     serve(
         create_app,
         description="Serve Datalayer Decks: the decks API and its interface, from one origin.",

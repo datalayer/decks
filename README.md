@@ -42,7 +42,7 @@ and lays them out in a grid (`--columns`, else the smallest square; `--gap`;
 
 Installing the package adds a `decks` group to the Datalayer CLI — `serve`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
-group; `datalayer-decks` is the same group on its own. `serve` runs the decks
+group; `decks` is the same group on its own. `serve` runs the decks
 API (`/decks`, JSON specs on disk) and the interface built from
 [`app/`](app/) from one origin. The interface is a Reactor shell: the decks
 plugin in the sidebar and main slots, the plugins manager, the command

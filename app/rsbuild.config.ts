@@ -9,7 +9,7 @@
  *
  * `distPath` is the whole reason this config exists apart from the defaults:
  * the output lands under `share/datalayer/reactor/apps/decks`, which is what
- * `datalayer-decks` serves and what `hatch` packages. One `npm run build` and
+ * `decks serve` serves and what `hatch` packages. One `npm run build` and
  * one `pip install .` later, the command serves both halves from one origin.
  *
  * `__DECKS_BACKEND_URL__` is empty in a production build — the Python host

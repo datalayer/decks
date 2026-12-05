@@ -15,7 +15,7 @@
  * `root` is rendered once for plugins that position themselves — the palette
  * and the "new deck" dialog.
  *
- * The example decks are registered here so a fresh `datalayer-decks` has
+ * The example decks are registered here so a fresh `decks serve` has
  * something to show before anyone has made a deck; what the backend holds is
  * pulled in by the plugin and shown beside them. Their components are
  * registered in the same breath, since a spec may only name what the host

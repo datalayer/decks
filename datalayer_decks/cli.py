@@ -2,12 +2,12 @@
 #
 # Datalayer License
 
-"""``datalayer decks``: the decks command group, and the ``datalayer-decks`` script.
+"""``datalayer decks``: the decks command group, and the ``decks`` script.
 
 Two doors to the same commands. Installed beside the Datalayer CLI, this
 distribution advertises a plugin under the ``datalayer.cli`` entry-point group
 and the ``datalayer`` command gains a ``decks`` group — nobody has to know
-which package a feature ships in. On its own, ``datalayer-decks`` runs the
+which package a feature ships in. On its own, ``decks`` runs the
 same group.
 
     datalayer decks serve          # the API and the interface, one origin
@@ -539,5 +539,5 @@ def plugin() -> tuple[PluginManifest, DecksCliExtension]:
 
 
 def main() -> None:
-    """The ``datalayer-decks`` console script: the same group, on its own."""
+    """The ``decks`` console script: the same group, on its own."""
     app()

@@ -27,9 +27,9 @@ test = ["pytest>=8", "httpx>=0.27"]
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
 
-# The command: the `decks` group on its own — `datalayer-decks serve`.
+# The command: the `decks` group on its own — `decks serve`.
 [project.scripts]
-datalayer-decks = "datalayer_decks.cli:main"
+decks = "datalayer_decks.cli:main"
 
 # The same group inside the Datalayer CLI: `datalayer decks serve`. The
 # `datalayer` command hosts this entry-point group through the reactor.
