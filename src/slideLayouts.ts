@@ -29,13 +29,15 @@
  *   - a grid item's link is kept by a grid only (the others refuse), its icon
  *     and the "current" mark are decoration and dropped;
  *   - `two-columns` needs exactly two items, `three-columns` three, a grid at
- *     most twelve.
+ *     most twelve;
+ *   - the summary under columns or a grid is kept by the columns layouts and
+ *     a grid, a grid's footnote by a grid only; any other layout refuses.
  * - **A statement or a quote** is one sentence and who said it: each becomes
  *   the other, or a list of one item.
  * - **A title, section or closing slide** is its title and subtitle; a title
  *   slide's `meta` and a closing slide's call to action are the same line. A
- *   title slide's picture (`visual`) and a closing slide's contact are kept
- *   only by their own layout.
+ *   title slide's picture (`visual`), a closing slide's contact and its call
+ *   to action's link (`ctaHref`) are kept only by their own layout.
  * - **A slide whose content only its own layout draws** — a picture, a
  *   screenshot, a visual, a table, a chart, logos, code, a diagram, the
  *   feature showcase, a component — is refused: there is nothing another
@@ -50,6 +52,7 @@ import type {
   ColumnsSlideSpec,
   SlideBase,
   SlideSpec,
+  SlideSummarySpec,
   SlideType,
 } from './types';
 
@@ -121,7 +124,14 @@ type Content = {
   line?: string;
   /** What only the source's own layout keeps, named for the refusal. */
   kept?: string;
+  /** The summary under columns or a grid: the columns layouts and a grid keep it. */
+  summary?: SlideSummarySpec;
+  /** A grid's footnote: a grid keeps it. */
+  footnote?: string;
 };
+
+/** What a list layout carries besides its items, when it can hold it. */
+type Extras = { summary?: SlideSummarySpec; footnote?: string };
 
 const a = (type: SlideType): string => {
   const label = SLIDE_LAYOUT_LABELS[type].toLowerCase();
@@ -170,13 +180,19 @@ const contentOf = (slide: SlideSpec): Content => {
       };
     case 'section':
       return { heading, subtitle };
-    case 'closing':
+    case 'closing': {
+      // The contact and the button's address: only a closing slide has a place for them.
+      const kept = [
+        slide.contact ? 'its contact' : undefined,
+        slide.ctaHref ? `its call to action's link (${slide.ctaHref})` : undefined,
+      ].filter(Boolean);
       return {
         heading,
         subtitle,
         line: slide.cta,
-        kept: slide.contact ? 'its contact' : undefined,
+        kept: kept.length ? kept.join(' and ') : undefined,
       };
+    }
     case 'statement':
       return { heading, subtitle, statement: { text: slide.statement, by: slide.attribution } };
     case 'quote':
@@ -201,6 +217,7 @@ const contentOf = (slide: SlideSpec): Content => {
         columns,
         items: items.every(Boolean) ? (items as Item[]) : undefined,
         kept: items.every(Boolean) ? undefined : 'a column that is not text',
+        summary: slide.summary,
       };
     }
     case 'metrics':
@@ -217,6 +234,8 @@ const contentOf = (slide: SlideSpec): Content => {
         heading,
         subtitle,
         items: slide.items.map(({ title, body, kicker, href, current }) => ({ title, body, kicker, href, current })),
+        summary: slide.summary,
+        footnote: slide.footnote,
       };
     case 'timeline':
       return {
@@ -274,14 +293,16 @@ const toList = (
   content: Content,
   head: SlideBase,
   layout: SlideBase['layout'],
+  extras: Extras,
 ): SlideConversion => {
+  const summary = extras.summary ? { summary: extras.summary } : {};
   // The columns layouts keep columns whole, whatever they hold.
   if (isColumns(to) && content.columns) {
     const wanted = COLUMN_COUNT[to];
     if (wanted && content.columns.length !== wanted) {
       return { refused: `${A(to)} slide has ${wanted} columns, and this one has ${content.columns.length}.` };
     }
-    return { slide: { ...head, ...(layout ? { layout } : {}), type: to, columns: content.columns } };
+    return { slide: { ...head, ...(layout ? { layout } : {}), type: to, columns: content.columns, ...summary } };
   }
   if (content.kept) {
     return { refused: `This slide holds ${content.kept}, which ${a(to)} slide has no place for.` };
@@ -321,6 +342,7 @@ const toList = (
               ? { type: 'text', heading: led(item), content: item.body }
               : { type: 'text', content: led(item) },
           ),
+          ...summary,
         },
       };
     }
@@ -342,6 +364,8 @@ const toList = (
             if (current) item.current = current;
             return item;
           }),
+          ...summary,
+          ...(extras.footnote ? { footnote: extras.footnote } : {}),
         },
       };
     case 'metrics':
@@ -418,8 +442,18 @@ export const convertSlide = (slide: SlideSpec, to: SlideType): SlideConversion =
   if (to === 'component') {
     return { refused: 'A component slide draws a registered component, which this slide does not name: add it in the specification.' };
   }
+  // The summary and the footnote: kept where the layout has a place for them, else said.
+  if (content.summary && !isColumns(to) && to !== 'grid') {
+    return { refused: `${A(to)} slide has no place for the summary (“${content.summary.text}”).` };
+  }
+  if (content.footnote && to !== 'grid') {
+    return { refused: `${A(to)} slide has no place for the footnote (“${content.footnote}”).` };
+  }
   if (LIST_TYPES.includes(to)) {
-    return toList(to, content, head, isColumns(to) && isColumns(slide.type) ? slide.layout : undefined);
+    return toList(to, content, head, isColumns(to) && isColumns(slide.type) ? slide.layout : undefined, {
+      summary: content.summary,
+      footnote: content.footnote,
+    });
   }
   if (content.kept) {
     return { refused: `This slide holds ${content.kept}, which ${a(to)} slide has no place for.` };
@@ -568,7 +602,8 @@ export const switchSlide = (slide: SlideSpec, to: SlideType): SlideSwitch => {
         placeholder = true;
         return { type: to, src: PICTURE_PLACEHOLDER, alt: first, caption: texts[0] };
       case 'comparison':
-        return { type: to, columns: ['', 'Note'], rows: texts.map(label => ({ label, values: ['—'] })) };
+        // The row labels are the table's own first column: one header, one value a row.
+        return { type: to, columns: ['Note'], rows: texts.map(label => ({ label, values: ['—'] })) };
       case 'flow':
         return { type: to, items: texts.slice(0, 6).map(title => ({ title })) };
       case 'timeline':

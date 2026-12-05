@@ -288,7 +288,8 @@ export const DeckView = ({
   };
   // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
   // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
-  const [preview, setPreview] = useState<{ index: number; slide: SlideSpec } | undefined>();
+  // `source` is the slide it was tried on: a spec that replaces it drops the preview.
+  const [preview, setPreview] = useState<{ index: number; slide: SlideSpec; source: SlideSpec } | undefined>();
   const closePanel = useCallback(() => {
     setPanel(undefined);
     setPreview(undefined);
@@ -311,12 +312,23 @@ export const DeckView = ({
       setIndex(Math.min(spec.slides.length - 1, Math.max(0, slide - 1)));
     }
   }, [slide, spec.slides.length]);
-  // Another slide: the layout tried was the last one's.
+  // The layout tried holds only while Layout stays open on the slide it was
+  // tried on, as that slide was: another slide, another panel (its toolbar
+  // toggle or another panel's button, not only Close) or a spec that replaces
+  // the slide drops it.
+  const previewHolds = <T extends { index: number; source: SlideSpec }>(current: T | undefined): current is T =>
+    current !== undefined &&
+    current.index === index &&
+    panel === 'layout' &&
+    spec.slides[current.index] === current.source;
+  const tried = previewHolds(preview) ? preview : undefined;
   useEffect(() => {
-    setPreview(current => (current && current.index !== index ? undefined : current));
-  }, [index]);
-  const shown: DeckSpec = preview
-    ? { ...spec, slides: spec.slides.map((each, position) => (position === preview.index ? preview.slide : each)) }
+    setPreview(current => (current && !previewHolds(current) ? undefined : current));
+    // previewHolds reads index, panel and spec, the dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, panel, spec]);
+  const shown: DeckSpec = tried
+    ? { ...spec, slides: spec.slides.map((each, position) => (position === tried.index ? tried.slide : each)) }
     : spec;
 
   // Drawing on the slide: per slide, while the deck is open (the user, 30 November 2026).
@@ -527,7 +539,7 @@ export const DeckView = ({
           slide={spec.slides[index]}
           number={index + 1}
           onChoose={chooseLayout}
-          onPreview={tried => setPreview(tried ? { index, slide: tried } : undefined)}
+          onPreview={next => setPreview(next ? { index, slide: next, source: spec.slides[index] } : undefined)}
           onClose={closePanel}
         />
       )}
@@ -674,7 +686,7 @@ export const DeckView = ({
               frameRef={frame}
               chrome={chrome}
               // Held on the slide being tried while a layout is previewed.
-              slide={preview ? preview.index + 1 : slide}
+              slide={tried ? tried.index + 1 : slide}
               onSlideChange={changed}
             />
             {/* Presenting: the open panel over the deck's right edge, in the
@@ -725,6 +737,9 @@ export const DeckView = ({
       </Box>
       {draws && (
         <DrawingOverlay
+          // One overlay per slide: a line still being drawn when the slide
+          // changes is dropped with its gesture, never saved on the next slide.
+          key={index}
           target={slidesElement}
           size={slideSize}
           strokes={drawing.drawings[index] ?? []}

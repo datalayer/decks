@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { datalayerTemplate } from '../templates';
 import { DEFAULT_LAYOUTS, GRID_MAX_ITEMS, GridSlide, SLIDE_TYPES, gridColumnsOf } from '../slides';
 import type { DeckSpec, DeckTheme, GridSlideSpec } from '../types';
-import { validateDeck } from '../validation';
+import { validateDeck, validateDeckSpec } from '../validation';
 
 const items = (count: number) => Array.from({ length: count }, (_, position) => ({ title: `Item ${position + 1}` }));
 const grid = (slide: Partial<GridSlideSpec>): DeckSpec => ({
@@ -54,6 +54,11 @@ describe('grid slide', () => {
     expect(messages(grid({ columns: 0 }))).toEqual([expect.stringContaining('`columns` is a whole number')]);
     expect(messages(grid({ columns: 2.5 }))).toEqual([expect.stringContaining('`columns` is a whole number')]);
     expect(messages(grid({ items: items(GRID_MAX_ITEMS + 1) }))).toEqual([expect.stringContaining('at most')]);
+    // Not a list: refused with a sentence, never handed to the slide (which reads it as one).
+    const notAList = grid({ items: { title: 'A' } as unknown as GridSlideSpec['items'] });
+    expect(messages(notAList)).toEqual(['A "grid" slide\'s `items` is a list of cells, each with a `title`.']);
+    expect(validateDeck(notAList)[0]).toMatchObject({ where: expect.stringContaining('.items') });
+    expect(validateDeckSpec(notAList).valid).toBe(false);
   });
 
   it('fits ten cells: the rows share the height, a dense grid sets smaller words, a cell never spills', () => {

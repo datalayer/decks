@@ -19,6 +19,7 @@
  * @module printStash
  */
 
+import { resolveDeckRoute, type DeckEntry } from './registry/catalog';
 import type { DeckSpec } from './types';
 
 const PREFIX = 'dla-deck-print:';
@@ -47,4 +48,28 @@ export const stashedDeckForPrint = (printPath: string): DeckSpec | undefined => 
   } catch {
     return undefined;
   }
+};
+
+/**
+ * The deck a print address asks for: the catalog's deck at `first[/second]`,
+ * or else the one left for this print address (`stashDeckForPrint`), as a
+ * session deck at the same address. The print view gates either with the
+ * deck's own access (`DeckPrintView`): a stashed deck keeps its password.
+ */
+export const resolvePrintEntry = (
+  first: string | undefined,
+  second: string | undefined,
+  printPath: string,
+): DeckEntry | undefined => {
+  const { entry } = resolveDeckRoute(first, second, undefined);
+  if (entry) {
+    return entry;
+  }
+  if (!first) {
+    return undefined;
+  }
+  const stashed = stashedDeckForPrint(printPath);
+  return stashed
+    ? { collection: second ? first : undefined, slug: second ?? first, spec: stashed, source: 'session' }
+    : undefined;
 };
