@@ -57,11 +57,11 @@ const page = (spec: DeckSpec, owner: boolean) => {
       createElement(
         DatalayerThemeProvider,
         { colorMode: 'light' },
-        createElement(
-          DecksHostProvider,
-          { host: { useTheme: () => ({ theme: 'datalayer' as const, colorMode: 'light' as const }) } },
-          createElement(DeckView, { spec, onSpecChange: owner ? () => undefined : undefined }),
-        ),
+        // The provider's props require their children, so they go in the props, not as an argument.
+        createElement(DecksHostProvider, {
+          host: { useTheme: () => ({ theme: 'datalayer' as const, colorMode: 'light' as const }) },
+          children: createElement(DeckView, { spec, onSpecChange: owner ? () => undefined : undefined }),
+        }),
       ),
     ),
   );
