@@ -34,6 +34,8 @@ import {
   configurePlugin,
 } from '@datalayer/reactor';
 import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
+import { Button } from '@primer/react';
+import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
@@ -304,6 +306,7 @@ function Shell({ config }: { config: DecksHostConfig }) {
       >
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Decks</Box>
         <Box sx={{ flex: 1 }} />
+        <HomeButton />
         <ReactorSlot slot="header" />
       </Box>
       <Box
@@ -329,7 +332,10 @@ function Shell({ config }: { config: DecksHostConfig }) {
             borderColor: 'border.default',
           }}
         >
-          <ReactorSlot slot="sidebar" />
+          {/* The sidebar's plugins (the decks, the plugins manager) keep a margin from its edges. */}
+          <Box sx={{ px: 3, py: 2 }}>
+            <ReactorSlot slot="sidebar" />
+          </Box>
         </Box>
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
             one margin on every side, the list of decks and an open deck alike. */}
@@ -345,6 +351,19 @@ function Shell({ config }: { config: DecksHostConfig }) {
  * The main slot, and on the front page — no deck open — the hero above it,
  * the list of decks in a band of its own. An open deck is the slot alone.
  */
+/** Back to the list of decks, at the right of the header, while a deck is open. */
+function HomeButton() {
+  const open = useOpenDeck();
+  if (!open) {
+    return null;
+  }
+  return (
+    <Button size="small" leadingVisual={HomeIcon} onClick={() => closeDeck()}>
+      Home
+    </Button>
+  );
+}
+
 function MainSlot() {
   const open = useOpenDeck();
   if (open) {
