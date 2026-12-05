@@ -89,7 +89,11 @@ def test_a_browser_gets_the_interface_at_a_deck_address(tmp_path: Path) -> None:
     html = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
     # The print view, and a deep link, are the interface's business.
     assert client.get("/decks/talks/q2/print?theme=matrix&mode=dark", headers=html).text.startswith("<!doctype html>")
-    assert client.get("/decks/talks/q2", headers=html).headers["content-type"].startswith("text/html")
+    page = client.get("/decks/talks/q2", headers=html)
+    assert page.headers["content-type"].startswith("text/html")
+    # One address, two answers: a cache must not hand the page to the app's fetch for the JSON.
+    assert page.headers["vary"] == "Accept" and page.headers["cache-control"] == "no-cache"
+    assert client.get("/decks/talks/q2", headers={"accept": "application/json"}).headers["vary"] == "Accept"
     # A client fetching JSON still gets the deck, and a missing one a 404.
     assert client.get("/decks/talks/q2", headers={"accept": "application/json"}).json()["id"] == "talks/q2"
     assert client.get("/decks/talks/q2").json()["id"] == "talks/q2"

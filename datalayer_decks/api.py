@@ -29,6 +29,11 @@ class DeckPayload(BaseModel):
     spec: dict[str, Any] = Field(description="The deck specification, as the frontend renders it.")
 
 
+# The page and the JSON share an address, told apart by ``Accept``: a browser
+# that cached the page it navigated to answered the app's own fetch with it.
+_ONE_ADDRESS_TWO_ANSWERS = {"Vary": "Accept", "Cache-Control": "no-cache"}
+
+
 def _wants_html(request: Request) -> bool:
     """A browser navigating, as opposed to a client fetching JSON.
 
@@ -57,9 +62,11 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
         return [record.to_dict() for record in store.list()]
 
     @router.get("/{identifier:path}", response_model=None)
-    def get_deck(identifier: str, request: Request) -> dict[str, Any] | Response:
+    def get_deck(identifier: str, request: Request, response: Response) -> dict[str, Any] | Response:
+        response.headers["Vary"] = "Accept"
         if ui_index is not None and (identifier.endswith("/print") or _wants_html(request)):
-            return FileResponse(ui_index)
+            # One address, two answers: a cache must not hand the page to a fetch for the JSON.
+            return FileResponse(ui_index, headers=_ONE_ADDRESS_TWO_ANSWERS)
         try:
             return store.get(identifier).to_dict()
         except InvalidDeckId as error:
