@@ -6,6 +6,8 @@
 
 /** The starter a new deck opens on: valid, named, and with something to say. */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { newDeckSpec } from '../plugin/store';
 import { validateDeckSpec } from '../validation';
@@ -31,5 +33,11 @@ describe('the starter of a new deck', () => {
     const spec = newDeckSpec({ title: 'Q3', subtitle: 'For the board' });
     expect(spec.slides[0]).toMatchObject({ subtitle: 'For the board' });
     expect(spec.deck.subtitle).toBe('For the board');
+  });
+
+  it('is the deck `datalayer decks new` writes: its copy is equal', () => {
+    const read = (path: string) => JSON.parse(readFileSync(resolve(__dirname, '../..', path), 'utf-8'));
+    expect(read('datalayer_decks/starter_deck.json')).toEqual(read('src/plugin/starterDeck.json'));
+    expect(JSON.stringify(newDeckSpec({ title: 'Q3' }))).not.toContain('{title}');
   });
 });

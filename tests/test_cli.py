@@ -148,14 +148,19 @@ def test_collage_fills_the_smallest_square_unless_told() -> None:
     assert _collage_columns(10, 5) == 5
 
 
-def test_new_stores_a_deck_of_three_slides_a_cover_first(tmp_path: Path) -> None:
+def test_new_stores_the_starter_deck_new_deck_makes(tmp_path: Path) -> None:
     made = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
     assert made.exit_code == 0, made.output
     assert str(tmp_path / "talks" / "q3-review.json") in made.output.replace("\n", "")
     spec = DeckStore(tmp_path).get("talks/q3-review").spec
     assert spec["deck"]["title"] == "Q3 review"
-    assert [slide["type"] for slide in spec["slides"]] == ["title", "bullets", "closing"]
+    # The deck New deck makes in the interface: its tour, the title said, notes on every slide.
+    assert [slide["type"] for slide in spec["slides"]] == [
+        "title", "section", "bullets", "metrics", "chart", "mermaid", "timeline", "statement", "closing",
+    ]
     assert spec["slides"][0]["title"] == "Q3 review" and all(slide["notes"] for slide in spec["slides"])
+    assert "Welcome to Q3 review." in spec["slides"][0]["notes"]
+    assert "{title}" not in json.dumps(spec)
     again = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
     assert again.exit_code == 1
     bad = runner.invoke(app, ["new", "Not An Id", "--decks-dir", str(tmp_path)])
@@ -166,11 +171,20 @@ def test_new_writes_a_yaml_file_and_refuses_an_existing_one(tmp_path: Path) -> N
     import yaml
 
     path = tmp_path / "launch.yaml"
-    made = runner.invoke(app, ["new", str(path), "--title", "Launch day"])
+    made = runner.invoke(app, ["new", str(path), "--title", "Launch day", "--subtitle", "For the board", "--template", "brand"])
     assert made.exit_code == 0, made.output
-    assert yaml.safe_load(path.read_text())["deck"]["title"] == "Launch day"
+    written = yaml.safe_load(path.read_text())
+    assert written["deck"]["title"] == "Launch day" and written["deck"]["template"] == "brand"
+    assert written["deck"]["subtitle"] == written["slides"][0]["subtitle"] == "For the board"
     assert runner.invoke(app, ["new", str(path)]).exit_code == 1
 
 
 def test_about_lists_new() -> None:
     assert "decks new DECK" in runner.invoke(app, ["about"]).output
+
+
+def test_the_starter_deck_is_the_one_the_interface_declares() -> None:
+    """``datalayer_decks/starter_deck.json`` is the copy of ``src/plugin/starterDeck.json``."""
+    root = Path(__file__).resolve().parents[1]
+    copy = json.loads((root / "datalayer_decks" / "starter_deck.json").read_text())
+    assert copy == json.loads((root / "src" / "plugin" / "starterDeck.json").read_text())

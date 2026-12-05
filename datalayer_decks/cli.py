@@ -377,39 +377,30 @@ def list_decks(
     Console().print(table)
 
 
-def starter_deck(title: str) -> dict[str, Any]:
-    """A deck to start from: a cover, a list, a closing, each with speaker notes."""
-    return {
-        "deck": {"title": title, "template": "datalayer", "transition": "slide"},
-        "slides": [
-            {
-                "id": "cover",
-                "type": "title",
-                "title": title,
-                "subtitle": "A deck kept as data: edit its YAML, or ask an agent",
-                "notes": f"Welcome everyone. This is {title}.",
-            },
-            {
-                "id": "points",
-                "type": "bullets",
-                "title": "Three points to make",
-                "fragments": True,
-                "items": [
-                    "Say what the audience should remember",
-                    "Show the one number that proves it",
-                    "Ask for the decision you came for",
-                ],
-                "notes": "Each point appears in turn. Replace them with your own.",
-            },
-            {
-                "id": "closing",
-                "type": "closing",
-                "title": "Thank you",
-                "subtitle": "Questions?",
-                "notes": "Thank the audience and open the floor.",
-            },
-        ],
-    }
+def _with_title(value: Any, title: str) -> Any:
+    """Every string of ``value`` with ``{title}`` said as the deck's title."""
+    if isinstance(value, str):
+        return value.replace("{title}", title)
+    if isinstance(value, list):
+        return [_with_title(item, title) for item in value]
+    if isinstance(value, dict):
+        return {key: _with_title(item, title) for key, item in value.items()}
+    return value
+
+
+def starter_deck(title: str, subtitle: Optional[str] = None, template: Optional[str] = None) -> dict[str, Any]:
+    """The deck *New deck* creates in the interface: ``starter_deck.json``, the copy of
+    ``src/plugin/starterDeck.json`` (a test keeps the two equal), with the title said."""
+    from importlib import resources
+
+    starter = json.loads(resources.files(__package__).joinpath("starter_deck.json").read_text(encoding="utf-8"))
+    spec = _with_title(starter, title)
+    if subtitle:
+        spec["deck"]["subtitle"] = subtitle
+        spec["slides"][0]["subtitle"] = subtitle
+    if template:
+        spec["deck"]["template"] = template
+    return spec
 
 
 def _title_of(name: str) -> str:
@@ -425,9 +416,11 @@ def new(
         ..., help="A YAML file (a name ending in .yaml or .yml), or a deck id in the store (`collection/slug` or `slug`)."
     ),
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
+    subtitle: Optional[str] = typer.Option(None, "--subtitle", help="Its subtitle, on the cover too."),
+    template: Optional[str] = typer.Option(None, "--template", help="Its template (else datalayer)."),
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
 ) -> None:
-    """Create a deck of three slides, a cover first: a YAML file, or a deck in the store.
+    """Create the deck New deck creates in the interface: a YAML file, or a deck in the store.
 
     An existing one is refused.
     """
@@ -436,7 +429,7 @@ def new(
         if path.exists():
             typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
-        spec = starter_deck(title or _title_of(path.stem))
+        spec = starter_deck(title or _title_of(path.stem), subtitle, template)
         path.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
         typer.echo(f"Created {path}. Open it with `datalayer decks serve {path}`.")
         return
@@ -453,7 +446,7 @@ def new(
     else:
         typer.secho(f"There is a deck {deck} already.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
-    record = store.put(collection, slug, starter_deck(title or _title_of(slug)))
+    record = store.put(collection, slug, starter_deck(title or _title_of(slug), subtitle, template))
     typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks serve`.")
 
 
@@ -503,7 +496,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 #: The commands `decks about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
     ("datalayer decks serve [DECK]", "the decks in your browser"),
-    ("datalayer decks new DECK", "a deck of three slides, a cover first"),
+    ("datalayer decks new DECK", "the starter deck, as New deck makes it"),
     ("datalayer decks ls", "the decks of the store"),
     ("datalayer decks pdf DECK", "the print view as a PDF"),
     ("datalayer decks collage DECK", "every slide on one page"),
