@@ -41,6 +41,7 @@ import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
 import { DecksAiAgentsPlugin } from '@datalayer/decks-plugin-ai-agents';
 import {
+  DECK_CONTROLS,
   DECKS_ROUTE,
   DeckPrintView,
   DecksHostProvider,
@@ -56,6 +57,7 @@ import {
 import {
   DecksPlugin,
   closeDeck,
+  configureDeckControls,
   configureDecksBackend,
   loadDecksFromBackend,
   openDeck,
@@ -65,6 +67,7 @@ import {
 } from '@datalayer/decks/plugin';
 import { exampleDecks } from '../../examples';
 import { appDeckComponents } from './deckComponents';
+import { browserNarrator } from './browserNarrator';
 
 // Once, at module load: the list is complete on the first frame.
 registerDecks(exampleDecks);
@@ -277,8 +280,13 @@ function Shell({ config }: { config: DecksHostConfig }) {
   const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
+  // The server's decks are the reader's own: every control, Template and
+  // Layout among them, saved back to the store; Play with the browser's voice.
+  useEffect(() => configureDeckControls(DECK_CONTROLS, { editable: true }), []);
+  const narrator = useMemo(browserNarrator, []);
+  const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
   return (
-    <DecksHostProvider host={{}}>
+    <DecksHostProvider host={host}>
       <ReactorSlot slot="root" />
       <Box
         as="header"
