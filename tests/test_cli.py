@@ -49,7 +49,9 @@ def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
 def test_about_prints_the_version() -> None:
     from datalayer_decks import __version__
 
-    assert runner.invoke(app, ["about"]).output.strip() == __version__
+    about = runner.invoke(app, ["about"]).output
+    assert __version__ in about
+    assert "Datalayer Decks" in about and "Slide decks" in about and "decks serve" in about
 
 
 def test_serve_loads_a_yaml_file_and_opens_its_deep_link(

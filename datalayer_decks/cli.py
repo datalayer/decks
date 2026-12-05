@@ -403,10 +403,51 @@ def delete(
     typer.echo(f"Deleted {deck_id}.")
 
 
+#: What `decks about` says: what Decks is, what it does here, where to read more.
+ABOUT_LINES: tuple[tuple[str, str], ...] = (
+    ("🃏", "Slide decks described as data: a spec says what each slide is, a template says how it looks."),
+    ("🎨", "One deck, many looks: change its theme or its colour mode and the whole deck follows."),
+    ("🧩", "A Reactor plugin: the same decks open in any Reactor shell, Datalayer's included."),
+    ("🖨️", "Here, in the terminal: serve decks, keep them in a store, print them to PDF or as a collage."),
+)
+#: The commands `decks about` points at first.
+ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("datalayer decks serve [DECK]", "the decks in your browser"),
+    ("datalayer decks ls", "the decks of the store"),
+    ("datalayer decks pdf DECK", "the print view as a PDF"),
+    ("datalayer decks collage DECK", "every slide on one page"),
+)
+ABOUT_LINK = "https://github.com/datalayer/decks"
+
+
 @app.command()
 def about() -> None:
-    """Print the version of datalayer_decks."""
-    typer.echo(__version__)
+    """What Decks is, and its version."""
+    from rich.console import Console
+    from rich.padding import Padding
+    from rich.table import Table
+
+    console = Console()
+    points = Table.grid(padding=(0, 2))
+    points.add_column(no_wrap=True)
+    points.add_column()
+    for emoji, line in ABOUT_LINES:
+        points.add_row(emoji, line)
+    starts = Table.grid(padding=(0, 2))
+    starts.add_column(style="green", no_wrap=True)
+    starts.add_column(style="dim")
+    for command, what in ABOUT_COMMANDS:
+        starts.add_row(command, what)
+    console.print()
+    console.print(f"[bold]☰ 🃏 Datalayer Decks[/bold] [dim]{__version__}[/dim]", highlight=False)
+    console.print()
+    console.print(Padding(points, (0, 0, 0, 2)))
+    console.print()
+    console.print("  [bold]Start with[/bold]")
+    console.print(Padding(starts, (0, 0, 0, 4)))
+    console.print()
+    console.print(f"  📖 [link={ABOUT_LINK}]{ABOUT_LINK}[/link]", highlight=False)
+    console.print()
 
 
 # ── The Datalayer CLI plugin ──────────────────────────────────────────────
