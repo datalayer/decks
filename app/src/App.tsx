@@ -330,6 +330,13 @@ function Shell({ config }: { config: DecksHostConfig }) {
             borderRight: ['none', 'none', '1px solid'],
             borderBottom: ['1px solid', '1px solid', 'none'],
             borderColor: 'border.default',
+            // Beside the page, the sidebar stays in view and scrolls on its own.
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+            overflowY: ['visible', 'visible', 'auto'],
+            overscrollBehavior: 'contain',
           }}
         >
           {/* The sidebar's plugins (the decks, the plugins manager) keep a margin from its edges. */}
