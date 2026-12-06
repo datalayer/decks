@@ -25,7 +25,7 @@
 import type { CSSProperties, JSX, RefObject } from 'react';
 import { useCallback, useEffect, useReducer } from 'react';
 import { createPortal } from 'react-dom';
-import { Card } from '@datalayer/primer-addons';
+import { Card, SCROLLBAR_CLASS, ScrollbarStyles } from '@datalayer/primer-addons';
 import type { RevealApi } from 'reveal.js';
 import { inDeckChrome } from './deckChrome';
 import type { DeckNarrator } from './host';
@@ -242,20 +242,23 @@ export const SpeakerNotes = ({
   if (presenting) {
     return target
       ? createPortal(
-          <div
-            className="dla-deck-speaker-notes"
-            data-speaker-notes=""
-            style={{
-              ...overlay,
-              textAlign: 'left',
-              fontSize: 'clamp(13px, 1.1vw, 22px)',
-              maxHeight: '30%',
-              overflowY: 'auto',
-              pointerEvents: 'auto',
-            }}
-          >
-            {content}
-          </div>,
+          <>
+            <ScrollbarStyles />
+            <div
+              className={`dla-deck-speaker-notes ${SCROLLBAR_CLASS}`}
+              data-speaker-notes=""
+              style={{
+                ...overlay,
+                textAlign: 'left',
+                fontSize: 'clamp(13px, 1.1vw, 22px)',
+                maxHeight: '30%',
+                overflowY: 'auto',
+                pointerEvents: 'auto',
+              }}
+            >
+              {content}
+            </div>
+          </>,
           target,
         )
       : null;

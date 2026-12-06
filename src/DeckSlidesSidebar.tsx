@@ -20,7 +20,7 @@
 import type { JSX, KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, scrollbarSx } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
@@ -223,7 +223,7 @@ export const DeckSlidesSidebar = ({ id, spec, theme, current, onGo }: DeckSlides
         aria-label="Slides"
         data-deck-chrome=""
         data-prevent-swipe=""
-        sx={{ height: '100%', overflowY: 'auto', bg: 'canvas.default' }}
+        sx={{ height: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
         ref={setNav}
       >
         <Box
