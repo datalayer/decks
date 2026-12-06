@@ -127,7 +127,7 @@ export default defineConfig({
       ),
       // One primer-addons for everything in the bundle — and the workspace's
       // checkout rather than the copy installed here: agent-runtimes and
-      // jupyter-lexical are built against the checkout, which is ahead of the
+      // @datalayer/docs are built against the checkout, which is ahead of the
       // published package under the same version. Two copies would be two
       // theme stores; the older copy would be missing exports. A prefix, so
       // `@datalayer/primer-addons/lib/reactor` maps too (no `exports` map).
@@ -147,10 +147,10 @@ export default defineConfig({
       // neither is, while the workspace hoists them all to one place.
       'stream$': path.resolve(import.meta.dirname, 'node_modules/stream-browserify/index.js'),
       'assert$': path.resolve(import.meta.dirname, 'node_modules/assert/build/assert.js'),
-      // jupyter-lexical's formatter imports prettier 2's `parser-*` modules,
+      // @datalayer/docs's formatter imports prettier 2's `parser-*` modules,
       // which its own prettier provides, and prettier 3's `plugins/estree`,
       // which only a prettier 3 has: this one. Exact, so the `parser-*`
-      // requests keep resolving to the prettier beside jupyter-lexical.
+      // requests keep resolving to the prettier beside @datalayer/docs.
       'prettier/plugins/estree$': path.resolve(
         import.meta.dirname,
         'node_modules/prettier/plugins/estree.js',
