@@ -29,7 +29,7 @@
 import type { ElementType, JSX, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionList, Overlay, registerPortalRoot } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, SCROLLBAR_CLASS, ScrollbarStyles } from '@datalayer/primer-addons';
 import { DECK_CHROME_ATTRIBUTE } from './deckChrome';
 
 /** Primer's own default portal root, created on demand at the end of the body. */
@@ -207,7 +207,7 @@ export const PresentMenu = ({
       ref={overlay}
       role="dialog"
       aria-label="Deck actions"
-      className="dla-deck-present-menu"
+      className={`dla-deck-present-menu ${SCROLLBAR_CLASS}`}
       data-deck-chrome=""
       data-prevent-swipe=""
       top={place.y}
@@ -226,6 +226,7 @@ export const PresentMenu = ({
         overflowY: 'auto',
       }}
     >
+      <ScrollbarStyles />
       <ActionList>
         {draw && !(drawAfter && groups.includes(drawAfter)) && (
           <Box as="li" role="none" data-present-draw="" sx={{ listStyle: 'none', px: 2, py: 1 }}>

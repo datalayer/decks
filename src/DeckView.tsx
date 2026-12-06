@@ -16,7 +16,7 @@ import type { JSX } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Flash, Heading, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, scrollbarSx } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
   DownloadIcon,
@@ -755,6 +755,7 @@ export const DeckView = ({
                     maxWidth: 'calc(100% - 32px)',
                     maxHeight: 'calc(100% - 32px)',
                     overflowY: 'auto',
+                    ...scrollbarSx,
                     zIndex: 50,
                     textAlign: 'left',
                     bg: 'canvas.default',
