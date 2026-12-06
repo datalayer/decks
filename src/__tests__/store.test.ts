@@ -165,9 +165,13 @@ describe('present and print', () => {
 
   it('present is blocked, not silent, when the browser will not go fullscreen', async () => {
     await addDeck({ collection: 'c', slug: 'p', spec: spec('P') });
+    // The running deck, in its frame (the Slides sidebar's vignettes carry the deck's class too).
+    const frame = document.createElement('div');
+    frame.className = 'dla-deck-frame';
     const deck = document.createElement('div');
     deck.className = 'dla-deck';
-    document.body.appendChild(deck);
+    frame.appendChild(deck);
+    document.body.appendChild(frame);
     // jsdom has no requestFullscreen: the same answer a refused gesture gives.
     expect(await presentOpenDeck()).toBe('blocked');
     (deck as unknown as { requestFullscreen: () => Promise<void> }).requestFullscreen = () =>
@@ -176,7 +180,7 @@ describe('present and print', () => {
     (deck as unknown as { requestFullscreen: () => Promise<void> }).requestFullscreen = () =>
       Promise.resolve();
     expect(await presentOpenDeck()).toBe('entered');
-    deck.remove();
+    frame.remove();
   });
 });
 

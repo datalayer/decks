@@ -117,5 +117,5 @@ jobs:
         run: python -m pytest tests -q
       - name: The command and the entry points
         run: |
-          datalayer-decks --help
+          decks --help
           python -c "from datalayer_decks import __version__; print(__version__)"
