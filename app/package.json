@@ -14,7 +14,7 @@
     "@datalayer/decks-plugin-ai-agents": "file:../plugins/ai-agents",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.17",
-    "@datalayer/primer-addons": "^1.0.54",
+    "@datalayer/primer-addons": "^1.0.61",
     "@datalayer/reactor": "file:../../reactor",
     "@datalayer/reactor-commands": "file:../../reactor/plugins/commands",
     "@datalayer/reactor-manager": "file:../../reactor/plugins/manager",
