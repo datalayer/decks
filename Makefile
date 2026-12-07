@@ -20,7 +20,7 @@ build-app: build-lib ## build the interface into share/ (what the wheel carries)
 build-extension: build-lib ## build the Module Federation container into share/ (what other hosts load)
 	npm run extension:build
 
-build: build-app build-extension ## build everything the wheel carries
+build: build-lib build-app build-extension ## build everything the wheel carries
 
 wheel: build ## build the wheel, JavaScript included
 	python -m build --wheel
