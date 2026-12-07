@@ -67,6 +67,15 @@ export type SlideType =
 export type SlideLayout =
   '1-column' | '2-columns' | '3-columns' | 'wide-left' | 'wide-right' | 'centered' | 'full-bleed';
 
+/** The colour of a corner ribbon, one of the deck's own tones. */
+export type CornerRibbonTone = 'accent' | 'danger' | 'success' | 'warning';
+
+/**
+ * A ribbon across a slide's top-right corner: its text, or its text and tone
+ * (accent by default).
+ */
+export type CornerRibbonSpec = string | { text: string; tone?: CornerRibbonTone };
+
 /** What every slide may say, whatever its type. */
 export type SlideBase = {
   /** Stable identifier, used for the deck outline and for deep links. */
@@ -103,6 +112,11 @@ export type SlideBase = {
   backdrop?: string;
   /** Reveal each body element in turn rather than all at once. */
   fragments?: boolean;
+  /**
+   * A ribbon across the slide's top-right corner, on every layout — a label
+   * such as `PAIN 3`, `NEW` or `DRAFT`, read before the slide is.
+   */
+  cornerRibbon?: CornerRibbonSpec;
 };
 
 /** A block of content, used wherever a slide holds more than one thing. */

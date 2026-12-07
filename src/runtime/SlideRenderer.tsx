@@ -7,6 +7,7 @@
 import type { JSX } from 'react';
 import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
+import { CornerRibbon } from '../chrome/CornerRibbon';
 import type {
   DeckFooterSpec,
   DeckTemplate,
@@ -41,7 +42,10 @@ export const SlideContent = ({
   total,
 }: SlideRendererProps): JSX.Element => {
   const Layout = resolveLayout(template, slide.type);
+  // The corner ribbon, over every layout (a template's own included).
+  const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
   return Layout ? (
+    <>
     <Layout
       slide={slide}
       template={template}
@@ -52,6 +56,8 @@ export const SlideContent = ({
       index={index}
       total={total}
     />
+    {ribbon}
+    </>
   ) : (
     <div className="dla-slide">
       <div className="dla-slide-error">
