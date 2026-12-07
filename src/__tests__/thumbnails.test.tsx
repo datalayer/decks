@@ -7,8 +7,8 @@
 /**
  * The Thumbnails sidebar: open by default and remembered closed per browser, a
  * labelled navigation of numbered vignettes drawn in the deck's theme, the
- * current one selected, a click or Enter moving the deck, the arrow keys
- * moving within the list, and a vignette drawn only once it is near sight.
+ * current one selected, a click, Enter or the arrow keys moving the deck (the
+ * selection follows the keyboard), and a vignette drawn only once it is near sight.
  */
 
 import { act, createElement } from 'react';
@@ -148,7 +148,7 @@ describe('the sidebar in a deck', () => {
 describe('DeckThumbnails', () => {
   const theme = { theme: 'datalayer', colorMode: 'light' } as const;
 
-  it('moves within the list with the arrows, Home and End; Enter and Space go', () => {
+  it('moves the deck with the arrows, Home and End, the selection following the keyboard; Enter and Space go', () => {
     const gone: number[] = [];
     const host = mount(
       createElement(DeckThumbnails, { id: 's', spec, theme, current: 0, onGo: (i: number) => gone.push(i) }),
@@ -158,17 +158,23 @@ describe('DeckThumbnails', () => {
     key(list, 'ArrowDown');
     expect(document.activeElement).toBe(options(host)[1]);
     expect(options(host).map(each => each.tabIndex)).toEqual([-1, 0, -1]);
-    key(list, 'Enter');
+    // The deck follows at once.
     expect(gone).toEqual([1]);
+    key(list, 'Enter');
+    expect(gone).toEqual([1, 1]);
     key(list, 'End');
     expect(document.activeElement).toBe(options(host)[2]);
+    expect(gone).toEqual([1, 1, 2]);
+    // Past the end, nothing moves.
     key(list, 'ArrowDown');
     expect(document.activeElement).toBe(options(host)[2]);
+    expect(gone).toEqual([1, 1, 2]);
     key(list, 'Home');
     key(list, 'ArrowUp');
     expect(document.activeElement).toBe(options(host)[0]);
+    expect(gone).toEqual([1, 1, 2, 0]);
     key(list, ' ');
-    expect(gone).toEqual([1, 0]);
+    expect(gone).toEqual([1, 1, 2, 0, 0]);
   });
 
   it('draws a vignette only once it is near sight', () => {
