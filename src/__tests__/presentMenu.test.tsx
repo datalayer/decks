@@ -340,28 +340,31 @@ describe('DeckView', () => {
     });
   };
 
-  it('presenting, hides and shows the thumbnails with a button in sight', async () => {
+  it('presenting, takes the whole screen: no thumbnails and no button in sight, the overlay shows and hides them', async () => {
     const { deck } = view();
     await ready();
+    // Open on the page: presenting starts without them all the same.
     present(deck as HTMLElement);
-    const toggle = () =>
-      (deck as HTMLElement).querySelector<HTMLButtonElement>('[data-present-thumbnails-toggle]')!;
     const shown = () => (deck as HTMLElement).querySelector('nav[aria-label="Thumbnails"]') !== null;
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(shown()).toBe(true);
-    act(() => toggle().click());
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(shown()).toBe(false);
-    act(() => toggle().click());
+    expect((deck as HTMLElement).querySelector('[data-present-thumbnails-toggle]')).toBeNull();
+    const fromOverlay = () => {
+      rightClick(deck as HTMLElement);
+      act(() => ((deck as HTMLElement).querySelector('[data-present-action="thumbnails"]') as HTMLElement).click());
+    };
+    fromOverlay();
     expect(shown()).toBe(true);
+    fromOverlay();
+    expect(shown()).toBe(false);
     window.localStorage.clear();
   });
 
-  it('presenting, draws no thumbnails button without the control', async () => {
+  it('presenting, offers no thumbnails in the overlay without the control', async () => {
     const { deck } = view({ controls: ['notes', 'present'] });
     await ready();
     present(deck as HTMLElement);
-    expect((deck as HTMLElement).querySelector('[data-present-thumbnails-toggle]')).toBeNull();
+    rightClick(deck as HTMLElement);
+    expect(labels(deck as HTMLElement)).not.toContain('thumbnails');
   });
 
   it('leaves the browser its menu in the page', async () => {

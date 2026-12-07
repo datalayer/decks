@@ -15,7 +15,7 @@
 import type { JSX } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Flash, Heading, IconButton, Text } from '@primer/react';
+import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box, scrollbarSx } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
@@ -294,7 +294,17 @@ export const DeckView = ({
   // The Thumbnails sidebar, on the left and apart from the side panels: open
   // unless this browser closed it.
   const thumbnailsId = `${panelBase}-thumbnails`;
-  const [thumbnailsOpen, setThumbnailsOpen] = useThumbnails();
+  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails();
+  // Presenting, the deck takes the whole screen: the thumbnails start hidden, shown and hidden from the
+  // right-click overlay alone, and the page's choice is left as it was (the user, 7 December 2026).
+  const [presentThumbnailsOpen, setPresentThumbnailsOpen] = useState(false);
+  useEffect(() => {
+    if (full) {
+      setPresentThumbnailsOpen(false);
+    }
+  }, [full]);
+  const thumbnailsOpen = full ? presentThumbnailsOpen : pageThumbnailsOpen;
+  const setThumbnailsOpen = full ? setPresentThumbnailsOpen : setPageThumbnailsOpen;
   const thumbnailsShown = shows('thumbnails') && thumbnailsOpen;
   // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
   // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
@@ -766,12 +776,12 @@ export const DeckView = ({
                 </Box>,
                 deckElement,
               )}
-            {/* Presenting: the thumbnails over the deck's left edge, under a
-                button that hides and shows them — in sight, not only in the
-                right-click overlay. */}
+            {/* Presenting: the thumbnails over the deck's left edge, once the
+                right-click overlay shows them; nothing in sight otherwise, so
+                the deck takes the whole screen. */}
             {full &&
               deckElement &&
-              shows('thumbnails') &&
+              thumbnails &&
               createPortal(
                 <Box
                   className="dla-deck-present-thumbnails"
@@ -781,7 +791,7 @@ export const DeckView = ({
                     position: 'absolute',
                     top: 3,
                     left: 3,
-                    width: thumbnails ? VIGNETTE_WIDTH + 52 : 'auto',
+                    width: VIGNETTE_WIDTH + 52,
                     maxHeight: 'calc(100% - 32px)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -791,23 +801,9 @@ export const DeckView = ({
                     textAlign: 'left',
                   }}
                 >
-                  <DeckThemeScope theme={inForce}>
-                    <IconButton
-                      icon={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
-                      aria-label={thumbnailsOpen ? 'Hide thumbnails' : 'Show thumbnails'}
-                      aria-expanded={thumbnailsOpen}
-                      aria-controls={thumbnailsOpen ? thumbnailsId : undefined}
-                      size="small"
-                      data-present-thumbnails-toggle=""
-                      onClick={() => setThumbnailsOpen(!thumbnailsOpen)}
-                      sx={{ opacity: thumbnailsOpen ? 1 : 0.5, '&:hover, &:focus-visible': { opacity: 1 } }}
-                    />
-                  </DeckThemeScope>
-                  {thumbnails && (
-                    <Box sx={{ display: 'flex', flex: '1 1 auto', minHeight: 0, width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-                      {thumbnails}
-                    </Box>
-                  )}
+                  <Box sx={{ display: 'flex', flex: '1 1 auto', minHeight: 0, width: '100%', borderRadius: 2, overflow: 'hidden' }}>
+                    {thumbnails}
+                  </Box>
                 </Box>,
                 deckElement,
               )}
