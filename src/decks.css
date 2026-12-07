@@ -726,10 +726,12 @@ html.reveal-print .dla-deck {
   align-self: stretch;
 }
 
+/* The icon on its own line over the value, in every box: beside it, a wide
+   value wrapped under its icon and the boxes no longer lined up. */
 .dla-deck .dla-metric-icon {
-  display: inline-flex;
-  vertical-align: -0.05em;
-  margin-right: 12px;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
 }
 
 .dla-deck .dla-metric-value {
@@ -738,6 +740,7 @@ html.reveal-print .dla-deck {
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--dla-deck-accent);
+  white-space: nowrap;
 }
 
 .dla-deck .dla-metric-label {
