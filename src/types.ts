@@ -132,10 +132,15 @@ export type BlockSpec =
 /** The mark in front of a bullet. `none` gives a plain list of lines. */
 export type BulletIcon = 'dot' | 'check' | 'arrow' | 'none';
 
+/** The mark beside a metric's value, from a closed set: what the number counts. */
+export type MetricIcon = 'star' | 'download';
+
 export type MetricSpec = {
   value: string;
   label: string;
   detail?: string;
+  /** A mark beside the value: a star for stars, a download for downloads. */
+  icon?: MetricIcon;
 };
 
 export type ColumnSpec = BlockSpec & {
@@ -265,6 +270,8 @@ export type ColumnsSlideSpec = SlideBase & {
 export type MetricsSlideSpec = SlideBase & {
   type: 'metrics';
   metrics: MetricSpec[];
+  /** A box under the numbers, spanning them: what they leave out, a `warning` flash. */
+  summary?: SlideSummarySpec;
 };
 
 /** The visual evidence on an artifact slide: a file now, or a host component. */

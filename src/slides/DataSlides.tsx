@@ -228,6 +228,7 @@ export const MetricsSlide = ({
     variant="metrics"
   >
     <Metrics metrics={slide.metrics} fragments={slide.fragments} />
+    <SlideSummary summary={slide.summary} />
   </SlideFrame>
 );
 

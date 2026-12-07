@@ -7,9 +7,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, ReactElement } from 'react';
 import { Code, Fragment } from '@revealjs/react';
+import { DownloadIcon, StarIcon } from '@primer/octicons-react';
 import { deckComponent } from '../registry/components';
 import { inline, paragraphs } from '../inline';
-import type { BlockSpec, BulletIcon, ColumnSpec, MetricSpec } from '../types';
+import type { BlockSpec, BulletIcon, ColumnSpec, MetricIcon, MetricSpec } from '../types';
 
 const MARKS: Record<Exclude<BulletIcon, 'none'>, string> = {
   dot: '●',
@@ -67,6 +68,12 @@ export const Bullets = ({
 
 type MetricsProps = { metrics: MetricSpec[]; fragments?: boolean };
 
+/** Each mark of `MetricIcon`, at the value's size. */
+const METRIC_ICONS: Record<MetricIcon, JSX.Element> = {
+  star: <StarIcon size={40} />,
+  download: <DownloadIcon size={40} />,
+};
+
 export const Metrics = ({ metrics, fragments }: MetricsProps): JSX.Element => (
   <div
     className="dla-metrics"
@@ -78,7 +85,14 @@ export const Metrics = ({ metrics, fragments }: MetricsProps): JSX.Element => (
       const key = `${position}-${metric.label}`;
       return stepped(
         <div className="dla-metric" key={key}>
-          <div className="dla-metric-value">{metric.value}</div>
+          <div className="dla-metric-value">
+            {metric.icon && (
+              <span className="dla-metric-icon" data-metric-icon={metric.icon} aria-hidden="true">
+                {METRIC_ICONS[metric.icon]}
+              </span>
+            )}
+            {metric.value}
+          </div>
           <div className="dla-metric-label">{inline(metric.label)}</div>
           {metric.detail && (
             <div className="dla-metric-detail">{inline(metric.detail)}</div>

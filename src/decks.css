@@ -721,6 +721,12 @@ html.reveal-print .dla-deck {
   min-width: 0;
 }
 
+.dla-deck .dla-metric-icon {
+  display: inline-flex;
+  vertical-align: -0.05em;
+  margin-right: 12px;
+}
+
 .dla-deck .dla-metric-value {
   font-size: 56px;
   font-weight: var(--dla-deck-heading-weight);
