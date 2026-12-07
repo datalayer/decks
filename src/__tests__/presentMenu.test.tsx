@@ -340,6 +340,30 @@ describe('DeckView', () => {
     });
   };
 
+  it('presenting, hides and shows the thumbnails with a button in sight', async () => {
+    const { deck } = view();
+    await ready();
+    present(deck as HTMLElement);
+    const toggle = () =>
+      (deck as HTMLElement).querySelector<HTMLButtonElement>('[data-present-thumbnails-toggle]')!;
+    const shown = () => (deck as HTMLElement).querySelector('nav[aria-label="Thumbnails"]') !== null;
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(shown()).toBe(true);
+    act(() => toggle().click());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(shown()).toBe(false);
+    act(() => toggle().click());
+    expect(shown()).toBe(true);
+    window.localStorage.clear();
+  });
+
+  it('presenting, draws no thumbnails button without the control', async () => {
+    const { deck } = view({ controls: ['notes', 'present'] });
+    await ready();
+    present(deck as HTMLElement);
+    expect((deck as HTMLElement).querySelector('[data-present-thumbnails-toggle]')).toBeNull();
+  });
+
   it('leaves the browser its menu in the page', async () => {
     const { deck } = view();
     await ready();
@@ -356,7 +380,7 @@ describe('DeckView', () => {
     const event = rightClick(deck as HTMLElement);
     expect(event.defaultPrevented).toBe(true);
     expect(labels(deck as HTMLElement)).toEqual([
-      'slides',
+      'thumbnails',
       'notes',
       'pdf',
       'appearance',
@@ -372,7 +396,7 @@ describe('DeckView', () => {
     await ready();
     present(reader.deck as HTMLElement);
     rightClick(reader.deck as HTMLElement);
-    expect(labels(reader.deck as HTMLElement)).toEqual(['slides', 'notes', 'appearance', 'exit']);
+    expect(labels(reader.deck as HTMLElement)).toEqual(['thumbnails', 'notes', 'appearance', 'exit']);
     roots.splice(0).forEach((root) => act(() => root.unmount()));
     document.body.innerHTML = '';
 

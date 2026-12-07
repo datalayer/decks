@@ -17,7 +17,7 @@
 
 /** A button of the deck's toolbar. */
 export type DeckControl =
-  | 'slides'
+  | 'thumbnails'
   | 'notes'
   | 'pdf'
   | 'play'
@@ -30,7 +30,7 @@ export type DeckControl =
 
 /** Every control, in the toolbar's order: what a deck shows when it is not told otherwise. */
 export const DECK_CONTROLS: readonly DeckControl[] = [
-  'slides',
+  'thumbnails',
   'notes',
   'pdf',
   'play',
@@ -44,7 +44,7 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
 
 /**
  * What a reader is offered: everything but the two that change the deck
- * (Template and Layout). The visitors' pages show these — Slides and Draw
+ * (Template and Layout). The visitors' pages show these — Thumbnails and Draw
  * among them: a drawing is the reader's while the deck is open, never saved.
  */
 export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter(
@@ -52,7 +52,7 @@ export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter
 );
 
 /**
- * The controls a comma-separated list names (`"slides,notes,pdf,present"`), in the
+ * The controls a comma-separated list names (`"thumbnails,notes,pdf,present"`), in the
  * toolbar's order; every one when the list is absent. An unknown name is
  * refused, so a typo cannot hide a control silently.
  */

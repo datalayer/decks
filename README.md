@@ -108,23 +108,24 @@ with defaults that make a bare mount work.
 ### The buttons above a deck
 
 `DeckView` draws the deck's title and up to ten buttons, in this order:
-**Slides**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and three that
+**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and three that
 open a side panel beside the deck (under it on a narrow screen):
 **Appearance**, **Template** and **Layout**. One prop says which:
 
 ```tsx
-<DeckView spec={spec} controls={['slides', 'notes', 'pdf', 'present', 'appearance']} />
+<DeckView spec={spec} controls={['thumbnails', 'notes', 'pdf', 'present', 'appearance']} />
 ```
 
-- **Slides** shows and hides the slide sorter on the left of the deck: every
+- **Thumbnails** shows and hides the slide sorter on the left of the deck: every
   slide numbered, drawn small in the deck's theme, the one on screen outlined
   in the accent colour. A click, or the arrow keys and Enter, moves the deck
   there. It is open on every deck until a reader closes it; this browser then
-  keeps it closed (`localStorage`, key `dla-deck-slides-sidebar`). Presenting,
-  it lies over the deck's left edge and the right-click overlay toggles it.
+  keeps it closed (`localStorage`, key `dla-deck-thumbnails`). Presenting,
+  it lies over the deck's left edge, under a button that hides and shows it
+  (the right-click overlay toggles it too).
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
   all ten when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template and Layout. `parseDeckControls("slides,notes,pdf")` reads a
+  one but Template and Layout. `parseDeckControls("thumbnails,notes,pdf")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
 - A button named still needs what it works with: **Download PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
