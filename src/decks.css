@@ -721,6 +721,11 @@ html.reveal-print .dla-deck {
   min-width: 0;
 }
 
+/* The summary spans the numbers, not centred narrow under them by the centred layout. */
+.dla-deck .dla-slide--metrics .dla-summary {
+  align-self: stretch;
+}
+
 .dla-deck .dla-metric-icon {
   display: inline-flex;
   vertical-align: -0.05em;

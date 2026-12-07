@@ -30,8 +30,10 @@
  *     and the "current" mark are decoration and dropped;
  *   - `two-columns` needs exactly two items, `three-columns` three, a grid at
  *     most twelve;
- *   - the summary under columns or a grid is kept by the columns layouts and
- *     a grid, a grid's footnote by a grid only; any other layout refuses.
+ *   - a metric's icon is decoration and dropped, as a grid item's is;
+ *   - the summary under columns, a grid or metrics is kept by the columns
+ *     layouts, a grid and metrics, a grid's footnote by a grid only; any
+ *     other layout refuses.
  * - **A statement or a quote** is one sentence and who said it: each becomes
  *   the other, or a list of one item.
  * - **A title, section or closing slide** is its title and subtitle; a title
@@ -124,7 +126,7 @@ type Content = {
   line?: string;
   /** What only the source's own layout keeps, named for the refusal. */
   kept?: string;
-  /** The summary under columns or a grid: the columns layouts and a grid keep it. */
+  /** The summary under columns, a grid or metrics: the columns layouts, a grid and metrics keep it. */
   summary?: SlideSummarySpec;
   /** A grid's footnote: a grid keeps it. */
   footnote?: string;
@@ -228,6 +230,7 @@ const contentOf = (slide: SlideSpec): Content => {
           title: metric.value,
           body: metric.detail ? `${metric.label} — ${metric.detail}` : metric.label,
         })),
+        summary: slide.summary,
       };
     case 'grid':
       return {
@@ -379,6 +382,7 @@ const toList = (
           ...head,
           type: 'metrics',
           metrics: items.map(item => ({ value: led(item), label: item.body as string })),
+          ...summary,
         },
       };
     case 'timeline':
@@ -443,7 +447,7 @@ export const convertSlide = (slide: SlideSpec, to: SlideType): SlideConversion =
     return { refused: 'A component slide draws a registered component, which this slide does not name: add it in the specification.' };
   }
   // The summary and the footnote: kept where the layout has a place for them, else said.
-  if (content.summary && !isColumns(to) && to !== 'grid') {
+  if (content.summary && !isColumns(to) && to !== 'grid' && to !== 'metrics') {
     return { refused: `${A(to)} slide has no place for the summary (“${content.summary.text}”).` };
   }
   if (content.footnote && to !== 'grid') {
