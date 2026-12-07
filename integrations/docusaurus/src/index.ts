@@ -44,10 +44,10 @@ export type DecksPluginOptions = {
   /** The most slides a deck may have; no limit when absent. */
   maxSlides?: number;
   /**
-   * The toolbar's controls of every deck (`slides`, `notes`, `play`, `present`, and
+   * The toolbar's controls of every deck (`thumbnails`, `notes`, `play`, `present`, and
    * the engine's `pdf` and `video`), unless a `<Deck controls="…">` says
-   * otherwise. `slides`, `notes`, `play` and `present` when absent: the
-   * slides sidebar shows, open, as on datalayer.ai and in `decks serve`. *Play* shows each
+   * otherwise. `thumbnails`, `notes`, `play` and `present` when absent: the
+   * thumbnails sidebar shows, open, as on datalayer.ai and in `decks serve`. *Play* shows each
    * slide's notes as captions at reading pace, with no voice; `pdf` needs a
    * print route and `video` a voice, which a documentation site lacks.
    */
@@ -90,7 +90,7 @@ export type DecksGlobalData = {
 
 export const DEFAULT_THEME = 'agent';
 
-export const DEFAULT_CONTROLS: readonly string[] = ['slides', 'notes', 'play', 'present'];
+export const DEFAULT_CONTROLS: readonly string[] = ['thumbnails', 'notes', 'play', 'present'];
 
 type LoadContext = { siteDir: string };
 

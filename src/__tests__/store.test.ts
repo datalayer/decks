@@ -165,7 +165,7 @@ describe('present and print', () => {
 
   it('present is blocked, not silent, when the browser will not go fullscreen', async () => {
     await addDeck({ collection: 'c', slug: 'p', spec: spec('P') });
-    // The running deck, in its frame (the Slides sidebar's vignettes carry the deck's class too).
+    // The running deck, in its frame (the Thumbnails sidebar's vignettes carry the deck's class too).
     const frame = document.createElement('div');
     frame.className = 'dla-deck-frame';
     const deck = document.createElement('div');
