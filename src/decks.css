@@ -1842,3 +1842,35 @@ html.reveal-print .dla-deck {
   background: var(--dla-deck-warning);
   color: var(--dla-deck-foreground);
 }
+
+/* A cell in one of the deck's tones (`tone` on a cell): a frame, a wash and
+   its badge in the tone, to draw the eye while the other cells stay as they
+   are. */
+.dla-deck .dla-grid-item--tone {
+  --dla-grid-tone: var(--dla-deck-accent);
+  border: 2px solid var(--dla-grid-tone);
+  background: color-mix(in srgb, var(--dla-grid-tone) 12%, var(--dla-deck-surface));
+  box-shadow:
+    inset 0 4px 0 var(--dla-grid-tone),
+    0 10px 28px var(--dla-deck-shadow);
+}
+
+.dla-deck .dla-grid-item--danger {
+  --dla-grid-tone: var(--dla-deck-danger);
+}
+
+.dla-deck .dla-grid-item--success {
+  --dla-grid-tone: var(--dla-deck-success);
+}
+
+.dla-deck .dla-grid-item--warning {
+  --dla-grid-tone: var(--dla-deck-warning);
+}
+
+.dla-deck .dla-grid-item--tone .dla-grid-icon {
+  background: var(--dla-grid-tone);
+}
+
+.dla-deck .dla-grid-item--tone .dla-grid-kicker {
+  color: var(--dla-grid-tone);
+}

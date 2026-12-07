@@ -184,11 +184,12 @@ export const GridSlide = ({
             'dla-grid-item',
             item.current ? 'dla-grid-item--current' : '',
             highlighting ? (item.highlight ? 'dla-grid-item--highlight' : 'dla-grid-item--faded') : '',
+            item.tone ? `dla-grid-item--tone dla-grid-item--${item.tone}` : '',
           ]
             .filter(Boolean)
             .join(' ');
           return stepped(
-            <li key={key} className={className} data-highlight={highlighting ? String(Boolean(item.highlight)) : undefined}>
+            <li key={key} className={className} data-highlight={highlighting ? String(Boolean(item.highlight)) : undefined} data-tone={item.tone}>
               {item.href ? (
                 <a className="dla-grid-link" href={item.href}>
                   {body}

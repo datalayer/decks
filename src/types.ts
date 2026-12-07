@@ -67,8 +67,11 @@ export type SlideType =
 export type SlideLayout =
   '1-column' | '2-columns' | '3-columns' | 'wide-left' | 'wide-right' | 'centered' | 'full-bleed';
 
-/** The colour of a corner ribbon, one of the deck's own tones. */
-export type CornerRibbonTone = 'accent' | 'danger' | 'success' | 'warning';
+/** One of the deck's own tones, as a template colours them. */
+export type DeckTone = 'accent' | 'danger' | 'success' | 'warning';
+
+/** The colour of a corner ribbon. */
+export type CornerRibbonTone = DeckTone;
 
 /**
  * A ribbon across a slide's top-right corner: its text, or its text and tone
@@ -205,6 +208,12 @@ export type GridItemSpec = {
    * two". On screen and in the PDF alike.
    */
   highlight?: boolean;
+  /**
+   * Draws this cell in one of the deck's tones — a frame and a wash — to
+   * draw the eye to it while every other cell stays as it is (unlike
+   * `highlight`, which fades the rest).
+   */
+  tone?: DeckTone;
 };
 
 export type ComparisonRowSpec = {
