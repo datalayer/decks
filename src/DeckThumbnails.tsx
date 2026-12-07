@@ -5,7 +5,7 @@
  */
 
 /**
- * The *Slides* sidebar: every slide of the deck as a small numbered vignette
+ * The *Thumbnails* sidebar: every slide of the deck as a small numbered vignette
  * on the left of the deck, the one on screen outlined in the accent colour.
  * A click — or Enter on the one the arrow keys reached — moves the deck there.
  *
@@ -14,7 +14,7 @@
  * Reveal per vignette. Each is drawn once it comes near the sidebar's visible
  * part, so a deck of thirty slides draws only what is looked at.
  *
- * @module DeckSlidesSidebar
+ * @module DeckThumbnails
  */
 
 import type { JSX, KeyboardEvent } from 'react';
@@ -27,27 +27,27 @@ import { SlideContent } from './runtime/SlideRenderer';
 import type { DeckSpec, SlideSpec } from './types';
 
 /** The local-storage key under which a closed sidebar is remembered. */
-export const SLIDES_SIDEBAR_KEY = 'dla-deck-slides-sidebar';
+export const THUMBNAILS_KEY = 'dla-deck-thumbnails';
 
 /**
  * Whether the sidebar is open: open unless this browser closed it. Open when
  * storage cannot be read (a private window).
  */
-export const readSlidesSidebar = (): boolean => {
+export const readThumbnails = (): boolean => {
   try {
-    return window.localStorage.getItem(SLIDES_SIDEBAR_KEY) !== 'closed';
+    return window.localStorage.getItem(THUMBNAILS_KEY) !== 'closed';
   } catch {
     return true;
   }
 };
 
 /** Remember the sidebar closed, or forget that it was. */
-export const writeSlidesSidebar = (open: boolean): void => {
+export const writeThumbnails = (open: boolean): void => {
   try {
     if (open) {
-      window.localStorage.removeItem(SLIDES_SIDEBAR_KEY);
+      window.localStorage.removeItem(THUMBNAILS_KEY);
     } else {
-      window.localStorage.setItem(SLIDES_SIDEBAR_KEY, 'closed');
+      window.localStorage.setItem(THUMBNAILS_KEY, 'closed');
     }
   } catch {
     // Storage refused: the choice holds while the page is open.
@@ -55,10 +55,10 @@ export const writeSlidesSidebar = (open: boolean): void => {
 };
 
 /** The sidebar's open state, kept in this browser. */
-export const useSlidesSidebar = (): [boolean, (open: boolean) => void] => {
-  const [open, setOpen] = useState(readSlidesSidebar);
+export const useThumbnails = (): [boolean, (open: boolean) => void] => {
+  const [open, setOpen] = useState(readThumbnails);
   const choose = (next: boolean) => {
-    writeSlidesSidebar(next);
+    writeThumbnails(next);
     setOpen(next);
   };
   return [open, choose];
@@ -155,7 +155,7 @@ const Vignette = ({ spec, slide, number, root }: VignetteProps): JSX.Element => 
   );
 };
 
-export type DeckSlidesSidebarProps = {
+export type DeckThumbnailsProps = {
   id: string;
   spec: DeckSpec;
   /** The deck's theme in force, which the vignettes are drawn in. */
@@ -172,7 +172,7 @@ export type DeckSlidesSidebarProps = {
  * moving the deck to the slide reached. The slide on screen is the one
  * selected, and is scrolled into view as the deck moves.
  */
-export const DeckSlidesSidebar = ({ id, spec, theme, current, onGo }: DeckSlidesSidebarProps): JSX.Element => {
+export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnailsProps): JSX.Element => {
   // The navigation, which scrolls: where the vignettes are looked for.
   const [nav, setNav] = useState<HTMLElement | null>(null);
   // The vignette the keyboard is on: the current one until the arrows move.
@@ -220,7 +220,7 @@ export const DeckSlidesSidebar = ({ id, spec, theme, current, onGo }: DeckSlides
       <Box
         as="nav"
         id={id}
-        aria-label="Slides"
+        aria-label="Thumbnails"
         data-deck-chrome=""
         data-prevent-swipe=""
         sx={{ height: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
@@ -229,7 +229,7 @@ export const DeckSlidesSidebar = ({ id, spec, theme, current, onGo }: DeckSlides
         <Box
           as="ul"
           role="listbox"
-          aria-label="Slides"
+          aria-label="Thumbnails"
           onKeyDown={onKeyDown}
           sx={{ listStyle: 'none', m: 0, p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}
         >
@@ -291,4 +291,4 @@ export const DeckSlidesSidebar = ({ id, spec, theme, current, onGo }: DeckSlides
   );
 };
 
-export default DeckSlidesSidebar;
+export default DeckThumbnails;

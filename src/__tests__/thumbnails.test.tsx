@@ -5,7 +5,7 @@
  */
 
 /**
- * The Slides sidebar: open by default and remembered closed per browser, a
+ * The Thumbnails sidebar: open by default and remembered closed per browser, a
  * labelled navigation of numbered vignettes drawn in the deck's theme, the
  * current one selected, a click or Enter moving the deck, the arrow keys
  * moving within the list, and a vignette drawn only once it is near sight.
@@ -15,7 +15,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DeckSlidesSidebar, SLIDES_SIDEBAR_KEY, readSlidesSidebar, vignetteLabel } from '../DeckSlidesSidebar';
+import { DeckThumbnails, THUMBNAILS_KEY, readThumbnails, vignetteLabel } from '../DeckThumbnails';
 import { DeckView } from '../DeckView';
 import type { DeckSpec } from '../types';
 
@@ -60,9 +60,9 @@ const ready = async () => {
   });
 };
 
-const slidesButton = (host: HTMLElement): HTMLButtonElement =>
+const thumbnailsButton = (host: HTMLElement): HTMLButtonElement =>
   Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
-    each => each.textContent?.trim() === 'Slides',
+    each => each.textContent?.trim() === 'Thumbnails',
   )!;
 
 const options = (host: HTMLElement): HTMLElement[] =>
@@ -80,35 +80,35 @@ afterEach(() => {
   delete (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
 });
 
-describe('the Slides button', () => {
+describe('the Thumbnails button', () => {
   it('comes first, open by default, controlling a labelled navigation', () => {
     const html = renderToStaticMarkup(createElement(DeckView, { spec }));
-    expect(html.indexOf('>Slides<')).toBeLessThan(html.indexOf('>Notes<'));
-    expect(html).toMatch(/aria-expanded="true" aria-controls="[^"]+-slides"/);
+    expect(html.indexOf('>Thumbnails<')).toBeLessThan(html.indexOf('>Notes<'));
+    expect(html).toMatch(/aria-expanded="true" aria-controls="[^"]+-thumbnails"/);
     expect(html).toContain('<nav');
-    expect(html).toContain('role="listbox" aria-label="Slides"');
+    expect(html).toContain('role="listbox" aria-label="Thumbnails"');
     expect(html).toContain('aria-label="Slide 2: Two"');
   });
 
   it('is left out with the control, and offered to a reader', () => {
-    expect(renderToStaticMarkup(createElement(DeckView, { spec, controls: ['notes'] }))).not.toContain('Slides');
-    expect(renderToStaticMarkup(createElement(DeckView, { spec }))).toContain('>Slides<');
+    expect(renderToStaticMarkup(createElement(DeckView, { spec, controls: ['notes'] }))).not.toContain('Thumbnails');
+    expect(renderToStaticMarkup(createElement(DeckView, { spec }))).toContain('>Thumbnails<');
   });
 
   it('hides the sidebar and remembers it closed in this browser', () => {
     const host = mount(createElement(DeckView, { spec }));
-    const button = slidesButton(host);
+    const button = thumbnailsButton(host);
     act(() => button.click());
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(host.querySelector('nav[aria-label="Slides"]')).toBeNull();
-    expect(window.localStorage.getItem(SLIDES_SIDEBAR_KEY)).toBe('closed');
-    expect(readSlidesSidebar()).toBe(false);
+    expect(host.querySelector('nav[aria-label="Thumbnails"]')).toBeNull();
+    expect(window.localStorage.getItem(THUMBNAILS_KEY)).toBe('closed');
+    expect(readThumbnails()).toBe(false);
 
     const again = mount(createElement(DeckView, { spec }));
-    expect(again.querySelector('nav[aria-label="Slides"]')).toBeNull();
-    act(() => slidesButton(again).click());
-    expect(again.querySelector('nav[aria-label="Slides"]')).not.toBeNull();
-    expect(window.localStorage.getItem(SLIDES_SIDEBAR_KEY)).toBeNull();
+    expect(again.querySelector('nav[aria-label="Thumbnails"]')).toBeNull();
+    act(() => thumbnailsButton(again).click());
+    expect(again.querySelector('nav[aria-label="Thumbnails"]')).not.toBeNull();
+    expect(window.localStorage.getItem(THUMBNAILS_KEY)).toBeNull();
   });
 });
 
@@ -145,13 +145,13 @@ describe('the sidebar in a deck', () => {
   });
 });
 
-describe('DeckSlidesSidebar', () => {
+describe('DeckThumbnails', () => {
   const theme = { theme: 'datalayer', colorMode: 'light' } as const;
 
   it('moves within the list with the arrows, Home and End; Enter and Space go', () => {
     const gone: number[] = [];
     const host = mount(
-      createElement(DeckSlidesSidebar, { id: 's', spec, theme, current: 0, onGo: (i: number) => gone.push(i) }),
+      createElement(DeckThumbnails, { id: 's', spec, theme, current: 0, onGo: (i: number) => gone.push(i) }),
     );
     const list = host.querySelector('[role="listbox"]') as HTMLElement;
     options(host)[0].focus();
@@ -183,7 +183,7 @@ describe('DeckSlidesSidebar', () => {
         watched.splice(watched.findIndex(each => each.callback === this.callback), 1);
       }
     };
-    const host = mount(createElement(DeckSlidesSidebar, { id: 's', spec, theme, current: 0, onGo: () => undefined }));
+    const host = mount(createElement(DeckThumbnails, { id: 's', spec, theme, current: 0, onGo: () => undefined }));
     expect(host.querySelectorAll('.dla-deck-vignette')).toHaveLength(0);
     expect(watched).toHaveLength(3);
     act(() =>
