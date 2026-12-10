@@ -5,7 +5,7 @@
  */
 
 import { hasDeckComponent } from './registry/components';
-import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, GRID_MAX_ITEMS, columnsOf } from './slides';
+import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, columnsOf } from './slides';
 import { deckTemplates } from './templates';
 import type { BlockSpec, ColumnsSlideSpec, DeckSpec, SlideSpec } from './types';
 
@@ -47,6 +47,8 @@ const REQUIRED: Partial<Record<SlideSpec['type'], string[]>> = {
   quote: ['quote'],
   comparison: ['columns', 'rows'],
   flow: ['items'],
+  points: ['items'],
+  rows: ['items'],
   'feature-showcase': ['title', 'coreTitle', 'features'],
   grid: ['items'],
   timeline: ['items'],
@@ -167,6 +169,22 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
         slide.items.forEach((item, position) => {
           if (!item || typeof item.title !== 'string' || !item.title.trim()) {
             issues.push({ where: `${where}.items[${position}]`, message: 'A grid item needs a `title`.' });
+          }
+        });
+      }
+    }
+
+    if (slide.type === 'points' || slide.type === 'rows') {
+      const [most, one] = slide.type === 'points' ? [POINTS_MAX_ITEMS, 'point'] : [ROWS_MAX_ITEMS, 'row'];
+      if (!Array.isArray(slide.items)) {
+        issues.push({ where, message: `A "${slide.type}" slide's \`items\` is a list of ${one}s, each with a \`title\`.` });
+      } else {
+        if (slide.items.length > most) {
+          issues.push({ where, message: `A "${slide.type}" slide holds at most ${most} ${one}s; split it in two.` });
+        }
+        slide.items.forEach((item, position) => {
+          if (!item || typeof item.title !== 'string' || !item.title.trim()) {
+            issues.push({ where: `${where}.items[${position}]`, message: `A ${one} needs a \`title\`.` });
           }
         });
       }

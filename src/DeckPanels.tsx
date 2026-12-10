@@ -312,6 +312,8 @@ const TILE_SHAPES: Record<SlideType, JSX.Element> = (() => {
     screenshot: <>{box(10, 6, 44, 24)}{bar(10, 6, 44, 3, true)}</>,
     quote: <><text x={8} y={18} fontSize={14} opacity={0.6}>“</text>{bar(16, 12, 38, 3, true)}{bar(16, 18, 30, 3, true)}{bar(16, 26, 16)}</>,
     comparison: <>{heading}{[12, 19, 26].map(y => <g key={y}>{bar(6, y, 16)}{bar(26, y, 14)}{bar(44, y, 14)}</g>)}</>,
+    points: <>{heading}{[6, 25, 44].map(x => <g key={x}>{bar(x, 13, 14, 1, true)}{bar(x, 17, 5, 5, true)}{bar(x, 25, 12)}</g>)}</>,
+    rows: <>{heading}{[13, 20, 27].map(y => <g key={y}>{bar(6, y, 52, 0.6)}{bar(6, y + 2.5, 10, 2.5, true)}{bar(20, y + 2.5, 24)}{bar(50, y + 2.5, 8)}</g>)}</>,
     flow: <>{heading}{[6, 25, 44].map(x => <g key={x}>{box(x, 15, 14, 10)}</g>)}{bar(21, 19.5, 3, 1)}{bar(40, 19.5, 3, 1)}</>,
     'feature-showcase': <>{heading}{box(25, 14, 14, 10)}{[[8, 12], [48, 12], [8, 25], [48, 25], [28, 28]].map(([x, y]) => <g key={`${x}${y}`}>{bar(x, y, 9, 3)}</g>)}</>,
     grid: <>{heading}{[6, 24, 42].flatMap(x => [12, 22].map(y => <g key={`${x}${y}`}>{box(x, y, 16, 8)}</g>))}</>,

@@ -47,6 +47,8 @@ export type SlideType =
   | 'quote'
   | 'comparison'
   | 'flow'
+  | 'points'
+  | 'rows'
   | 'feature-showcase'
   | 'grid'
   | 'timeline'
@@ -180,6 +182,34 @@ export type FlowItemSpec = {
   title: string;
   detail?: string;
   /** Emphasises the step where value is captured or the customer is today. */
+  current?: boolean;
+};
+
+export type PointItemSpec = {
+  /** What leads the point, set large: a number, or a word such as "LAND". Its position when unsaid; `''` draws none. */
+  marker?: string;
+  title: string;
+  /** One sentence under the title. */
+  detail?: string;
+  /** A short line under the point, in small capitals: where it comes from, what it applies to. */
+  tag?: string;
+  /** Emphasises the one point the slide is about. */
+  current?: boolean;
+  /** Draws the point's rule and marker in one of the deck's tones. */
+  tone?: DeckTone;
+};
+
+export type RowItemSpec = {
+  /** What the row is about, in front of it: a name, a question, a step. */
+  label?: string;
+  title: string;
+  /** A few words after the title, in the muted colour. */
+  detail?: string;
+  /** A short status at the end of the row: "Live", "To record", "Product · Billing". */
+  status?: string;
+  /** The colour of the status, from the deck's tones; muted when unsaid. */
+  tone?: DeckTone;
+  /** Emphasises the one row the slide is about. */
   current?: boolean;
 };
 
@@ -360,6 +390,34 @@ export type FlowSlideSpec = SlideBase & {
   items: FlowItemSpec[];
 };
 
+/**
+ * Two to five points side by side, with no cell around them: a rule, a large
+ * marker, a title and one sentence each. For the few things a slide says in
+ * parallel, when a grid's boxes would weigh more than its words.
+ */
+export type PointsSlideSpec = SlideBase & {
+  type: 'points';
+  items: PointItemSpec[];
+  /** A box under the points, spanning them. */
+  summary?: SlideSummarySpec;
+  /** A line under the points: a source, a scope, a caveat. */
+  footnote?: string;
+};
+
+/**
+ * A ledger: one line per thing, read across, with a hairline between lines and
+ * no cell. Each row is a label, what is said of it and a status at its end.
+ * Up to seven read on one 16:9 slide.
+ */
+export type RowsSlideSpec = SlideBase & {
+  type: 'rows';
+  items: RowItemSpec[];
+  /** A box under the rows, spanning them. */
+  summary?: SlideSummarySpec;
+  /** A line under the rows: a source, a scope, a caveat. */
+  footnote?: string;
+};
+
 /** Five capabilities orbiting the one substrate they share. */
 export type FeatureShowcaseSlideSpec = SlideBase & {
   type: 'feature-showcase';
@@ -449,6 +507,8 @@ export type SlideSpec =
   | QuoteSlideSpec
   | ComparisonSlideSpec
   | FlowSlideSpec
+  | PointsSlideSpec
+  | RowsSlideSpec
   | FeatureShowcaseSlideSpec
   | GridSlideSpec
   | TimelineSlideSpec

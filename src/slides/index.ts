@@ -18,6 +18,7 @@ import {
 } from './DataSlides';
 import { ArtifactSlide, CodeSlide, ImageSlide, LogosSlide } from './MediaSlides';
 import { MermaidSlide } from './MermaidSlide';
+import { PointsSlide, RowsSlide } from './OpenSlides';
 import { BulletsSlide, QuoteSlide, StatementSlide } from './TextSlides';
 import { ClosingSlide, SectionSlide, TitleSlide } from './TitleSlides';
 
@@ -27,6 +28,7 @@ export * from './ComponentSlide';
 export * from './DataSlides';
 export * from './MediaSlides';
 export * from './MermaidSlide';
+export * from './OpenSlides';
 export * from './TextSlides';
 export * from './TitleSlides';
 
@@ -53,6 +55,8 @@ export const DEFAULT_LAYOUTS: Record<SlideType, SlideComponent> = {
   quote: QuoteSlide,
   comparison: ComparisonSlide,
   flow: FlowSlide,
+  points: PointsSlide,
+  rows: RowsSlide,
   'feature-showcase': FeatureShowcaseSlide,
   grid: GridSlide,
   timeline: TimelineSlide,

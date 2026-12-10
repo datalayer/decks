@@ -1276,6 +1276,194 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
 }
 
+/* --- Points and rows: the open layouts, rules and type, no cell ------------------ */
+
+.dla-deck .dla-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--dla-points-columns, 3), minmax(0, 1fr));
+  gap: 52px;
+  width: 100%;
+}
+
+.dla-deck .dla-point {
+  --dla-point-color: var(--dla-deck-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 22px;
+  border-top: 2px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-point--current,
+.dla-deck .dla-point[data-tone] {
+  border-top: 4px solid var(--dla-point-color);
+  padding-top: 20px;
+}
+
+.dla-deck .dla-point--danger { --dla-point-color: var(--dla-deck-danger); }
+.dla-deck .dla-point--success { --dla-point-color: var(--dla-deck-success); }
+.dla-deck .dla-point--warning { --dla-point-color: var(--dla-deck-warning, #d29922); }
+
+.dla-deck .dla-point-marker {
+  color: var(--dla-point-color);
+  font-size: 72px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dla-deck .dla-point-title {
+  margin-top: 6px;
+  font-size: 36px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.dla-deck .dla-point-detail {
+  color: var(--dla-deck-muted);
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.dla-deck .dla-point-tag {
+  margin-top: 4px;
+  color: var(--dla-point-color);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+/* Four or five across: the same point, set smaller. */
+.dla-deck .dla-points--dense {
+  gap: 30px;
+}
+
+.dla-deck .dla-points--dense .dla-point-marker {
+  font-size: 52px;
+}
+
+.dla-deck .dla-points--dense .dla-point-title {
+  font-size: 29px;
+}
+
+.dla-deck .dla-points--dense .dla-point-detail {
+  font-size: 21px;
+}
+
+.dla-deck .dla-points--dense .dla-point-tag {
+  font-size: 14px;
+}
+
+.dla-deck .dla-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  border-top: 2px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-rows--labelled {
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr);
+}
+
+.dla-deck .dla-rows--statused {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dla-deck .dla-rows--labelled.dla-rows--statused {
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr) auto;
+}
+
+.dla-deck .dla-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 32px;
+  align-items: baseline;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-row--current {
+  box-shadow: inset 4px 0 0 var(--dla-deck-accent);
+  padding-left: 18px;
+}
+
+.dla-deck .dla-row-label {
+  color: var(--dla-deck-accent);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.dla-deck .dla-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dla-deck .dla-row-title {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dla-deck .dla-row-detail {
+  color: var(--dla-deck-muted);
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.dla-deck .dla-row-status {
+  --dla-row-color: var(--dla-deck-muted);
+  justify-self: end;
+  color: var(--dla-row-color);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dla-deck .dla-row-status--accent { --dla-row-color: var(--dla-deck-accent); }
+.dla-deck .dla-row-status--danger { --dla-row-color: var(--dla-deck-danger); }
+.dla-deck .dla-row-status--success { --dla-row-color: var(--dla-deck-success); }
+.dla-deck .dla-row-status--warning { --dla-row-color: var(--dla-deck-warning, #d29922); }
+
+/* Four rows or more: the same row, set smaller. */
+.dla-deck .dla-rows--dense .dla-row {
+  padding: 15px 0;
+}
+
+.dla-deck .dla-rows--dense .dla-row-label,
+.dla-deck .dla-rows--dense .dla-row-title {
+  font-size: 23px;
+}
+
+.dla-deck .dla-rows--dense .dla-row-detail {
+  font-size: 18px;
+}
+
+.dla-deck .dla-open-footnote {
+  flex: 0 0 auto;
+  margin: 30px 0 0;
+  color: var(--dla-deck-muted);
+  font-size: 19px;
+  line-height: 1.4;
+}
+
 /*
  * One slide's own ramp, not a flow-slide default: the seed deck's "Write it.
  * Run it. Check it. Publish it." step reads left to right as work getting
