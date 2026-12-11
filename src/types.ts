@@ -402,6 +402,8 @@ export type PointsSlideSpec = SlideBase & {
   summary?: SlideSummarySpec;
   /** A line under the points: a source, a scope, a caveat. */
   footnote?: string;
+  /** Under the footnote: a few partners' marks in a row, after a line saying what they are partners for. */
+  partners?: { label?: string; logos: LogoSpec[] };
 };
 
 /**

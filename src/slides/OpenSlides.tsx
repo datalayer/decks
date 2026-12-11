@@ -70,6 +70,23 @@ export const PointsSlide = ({
     </ol>
     <SlideSummary summary={slide.summary} />
     {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+    {slide.partners && slide.partners.logos.length > 0 && (
+      <div className="dla-open-partners">
+        {slide.partners.label && <span className="dla-open-partners-label">{inline(slide.partners.label)}</span>}
+        {slide.partners.logos.map(logo => {
+          const mark = logo.src ? <img src={logo.src} alt={logo.name} /> : <span>{logo.name}</span>;
+          return logo.href ? (
+            <a key={logo.name} className="dla-open-partner" href={logo.href} target="_blank" rel="noopener noreferrer">
+              {mark}
+            </a>
+          ) : (
+            <span key={logo.name} className="dla-open-partner">
+              {mark}
+            </span>
+          );
+        })}
+      </div>
+    )}
   </SlideFrame>
 );
 

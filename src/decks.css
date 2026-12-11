@@ -1464,6 +1464,38 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
 }
 
+/* A few partners' marks under the footnote: a line of words, then the marks at one height. */
+.dla-deck .dla-open-partners {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  margin: 18px 0 0;
+}
+
+.dla-deck .dla-open-partners-label {
+  color: var(--dla-deck-muted);
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.dla-deck .dla-open-partner {
+  display: inline-flex;
+  align-items: center;
+  color: var(--dla-deck-fg);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.dla-deck .dla-open-partner img {
+  display: block;
+  height: 40px;
+  width: auto;
+  margin: 0;
+  border-radius: 6px;
+}
+
 /*
  * One slide's own ramp, not a flow-slide default: the seed deck's "Write it.
  * Run it. Check it. Publish it." step reads left to right as work getting
