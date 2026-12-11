@@ -2052,7 +2052,7 @@ html.reveal-print .dla-deck {
 }
 
 .dla-deck .dla-grid-item--warning {
-  --dla-grid-tone: var(--dla-deck-warning);
+  --dla-grid-tone: var(--dla-deck-warning, #d29922);
 }
 
 .dla-deck .dla-grid-item--tone .dla-grid-icon {
