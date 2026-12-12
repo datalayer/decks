@@ -8,6 +8,7 @@ import type { JSX } from 'react';
 import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
 import { CornerRibbon } from '../chrome/CornerRibbon';
+import { SlideTrail } from '../chrome/SlideTrail';
 import type {
   DeckFooterSpec,
   DeckTemplate,
@@ -44,6 +45,8 @@ export const SlideContent = ({
   const Layout = resolveLayout(template, slide.type);
   // The corner ribbon, over every layout (a template's own included).
   const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
+  // The trail of steps, over every layout too, in the slide's top padding.
+  const trail = <SlideTrail spec={slide.trail} />;
   return Layout ? (
     <>
     <Layout
@@ -56,6 +59,7 @@ export const SlideContent = ({
       index={index}
       total={total}
     />
+    {trail}
     {ribbon}
     </>
   ) : (

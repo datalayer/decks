@@ -2063,6 +2063,99 @@ html.reveal-print .dla-deck {
   color: var(--dla-deck-accent-contrast);
 }
 
+/*
+ * A slide's trail: a line of steps in the slide's top padding, over every
+ * layout. A dot per step, the line between them; done steps in the success
+ * colour, the slide's own in the accent, those ahead muted. Clear of the
+ * corner ribbon, which takes the right end. It takes no pointer.
+ */
+.dla-deck .dla-slide-trail {
+  position: absolute;
+  top: 16px;
+  left: 72px;
+  right: 200px;
+  z-index: 19;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  font-family: var(--dla-deck-font);
+}
+
+.dla-deck .dla-slide-trail-step {
+  --dla-trail-tone: var(--dla-deck-muted);
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0 0;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--dla-deck-muted);
+}
+
+/* The line to the next step, from this step's dot. */
+.dla-deck .dla-slide-trail-step::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--dla-trail-tone) 45%, transparent);
+}
+
+.dla-deck .dla-slide-trail-step:last-child::before {
+  display: none;
+}
+
+.dla-deck .dla-slide-trail-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dla-trail-tone);
+}
+
+.dla-deck .dla-slide-trail-title {
+  font-weight: 700;
+}
+
+.dla-deck .dla-slide-trail-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.dla-deck .dla-slide-trail-step--done {
+  --dla-trail-tone: var(--dla-deck-success);
+}
+
+.dla-deck .dla-slide-trail-step--current {
+  --dla-trail-tone: var(--dla-deck-accent);
+}
+
+.dla-deck .dla-slide-trail-step--current .dla-slide-trail-title {
+  color: var(--dla-deck-accent);
+}
+
+.dla-deck .dla-slide-trail-step--current .dla-slide-trail-dot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dla-deck-accent) 22%, transparent);
+}
+
+.dla-deck .dla-slide-trail-step--done .dla-slide-trail-title {
+  color: var(--dla-deck-foreground);
+}
+
 /* A cell in one of the deck's tones (`tone` on a cell): a frame, a wash and
    its badge in the tone, to draw the eye while the other cells stay as they
    are. */

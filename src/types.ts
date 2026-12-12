@@ -122,6 +122,19 @@ export type SlideBase = {
    * such as `PAIN 3`, `NEW` or `DRAFT`, read before the slide is.
    */
   cornerRibbon?: CornerRibbonSpec;
+  /**
+   * A line of steps across the slide's top edge, on every layout: where this
+   * slide stands in a sequence several slides share (four questions, say, each
+   * answered on its own slide). `current` is the step this slide is, from 0;
+   * the steps before it are drawn done, and with no `current` all of them are.
+   */
+  trail?: SlideTrailSpec;
+};
+
+/** A slide's trail: its steps, each a word and an optional line under it, and which one the slide is. */
+export type SlideTrailSpec = {
+  steps: (string | { title: string; line?: string })[];
+  current?: number;
 };
 
 /** A block of content, used wherever a slide holds more than one thing. */
