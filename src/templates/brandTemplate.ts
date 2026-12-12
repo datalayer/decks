@@ -43,6 +43,7 @@ const theme = ({ palette, colorMode }: DeckThemeContext): DeckTheme => ({
   shadow: palette.isLight ? 'rgb(0 0 0 / 16%)' : 'rgb(0 0 0 / 44%)',
   danger: 'var(--fgColor-danger)',
   success: 'var(--fgColor-success)',
+  warning: 'var(--bgColor-attention-emphasis)',
   // The theme's own bright colours, which every variant defines.
   code: {
     keyword: palette.pop,

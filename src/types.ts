@@ -655,6 +655,8 @@ export type DeckTheme = {
   danger: string;
   /** What a spec draws on to mean progress, growth, or "this is working". */
   success: string;
+  /** What a spec draws on to mean caution: a step forward that is not there yet. */
+  warning: string;
   /**
    * Syntax colours for code slides.
    *

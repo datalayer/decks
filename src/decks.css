@@ -2059,8 +2059,8 @@ html.reveal-print .dla-deck {
 }
 
 .dla-deck .dla-corner-ribbon--warning .dla-corner-ribbon-band {
-  background: var(--dla-deck-warning);
-  color: var(--dla-deck-foreground);
+  background: var(--dla-deck-warning, #d29922);
+  color: var(--dla-deck-accent-contrast);
 }
 
 /* A cell in one of the deck's tones (`tone` on a cell): a frame, a wash and
