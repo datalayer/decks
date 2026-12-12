@@ -2071,7 +2071,7 @@ html.reveal-print .dla-deck {
  */
 .dla-deck .dla-slide-trail {
   position: absolute;
-  top: 16px;
+  top: 9px;
   left: 72px;
   right: 200px;
   z-index: 19;
