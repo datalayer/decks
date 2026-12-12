@@ -47,7 +47,8 @@ export const SlideContent = ({
   const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
   // The trail of steps, over every layout too, in the slide's top padding.
   const trail = <SlideTrail spec={slide.trail} />;
-  return Layout ? (
+  const toned = slide.accentTone && slide.accentTone !== 'accent';
+  const content = Layout ? (
     <>
     <Layout
       slide={slide}
@@ -68,6 +69,14 @@ export const SlideContent = ({
         No layout for slide type <code>{slide.type}</code>.
       </div>
     </div>
+  );
+  // A tone of its own: a wrapper with no box (`display: contents`) that sets the accent for all the slide draws.
+  return toned ? (
+    <div className={`dla-slide-tone dla-slide-tone--${slide.accentTone}`} data-slide-tone={slide.accentTone}>
+      {content}
+    </div>
+  ) : (
+    content
   );
 };
 

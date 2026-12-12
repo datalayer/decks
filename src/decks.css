@@ -2091,6 +2091,51 @@ html.reveal-print .dla-deck {
 }
 
 /*
+ * A slide's own tone (`accentTone` on a slide): the accent, and its wash, in
+ * one of the ribbon's tones, for all the slide draws. The wrapper makes no
+ * box, so the layout is the section's child as it is without it.
+ */
+.dla-deck .dla-slide-tone {
+  display: contents;
+}
+
+.dla-deck .dla-slide-tone--danger {
+  --dla-deck-accent: var(--dla-deck-danger);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-danger) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--success {
+  --dla-deck-accent: var(--dla-deck-success);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-success) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--warning {
+  --dla-deck-accent: var(--dla-deck-warning, #d29922);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-warning, #d29922) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--done {
+  --dla-deck-accent: var(--dla-deck-done);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-done) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--severe {
+  --dla-deck-accent: var(--dla-deck-severe);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-severe) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--sponsors {
+  --dla-deck-accent: var(--dla-deck-sponsors);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-sponsors) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--neutral {
+  --dla-deck-accent: var(--dla-deck-foreground);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-foreground) 12%, transparent);
+  --dla-deck-accent-contrast: var(--dla-deck-background);
+}
+
+/*
  * A slide's trail: a line of steps in the slide's top padding, over every
  * layout. A dot per step, the line between them; done steps in the success
  * colour, the slide's own in the accent, those ahead muted. Clear of the

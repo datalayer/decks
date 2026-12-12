@@ -47,6 +47,17 @@ describe('a corner ribbon', () => {
     expect(cornerRibbonOf({ text: 'New' })).toEqual({ text: 'New', tone: 'accent' });
   });
 
+  it('draws a slide in a tone of its own, in a wrapper that makes no box, and none for the accent', () => {
+    const html = draw({ type: 'bullets', title: 'L', items: ['a'], accentTone: 'severe' } as SlideSpec);
+    expect(html).toContain('<div class="dla-slide-tone dla-slide-tone--severe" data-slide-tone="severe">');
+    expect(draw({ type: 'bullets', title: 'L', items: ['a'], accentTone: 'accent' } as SlideSpec)).not.toContain('dla-slide-tone');
+    const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
+    expect(css).toContain('.dla-deck .dla-slide-tone {\n  display: contents;');
+    for (const tone of ['danger', 'success', 'warning', 'done', 'severe', 'sponsors', 'neutral']) {
+      expect(css).toContain(`.dla-deck .dla-slide-tone--${tone} {\n  --dla-deck-accent: `);
+    }
+  });
+
   it('is kept when the slide changes layout, and styled in the deck’s stylesheet', () => {
     const { slide } = switchSlide({ type: 'bullets', title: 'L', items: ['a', 'b'], cornerRibbon: 'Pain 2' } as SlideSpec, 'two-columns');
     expect(slide.cornerRibbon).toBe('Pain 2');

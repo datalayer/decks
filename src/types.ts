@@ -132,6 +132,12 @@ export type SlideBase = {
    * the steps before it are drawn done, and with no `current` all of them are.
    */
   trail?: SlideTrailSpec;
+  /**
+   * Draws the slide's accent in one of the ribbon's tones: what the slide
+   * draws in the accent (rules, markers, frames, a component's boxes) takes
+   * the colour of the part of the deck it belongs to.
+   */
+  accentTone?: CornerRibbonTone;
 };
 
 /** A slide's trail: its steps, each a word and an optional line under it, and which one the slide is. */
