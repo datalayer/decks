@@ -2063,6 +2063,33 @@ html.reveal-print .dla-deck {
   color: var(--dla-deck-accent-contrast);
 }
 
+.dla-deck .dla-corner-ribbon--done .dla-corner-ribbon-band {
+  background: var(--dla-deck-done);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--severe .dla-corner-ribbon-band {
+  background: var(--dla-deck-severe);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--sponsors .dla-corner-ribbon-band {
+  background: var(--dla-deck-sponsors);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--neutral .dla-corner-ribbon-band {
+  background: var(--dla-deck-foreground);
+  color: var(--dla-deck-background);
+}
+
+/* A long text (past twelve characters) is set smaller, to stay on the band. */
+.dla-deck .dla-corner-ribbon--long .dla-corner-ribbon-band {
+  padding: 10px 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
 /*
  * A slide's trail: a line of steps in the slide's top padding, over every
  * layout. A dot per step, the line between them; done steps in the success

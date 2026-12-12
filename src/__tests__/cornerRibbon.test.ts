@@ -37,6 +37,12 @@ describe('a corner ribbon', () => {
       'dla-corner-ribbon--warning',
     );
     expect(draw({ type: 'bullets', title: 'L', items: ['a'] } as SlideSpec)).not.toContain('dla-corner-ribbon');
+    expect(draw({ type: 'bullets', title: 'L', items: ['a'], cornerRibbon: { text: 'Trust', tone: 'done' } } as SlideSpec)).toContain(
+      'class="dla-corner-ribbon dla-corner-ribbon--done"',
+    );
+    expect(draw({ type: 'bullets', title: 'L', items: ['a'], cornerRibbon: { text: 'Market and model', tone: 'severe' } } as SlideSpec)).toContain(
+      'class="dla-corner-ribbon dla-corner-ribbon--severe dla-corner-ribbon--long"',
+    );
     expect(cornerRibbonOf('  ')).toBeNull();
     expect(cornerRibbonOf({ text: 'New' })).toEqual({ text: 'New', tone: 'accent' });
   });
@@ -45,7 +51,7 @@ describe('a corner ribbon', () => {
     const { slide } = switchSlide({ type: 'bullets', title: 'L', items: ['a', 'b'], cornerRibbon: 'Pain 2' } as SlideSpec, 'two-columns');
     expect(slide.cornerRibbon).toBe('Pain 2');
     const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
-    for (const tone of ['danger', 'success', 'warning']) {
+    for (const tone of ['danger', 'success', 'warning', 'done', 'severe', 'sponsors', 'neutral', 'long']) {
       expect(css).toContain(`.dla-deck .dla-corner-ribbon--${tone} .dla-corner-ribbon-band`);
     }
   });

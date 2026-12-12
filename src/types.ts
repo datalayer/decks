@@ -72,8 +72,11 @@ export type SlideLayout =
 /** One of the deck's own tones, as a template colours them. */
 export type DeckTone = 'accent' | 'danger' | 'success' | 'warning';
 
-/** The colour of a corner ribbon. */
-export type CornerRibbonTone = DeckTone;
+/**
+ * The colour of a corner ribbon: one of the deck's tones, or one of the wider
+ * set a deck uses to tell its parts apart (`neutral` is the foreground).
+ */
+export type CornerRibbonTone = DeckTone | 'done' | 'severe' | 'sponsors' | 'neutral';
 
 /**
  * A ribbon across a slide's top-right corner: its text, or its text and tone
@@ -670,6 +673,10 @@ export type DeckTheme = {
   success: string;
   /** What a spec draws on to mean caution: a step forward that is not there yet. */
   warning: string;
+  /** A fourth, fifth and sixth tone, for a ribbon that tells a deck's parts apart. */
+  done: string;
+  severe: string;
+  sponsors: string;
   /**
    * Syntax colours for code slides.
    *
