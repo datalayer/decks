@@ -721,12 +721,26 @@ html.reveal-print .dla-deck {
   min-width: 0;
 }
 
+/* The summary spans the numbers, not centred narrow under them by the centred layout. */
+.dla-deck .dla-slide--metrics .dla-summary {
+  align-self: stretch;
+}
+
+/* The icon on its own line over the value, in every box: beside it, a wide
+   value wrapped under its icon and the boxes no longer lined up. */
+.dla-deck .dla-metric-icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
 .dla-deck .dla-metric-value {
   font-size: 56px;
   font-weight: var(--dla-deck-heading-weight);
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--dla-deck-accent);
+  white-space: nowrap;
 }
 
 .dla-deck .dla-metric-label {
@@ -1262,6 +1276,226 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
 }
 
+/* --- Points and rows: the open layouts, rules and type, no cell ------------------ */
+
+.dla-deck .dla-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--dla-points-columns, 3), minmax(0, 1fr));
+  gap: 52px;
+  width: 100%;
+}
+
+.dla-deck .dla-point {
+  --dla-point-color: var(--dla-deck-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 22px;
+  border-top: 2px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-point--current,
+.dla-deck .dla-point[data-tone] {
+  border-top: 4px solid var(--dla-point-color);
+  padding-top: 20px;
+}
+
+.dla-deck .dla-point--danger { --dla-point-color: var(--dla-deck-danger); }
+.dla-deck .dla-point--success { --dla-point-color: var(--dla-deck-success); }
+.dla-deck .dla-point--warning { --dla-point-color: var(--dla-deck-warning, #d29922); }
+
+.dla-deck .dla-point-marker {
+  color: var(--dla-point-color);
+  font-size: 72px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dla-deck .dla-point-title {
+  margin-top: 6px;
+  font-size: 36px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+
+.dla-deck .dla-point-detail {
+  color: var(--dla-deck-muted);
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.dla-deck .dla-point-tag {
+  margin-top: 4px;
+  color: var(--dla-point-color);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+/* Four or five across: the same point, set smaller. */
+.dla-deck .dla-points--dense {
+  gap: 30px;
+}
+
+.dla-deck .dla-points--dense .dla-point-marker {
+  font-size: 52px;
+}
+
+.dla-deck .dla-points--dense .dla-point-title {
+  font-size: 29px;
+}
+
+.dla-deck .dla-points--dense .dla-point-detail {
+  font-size: 21px;
+}
+
+.dla-deck .dla-points--dense .dla-point-tag {
+  font-size: 14px;
+}
+
+.dla-deck .dla-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  border-top: 2px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-rows--labelled {
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr);
+}
+
+.dla-deck .dla-rows--statused {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dla-deck .dla-rows--labelled.dla-rows--statused {
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr) auto;
+}
+
+.dla-deck .dla-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 32px;
+  align-items: baseline;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--dla-deck-border);
+}
+
+.dla-deck .dla-row--current {
+  box-shadow: inset 4px 0 0 var(--dla-deck-accent);
+  padding-left: 18px;
+}
+
+.dla-deck .dla-row-label {
+  color: var(--dla-deck-accent);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.dla-deck .dla-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dla-deck .dla-row-title {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dla-deck .dla-row-detail {
+  color: var(--dla-deck-muted);
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.dla-deck .dla-row-status {
+  --dla-row-color: var(--dla-deck-muted);
+  justify-self: end;
+  color: var(--dla-row-color);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dla-deck .dla-row-status--accent { --dla-row-color: var(--dla-deck-accent); }
+.dla-deck .dla-row-status--danger { --dla-row-color: var(--dla-deck-danger); }
+.dla-deck .dla-row-status--success { --dla-row-color: var(--dla-deck-success); }
+.dla-deck .dla-row-status--warning { --dla-row-color: var(--dla-deck-warning, #d29922); }
+
+/* Four rows or more: the same row, set smaller. */
+.dla-deck .dla-rows--dense .dla-row {
+  padding: 15px 0;
+}
+
+.dla-deck .dla-rows--dense .dla-row-label,
+.dla-deck .dla-rows--dense .dla-row-title {
+  font-size: 23px;
+}
+
+.dla-deck .dla-rows--dense .dla-row-detail {
+  font-size: 18px;
+}
+
+.dla-deck .dla-open-footnote {
+  flex: 0 0 auto;
+  margin: 30px 0 0;
+  color: var(--dla-deck-muted);
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+/* A few partners' marks under the footnote: a line of words, then the marks at one height. */
+.dla-deck .dla-open-partners {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  margin: 18px 0 0;
+}
+
+.dla-deck .dla-open-partners-label {
+  color: var(--dla-deck-muted);
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.dla-deck .dla-open-partner {
+  display: inline-flex;
+  align-items: center;
+  color: var(--dla-deck-fg);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.dla-deck .dla-open-partner img {
+  display: block;
+  height: 40px;
+  width: auto;
+  margin: 0;
+  border-radius: 6px;
+}
+
 /*
  * One slide's own ramp, not a flow-slide default: the seed deck's "Write it.
  * Run it. Check it. Publish it." step reads left to right as work getting
@@ -1777,3 +2011,251 @@ html.reveal-print .dla-deck {
   font-weight: 800;
 }
 .dla-deck .dla-summary--default { --dla-summary-strong: var(--dla-deck-accent); }
+
+/*
+ * A corner ribbon (`cornerRibbon` on a slide): a band across the top-right
+ * corner, over every layout, in one of the deck's tones. Positioned against
+ * the slide's section; it takes no pointer.
+ */
+.dla-deck .dla-corner-ribbon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 20;
+  width: 190px;
+  height: 190px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dla-deck .dla-corner-ribbon-band {
+  position: absolute;
+  top: 44px;
+  right: -58px;
+  width: 260px;
+  padding: 8px 0;
+  transform: rotate(45deg);
+  text-align: center;
+  font-family: var(--dla-deck-font);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--dla-deck-foreground) 25%, transparent);
+  background: var(--dla-deck-accent);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--danger .dla-corner-ribbon-band {
+  background: var(--dla-deck-danger);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--success .dla-corner-ribbon-band {
+  background: var(--dla-deck-success);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--warning .dla-corner-ribbon-band {
+  background: var(--dla-deck-warning, #d29922);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--done .dla-corner-ribbon-band {
+  background: var(--dla-deck-done);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--severe .dla-corner-ribbon-band {
+  background: var(--dla-deck-severe);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--sponsors .dla-corner-ribbon-band {
+  background: var(--dla-deck-sponsors);
+  color: var(--dla-deck-accent-contrast);
+}
+
+.dla-deck .dla-corner-ribbon--neutral .dla-corner-ribbon-band {
+  background: var(--dla-deck-foreground);
+  color: var(--dla-deck-background);
+}
+
+/* A long text (past twelve characters) is set smaller, to stay on the band. */
+.dla-deck .dla-corner-ribbon--long .dla-corner-ribbon-band {
+  padding: 10px 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+/*
+ * A slide's own tone (`accentTone` on a slide): the accent, and its wash, in
+ * one of the ribbon's tones, for all the slide draws. The wrapper makes no
+ * box, so the layout is the section's child as it is without it.
+ */
+.dla-deck .dla-slide-tone {
+  display: contents;
+}
+
+.dla-deck .dla-slide-tone--danger {
+  --dla-deck-accent: var(--dla-deck-danger);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-danger) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--success {
+  --dla-deck-accent: var(--dla-deck-success);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-success) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--warning {
+  --dla-deck-accent: var(--dla-deck-warning, #d29922);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-warning, #d29922) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--done {
+  --dla-deck-accent: var(--dla-deck-done);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-done) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--severe {
+  --dla-deck-accent: var(--dla-deck-severe);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-severe) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--sponsors {
+  --dla-deck-accent: var(--dla-deck-sponsors);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-sponsors) 12%, transparent);
+}
+
+.dla-deck .dla-slide-tone--neutral {
+  --dla-deck-accent: var(--dla-deck-foreground);
+  --dla-deck-accent-soft: color-mix(in srgb, var(--dla-deck-foreground) 12%, transparent);
+  --dla-deck-accent-contrast: var(--dla-deck-background);
+}
+
+/*
+ * A slide's trail: a line of steps in the slide's top padding, over every
+ * layout. A dot per step, the line between them; done steps in the success
+ * colour, the slide's own in the accent, those ahead muted. Clear of the
+ * corner ribbon, which takes the right end. It takes no pointer.
+ */
+.dla-deck .dla-slide-trail {
+  position: absolute;
+  top: 9px;
+  left: 72px;
+  right: 200px;
+  z-index: 19;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  font-family: var(--dla-deck-font);
+}
+
+.dla-deck .dla-slide-trail-step {
+  --dla-trail-tone: var(--dla-deck-muted);
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0 0;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--dla-deck-muted);
+}
+
+/* The line to the next step, from this step's dot. */
+.dla-deck .dla-slide-trail-step::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--dla-trail-tone) 45%, transparent);
+}
+
+.dla-deck .dla-slide-trail-step:last-child::before {
+  display: none;
+}
+
+.dla-deck .dla-slide-trail-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dla-trail-tone);
+}
+
+.dla-deck .dla-slide-trail-title {
+  font-weight: 700;
+}
+
+.dla-deck .dla-slide-trail-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.dla-deck .dla-slide-trail-step--done {
+  --dla-trail-tone: var(--dla-deck-success);
+}
+
+.dla-deck .dla-slide-trail-step--current {
+  --dla-trail-tone: var(--dla-deck-accent);
+}
+
+.dla-deck .dla-slide-trail-step--current .dla-slide-trail-title {
+  color: var(--dla-deck-accent);
+}
+
+.dla-deck .dla-slide-trail-step--current .dla-slide-trail-dot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dla-deck-accent) 22%, transparent);
+}
+
+.dla-deck .dla-slide-trail-step--done .dla-slide-trail-title {
+  color: var(--dla-deck-foreground);
+}
+
+/* A cell in one of the deck's tones (`tone` on a cell): a frame, a wash and
+   its badge in the tone, to draw the eye while the other cells stay as they
+   are. */
+.dla-deck .dla-grid-item--tone {
+  --dla-grid-tone: var(--dla-deck-accent);
+  border: 2px solid var(--dla-grid-tone);
+  background: color-mix(in srgb, var(--dla-grid-tone) 12%, var(--dla-deck-surface));
+  box-shadow:
+    inset 0 4px 0 var(--dla-grid-tone),
+    0 10px 28px var(--dla-deck-shadow);
+}
+
+.dla-deck .dla-grid-item--danger {
+  --dla-grid-tone: var(--dla-deck-danger);
+}
+
+.dla-deck .dla-grid-item--success {
+  --dla-grid-tone: var(--dla-deck-success);
+}
+
+.dla-deck .dla-grid-item--warning {
+  --dla-grid-tone: var(--dla-deck-warning, #d29922);
+}
+
+.dla-deck .dla-grid-item--tone .dla-grid-icon {
+  background: var(--dla-grid-tone);
+}
+
+.dla-deck .dla-grid-item--tone .dla-grid-kicker {
+  color: var(--dla-grid-tone);
+}

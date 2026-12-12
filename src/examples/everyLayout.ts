@@ -242,6 +242,31 @@ export const everyLayout: DeckSpec = {
     },
 
     {
+      id: 'points',
+      type: 'points',
+      title: 'A few points side by side, with no box',
+      subtitle: 'A rule, a large marker, a title and one sentence each.',
+      items: [
+        { title: 'Say less', detail: 'One sentence a point: the rest goes to the notes.' },
+        { title: 'Set it large', detail: 'A point read from the back of the room.', current: true, tag: 'The one to keep' },
+        { title: 'Leave air', detail: 'A rule over each point, and nothing around it.' },
+      ],
+      footnote: 'Two to five points; four or five are set smaller.',
+    },
+
+    {
+      id: 'rows',
+      type: 'rows',
+      title: 'A ledger: one line per thing',
+      subtitle: 'A label, what is said of it, and a status at the end of the line.',
+      items: [
+        { label: 'Spec', title: 'Written as data', detail: 'One file, checked before it is drawn.', status: 'Done', tone: 'success' },
+        { label: 'Template', title: 'Chosen in one line', detail: 'The same slides, another look.', status: 'Done', tone: 'success' },
+        { label: 'Video', title: 'Recorded from the notes', status: 'Next', tone: 'accent', current: true },
+      ],
+    },
+
+    {
       id: 'grid',
       type: 'grid',
       title: 'Many things of one kind, as equal cells',

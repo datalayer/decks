@@ -168,9 +168,10 @@ export type DeckThumbnailsProps = {
 
 /**
  * The list of vignettes, a labelled navigation holding a listbox: one tab
- * stop, the arrow keys (and Home, End) moving within it, Enter or Space
- * moving the deck to the slide reached. The slide on screen is the one
- * selected, and is scrolled into view as the deck moves.
+ * stop, the arrow keys (and Home, End) moving within it and the deck with
+ * them — the selection follows the keyboard, as in a slide sorter — and
+ * Enter or Space moving the deck to the slide reached. The slide on screen
+ * is the one selected, and is scrolled into view as the deck moves.
  */
 export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnailsProps): JSX.Element => {
   // The navigation, which scrolls: where the vignettes are looked for.
@@ -197,6 +198,10 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
     const next = Math.min(count - 1, Math.max(0, position));
     setFocused(next);
     nav?.querySelector<HTMLElement>(`[data-slide-option="${next}"]`)?.focus();
+    // The deck follows the keyboard: the slide reached is the one shown.
+    if (next !== focused) {
+      onGo(next);
+    }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const moves: Record<string, number> = {

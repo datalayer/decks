@@ -7,6 +7,8 @@
 import type { JSX } from 'react';
 import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
+import { CornerRibbon } from '../chrome/CornerRibbon';
+import { SlideTrail } from '../chrome/SlideTrail';
 import type {
   DeckFooterSpec,
   DeckTemplate,
@@ -41,7 +43,13 @@ export const SlideContent = ({
   total,
 }: SlideRendererProps): JSX.Element => {
   const Layout = resolveLayout(template, slide.type);
-  return Layout ? (
+  // The corner ribbon, over every layout (a template's own included).
+  const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
+  // The trail of steps, over every layout too, in the slide's top padding.
+  const trail = <SlideTrail spec={slide.trail} />;
+  const toned = slide.accentTone && slide.accentTone !== 'accent';
+  const content = Layout ? (
+    <>
     <Layout
       slide={slide}
       template={template}
@@ -52,12 +60,23 @@ export const SlideContent = ({
       index={index}
       total={total}
     />
+    {trail}
+    {ribbon}
+    </>
   ) : (
     <div className="dla-slide">
       <div className="dla-slide-error">
         No layout for slide type <code>{slide.type}</code>.
       </div>
     </div>
+  );
+  // A tone of its own: a wrapper with no box (`display: contents`) that sets the accent for all the slide draws.
+  return toned ? (
+    <div className={`dla-slide-tone dla-slide-tone--${slide.accentTone}`} data-slide-tone={slide.accentTone}>
+      {content}
+    </div>
+  ) : (
+    content
   );
 };
 

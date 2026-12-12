@@ -13,8 +13,8 @@
  *
  * - **Always kept**: the slide's `title` and `subtitle`, its `notes`, and how
  *   it is drawn (`id`, `background`, `backgroundImage`, `transition`,
- *   `footer`, `backdrop`, `fragments`).
- * - **A list** — bullets, columns, grid, metrics, timeline, flow — becomes
+ *   `footer`, `backdrop`, `fragments`, `cornerRibbon`).
+ * - **A list** — bullets, columns, grid, metrics, timeline, flow, points, rows — becomes
  *   any other list, item for item:
  *   - a bullet is an item's title; going to bullets, an item is one line,
  *     `title — body`;
@@ -23,15 +23,18 @@
  *     the columns layouts;
  *   - a metric is a value (the title) and a label (the body), so metrics
  *     need every item to have both;
- *   - a timeline's date, a flow step's label and a grid item's kicker are the
- *     same thing; going to a list without one, it leads the title
- *     (`kicker: title`); a timeline needs every item to have one;
+ *   - a timeline's date, a flow step's label, a point's marker, a row's label
+ *     and a grid item's kicker are the same thing; a point's tag and a row's
+ *     status follow the detail (`detail — tag`) in any other list; going to
+ *     a list without a kicker, it leads the title (`kicker: title`); a timeline needs every item to have one;
  *   - a grid item's link is kept by a grid only (the others refuse), its icon
  *     and the "current" mark are decoration and dropped;
  *   - `two-columns` needs exactly two items, `three-columns` three, a grid at
  *     most twelve;
- *   - the summary under columns or a grid is kept by the columns layouts and
- *     a grid, a grid's footnote by a grid only; any other layout refuses.
+ *   - a metric's icon is decoration and dropped, as a grid item's is;
+ *   - the summary under columns, a grid or metrics is kept by the columns
+ *     layouts, a grid and metrics, a grid's footnote by a grid only; any
+ *     other layout refuses.
  * - **A statement or a quote** is one sentence and who said it: each becomes
  *   the other, or a list of one item.
  * - **A title, section or closing slide** is its title and subtitle; a title
@@ -46,7 +49,7 @@
  * @module slideLayouts
  */
 
-import { GRID_MAX_ITEMS, SLIDE_TYPES, columnsOf } from './slides';
+import { GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, SLIDE_TYPES, columnsOf } from './slides';
 import type {
   ColumnSpec,
   ColumnsSlideSpec,
@@ -72,6 +75,8 @@ export const SLIDE_LAYOUT_LABELS: Record<SlideType, string> = {
   quote: 'Quote',
   comparison: 'Comparison',
   flow: 'Flow',
+  points: 'Points',
+  rows: 'Rows',
   'feature-showcase': 'Feature showcase',
   grid: 'Grid',
   timeline: 'Timeline',
@@ -101,6 +106,13 @@ const OWN_CONTENT: Partial<Record<SlideType, string>> = {
   component: 'a component',
 };
 
+/** A point's tag or a row's status, said after the detail: another list has no place of its own for it. */
+const withAside = (detail?: string, aside?: string): string | undefined =>
+  [detail, aside].filter(Boolean).join(' — ') || undefined;
+
+/** The open layouts: both keep a summary and a footnote. */
+const isOpen = (type: SlideType): type is 'points' | 'rows' => type === 'points' || type === 'rows';
+
 /** What switching came to: the slide in its new layout, or why not. */
 export type SlideConversion = { slide: SlideSpec } | { refused: string };
 
@@ -124,7 +136,7 @@ type Content = {
   line?: string;
   /** What only the source's own layout keeps, named for the refusal. */
   kept?: string;
-  /** The summary under columns or a grid: the columns layouts and a grid keep it. */
+  /** The summary under columns, a grid or metrics: the columns layouts, a grid and metrics keep it. */
   summary?: SlideSummarySpec;
   /** A grid's footnote: a grid keeps it. */
   footnote?: string;
@@ -148,8 +160,8 @@ const plural = (count: number, one: string): string => `${count} ${one}${count =
 
 /** How the slide is drawn, carried to any layout. */
 const drawing = (slide: SlideSpec): SlideBase => {
-  const { id, notes, background, backgroundImage, transition, footer, backdrop, fragments } = slide;
-  const base: SlideBase = { id, notes, background, backgroundImage, transition, footer, backdrop, fragments };
+  const { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon } = slide;
+  const base: SlideBase = { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon };
   for (const key of Object.keys(base) as (keyof SlideBase)[]) {
     if (base[key] === undefined) {
       delete base[key];
@@ -228,6 +240,7 @@ const contentOf = (slide: SlideSpec): Content => {
           title: metric.value,
           body: metric.detail ? `${metric.label} — ${metric.detail}` : metric.label,
         })),
+        summary: slide.summary,
       };
     case 'grid':
       return {
@@ -259,6 +272,32 @@ const contentOf = (slide: SlideSpec): Content => {
           current: item.current,
         })),
       };
+    case 'points':
+      return {
+        heading,
+        subtitle,
+        items: slide.items.map(item => ({
+          title: item.title,
+          body: withAside(item.detail, item.tag),
+          kicker: item.marker,
+          current: item.current,
+        })),
+        summary: slide.summary,
+        footnote: slide.footnote,
+      };
+    case 'rows':
+      return {
+        heading,
+        subtitle,
+        items: slide.items.map(item => ({
+          title: item.title,
+          body: withAside(item.detail, item.status),
+          kicker: item.label,
+          current: item.current,
+        })),
+        summary: slide.summary,
+        footnote: slide.footnote,
+      };
     default:
       return { heading, subtitle, kept: OWN_CONTENT[slide.type] ?? 'content of its own' };
   }
@@ -276,6 +315,8 @@ const LIST_TYPES: readonly SlideType[] = [
   'metrics',
   'timeline',
   'flow',
+  'points',
+  'rows',
 ];
 
 const isColumns = (type: SlideType): type is ColumnsSlideSpec['type'] =>
@@ -379,6 +420,7 @@ const toList = (
           ...head,
           type: 'metrics',
           metrics: items.map(item => ({ value: led(item), label: item.body as string })),
+          ...summary,
         },
       };
     case 'timeline':
@@ -408,6 +450,42 @@ const toList = (
             ...(item.body ? { detail: item.body } : {}),
             ...(item.current ? { current: true } : {}),
           })),
+        },
+      };
+    case 'points':
+      if (items.length > POINTS_MAX_ITEMS) {
+        return { refused: `A points slide holds at most ${POINTS_MAX_ITEMS} points, and this slide has ${items.length}.` };
+      }
+      return {
+        slide: {
+          ...head,
+          type: 'points',
+          items: items.map(item => ({
+            ...(item.kicker ? { marker: item.kicker } : {}),
+            title: item.title,
+            ...(item.body ? { detail: item.body } : {}),
+            ...(item.current ? { current: true } : {}),
+          })),
+          ...summary,
+          ...(extras.footnote ? { footnote: extras.footnote } : {}),
+        },
+      };
+    case 'rows':
+      if (items.length > ROWS_MAX_ITEMS) {
+        return { refused: `A rows slide holds at most ${ROWS_MAX_ITEMS} rows, and this slide has ${items.length}.` };
+      }
+      return {
+        slide: {
+          ...head,
+          type: 'rows',
+          items: items.map(item => ({
+            ...(item.kicker ? { label: item.kicker } : {}),
+            title: item.title,
+            ...(item.body ? { detail: item.body } : {}),
+            ...(item.current ? { current: true } : {}),
+          })),
+          ...summary,
+          ...(extras.footnote ? { footnote: extras.footnote } : {}),
         },
       };
     default:
@@ -443,10 +521,10 @@ export const convertSlide = (slide: SlideSpec, to: SlideType): SlideConversion =
     return { refused: 'A component slide draws a registered component, which this slide does not name: add it in the specification.' };
   }
   // The summary and the footnote: kept where the layout has a place for them, else said.
-  if (content.summary && !isColumns(to) && to !== 'grid') {
+  if (content.summary && !isColumns(to) && to !== 'grid' && to !== 'metrics' && !isOpen(to)) {
     return { refused: `${A(to)} slide has no place for the summary (“${content.summary.text}”).` };
   }
-  if (content.footnote && to !== 'grid') {
+  if (content.footnote && to !== 'grid' && !isOpen(to)) {
     return { refused: `${A(to)} slide has no place for the footnote (“${content.footnote}”).` };
   }
   if (LIST_TYPES.includes(to)) {
@@ -606,6 +684,10 @@ export const switchSlide = (slide: SlideSpec, to: SlideType): SlideSwitch => {
         return { type: to, columns: ['Note'], rows: texts.map(label => ({ label, values: ['—'] })) };
       case 'flow':
         return { type: to, items: texts.slice(0, 6).map(title => ({ title })) };
+      case 'points':
+        return { type: to, items: texts.slice(0, POINTS_MAX_ITEMS).map(title => ({ title })) };
+      case 'rows':
+        return { type: to, items: texts.slice(0, ROWS_MAX_ITEMS).map(title => ({ title })) };
       case 'timeline':
         return { type: to, items: texts.map((title, index) => ({ when: `Step ${index + 1}`, title })) };
       case 'feature-showcase':

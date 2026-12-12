@@ -196,7 +196,7 @@ layout, or the panel says in a sentence why it cannot:
 
 - always kept: the slide's `title`, `subtitle` and `notes`, and how it is
   drawn (`background`, `backdrop`, `transition`, `footer`, `fragments`…);
-- lists (bullets, columns, grid, metrics, timeline, flow) become one another
+- lists (bullets, columns, grid, metrics, timeline, flow, points, rows) become one another
   item for item: a column is a heading and its text, a metric a value and a
   label (so metrics need both), a timeline's date, a flow step's label and a
   grid cell's kicker are the same thing (a list without one puts it before
