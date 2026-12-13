@@ -396,6 +396,7 @@ export const DeckRenderer = ({
       footer={footer}
       index={position + 1}
       total={total}
+      watermark={spec.deck?.watermark}
     />
   ));
 

@@ -2013,6 +2013,141 @@ html.reveal-print .dla-deck {
 .dla-deck .dla-summary--default { --dla-summary-strong: var(--dla-deck-accent); }
 
 /*
+ * A watermark (`watermark` on a deck or a slide): a word or two set diagonally
+ * in the slide's background, in one of five looks. It comes before the layout
+ * in the slide's section and is not stacked, so what the slide says is drawn
+ * over it; it takes no pointer.
+ */
+.dla-deck .dla-watermark {
+  --dla-watermark-color: var(--dla-deck-foreground);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dla-deck .dla-watermark--accent { --dla-watermark-color: var(--dla-deck-accent); }
+.dla-deck .dla-watermark--success { --dla-watermark-color: var(--dla-deck-success); }
+.dla-deck .dla-watermark--danger { --dla-watermark-color: var(--dla-deck-danger); }
+.dla-deck .dla-watermark--warning { --dla-watermark-color: var(--dla-deck-warning, #d29922); }
+.dla-deck .dla-watermark--done { --dla-watermark-color: var(--dla-deck-done); }
+.dla-deck .dla-watermark--severe { --dla-watermark-color: var(--dla-deck-severe); }
+.dla-deck .dla-watermark--sponsors { --dla-watermark-color: var(--dla-deck-sponsors); }
+.dla-deck .dla-watermark--neutral { --dla-watermark-color: var(--dla-deck-foreground); }
+
+/* In a corner: clear of the slide's edges and of its footer. Tiled and band cover the slide anyway. */
+.dla-deck .dla-watermark--at-top-left { align-items: flex-start; justify-content: flex-start; padding: 110px 90px; }
+.dla-deck .dla-watermark--at-top-right { align-items: flex-start; justify-content: flex-end; padding: 110px 90px; }
+.dla-deck .dla-watermark--at-bottom-left { align-items: flex-end; justify-content: flex-start; padding: 130px 90px; }
+.dla-deck .dla-watermark--at-bottom-right { align-items: flex-end; justify-content: flex-end; padding: 130px 90px; }
+.dla-deck .dla-watermark--tiled,
+.dla-deck .dla-watermark--band {
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+/* In a corner it is a mark, not a backdrop: smaller. */
+.dla-deck .dla-watermark[class*='--at-top'] .dla-watermark-text,
+.dla-deck .dla-watermark[class*='--at-bottom'] .dla-watermark-text {
+  font-size: 0.55em;
+}
+.dla-deck .dla-watermark[class*='--at-top'],
+.dla-deck .dla-watermark[class*='--at-bottom'] {
+  font-size: 190px;
+}
+.dla-deck .dla-watermark--stamp[class*='--at-top'],
+.dla-deck .dla-watermark--stamp[class*='--at-bottom'] {
+  font-size: 120px;
+}
+
+.dla-deck .dla-watermark-turn {
+  flex: 0 0 auto;
+  transform: rotate(var(--dla-watermark-angle, -24deg));
+  opacity: var(--dla-watermark-opacity, var(--dla-watermark-look-opacity, 0.08));
+}
+
+.dla-deck .dla-watermark-text {
+  display: block;
+  font-family: var(--dla-deck-font);
+  font-size: 190px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--dla-watermark-color);
+}
+
+.dla-deck .dla-watermark--long .dla-watermark-text {
+  font-size: 110px;
+}
+
+/* The contour of the letters alone. */
+.dla-deck .dla-watermark--outline { --dla-watermark-look-opacity: 0.22; }
+.dla-deck .dla-watermark--outline .dla-watermark-text {
+  color: transparent;
+  -webkit-text-stroke: 3px var(--dla-watermark-color);
+}
+
+/* The letters filled, faint. */
+.dla-deck .dla-watermark--solid { --dla-watermark-look-opacity: 0.07; }
+
+/* A rubber stamp: the text in a double frame. */
+.dla-deck .dla-watermark--stamp { --dla-watermark-look-opacity: 0.16; }
+.dla-deck .dla-watermark--stamp .dla-watermark-text {
+  padding: 14px 36px 8px;
+  border: 8px solid var(--dla-watermark-color);
+  border-radius: 20px;
+  outline: 3px solid var(--dla-watermark-color);
+  outline-offset: 7px;
+  font-size: 120px;
+  letter-spacing: 0.1em;
+}
+.dla-deck .dla-watermark--stamp.dla-watermark--long .dla-watermark-text {
+  font-size: 72px;
+}
+
+/* The text repeated over the whole slide, every other row shifted. */
+.dla-deck .dla-watermark--tiled { --dla-watermark-look-opacity: 0.07; }
+.dla-deck .dla-watermark--tiled .dla-watermark-turn {
+  display: grid;
+  grid-template-columns: repeat(6, max-content);
+  gap: 64px 96px;
+}
+.dla-deck .dla-watermark--tiled .dla-watermark-text,
+.dla-deck .dla-watermark--tiled.dla-watermark--long .dla-watermark-text {
+  font-size: 44px;
+  letter-spacing: 0.14em;
+}
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 7),
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 8),
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 9),
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 10),
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 11),
+.dla-deck .dla-watermark--tiled .dla-watermark-text:nth-child(12n + 12) {
+  transform: translateX(50%);
+}
+
+/* A wash from edge to edge, the text on it. */
+.dla-deck .dla-watermark--band { --dla-watermark-look-opacity: 0.1; }
+.dla-deck .dla-watermark--band .dla-watermark-turn {
+  width: 300%;
+  padding: 26px 0 20px;
+  text-align: center;
+  background: var(--dla-watermark-color);
+}
+.dla-deck .dla-watermark--band .dla-watermark-text,
+.dla-deck .dla-watermark--band.dla-watermark--long .dla-watermark-text {
+  font-size: 96px;
+  letter-spacing: 0.3em;
+  color: var(--dla-deck-background);
+}
+
+/*
  * A corner ribbon (`cornerRibbon` on a slide): a band across the top-right
  * corner, over every layout, in one of the deck's tones. Positioned against
  * the slide's section; it takes no pointer.

@@ -9,11 +9,13 @@ import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
 import { CornerRibbon } from '../chrome/CornerRibbon';
 import { SlideTrail } from '../chrome/SlideTrail';
+import { SlideWatermark } from '../chrome/Watermark';
 import type {
   DeckFooterSpec,
   DeckTemplate,
   DeckTheme,
   SlideSpec,
+  WatermarkSpec,
 } from '../types';
 
 type SlideRendererProps = {
@@ -23,6 +25,8 @@ type SlideRendererProps = {
   footer: DeckFooterSpec;
   index: number;
   total: number;
+  /** The deck's watermark (`deck.watermark`), which the slide's own goes over. */
+  watermark?: WatermarkSpec;
 };
 
 /**
@@ -41,15 +45,19 @@ export const SlideContent = ({
   footer,
   index,
   total,
+  watermark,
 }: SlideRendererProps): JSX.Element => {
   const Layout = resolveLayout(template, slide.type);
   // The corner ribbon, over every layout (a template's own included).
   const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
   // The trail of steps, over every layout too, in the slide's top padding.
   const trail = <SlideTrail spec={slide.trail} />;
+  // The watermark, behind every layout: before it in the page, so the layout's content is drawn over it.
+  const mark = <SlideWatermark spec={slide.watermark} deck={watermark} />;
   const toned = slide.accentTone && slide.accentTone !== 'accent';
   const content = Layout ? (
     <>
+    {mark}
     <Layout
       slide={slide}
       template={template}

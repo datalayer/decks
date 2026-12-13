@@ -146,6 +146,7 @@ const Vignette = ({ spec, slide, number, root }: VignetteProps): JSX.Element => 
                 footer={footer}
                 index={number}
                 total={spec.slides.length}
+                watermark={spec.deck?.watermark}
               />
             </section>
           </div>

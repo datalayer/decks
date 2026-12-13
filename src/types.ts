@@ -84,6 +84,40 @@ export type CornerRibbonTone = DeckTone | 'done' | 'severe' | 'sponsors' | 'neut
  */
 export type CornerRibbonSpec = string | { text: string; tone?: CornerRibbonTone };
 
+/**
+ * How a watermark is drawn:
+ * - `outline` (the default): large letters, their contour alone;
+ * - `solid`: large letters, filled, faint;
+ * - `stamp`: a rubber stamp, its text in a double frame;
+ * - `tiled`: the text repeated over the whole slide, small;
+ * - `band`: a wash across the slide from edge to edge, the text on it.
+ */
+export type WatermarkLook = 'outline' | 'solid' | 'stamp' | 'tiled' | 'band';
+
+/** Where a watermark sits on the slide: its centre, or one of its corners (clear of the footer). */
+export type WatermarkPosition = 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/**
+ * A diagonal watermark in a slide's background, behind what the slide says:
+ * its text, or its text with how it looks. Text of a word or two, such as
+ * `DRAFT`, `CONFIDENTIAL` or `READY`.
+ */
+export type WatermarkSpec =
+  | string
+  | {
+      text?: string;
+      /** `outline` when unsaid. */
+      look?: WatermarkLook;
+      /** One of the deck's tones; `neutral` (the foreground) when unsaid. */
+      tone?: CornerRibbonTone;
+      /** Degrees, counter-clockwise from the horizontal: `24` when unsaid, between -90 and 90. */
+      angle?: number;
+      /** From 0 to 1, in place of its look's own. */
+      opacity?: number;
+      /** `center` when unsaid. A `tiled` or `band` watermark covers the slide wherever it is put. */
+      position?: WatermarkPosition;
+    };
+
 /** What every slide may say, whatever its type. */
 export type SlideBase = {
   /** Stable identifier, used for the deck outline and for deep links. */
@@ -125,6 +159,12 @@ export type SlideBase = {
    * such as `PAIN 3`, `NEW` or `DRAFT`, read before the slide is.
    */
   cornerRibbon?: CornerRibbonSpec;
+  /**
+   * A diagonal watermark in this slide's background. Over the deck's
+   * (`deck.watermark`): what it says here replaces what the deck says, field
+   * by field, and `false` draws none on this slide.
+   */
+  watermark?: WatermarkSpec | false;
   /**
    * A line of steps across the slide's top edge, on every layout: where this
    * slide stands in a sequence several slides share (four questions, say, each
@@ -572,6 +612,11 @@ export type DeckMeta = {
   theme?: string;
   /** The colour mode to draw it in: `light`, `dark`, or `auto`. */
   colorMode?: 'light' | 'dark' | 'auto';
+  /**
+   * A diagonal watermark in the background of every slide. A slide changes it
+   * with its own `watermark`, or turns it off with `watermark: false`.
+   */
+  watermark?: WatermarkSpec;
 };
 
 /**

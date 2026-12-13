@@ -257,6 +257,43 @@ muted tone, when unsaid), `accent`, `success`, `warning` or `danger`.
     variant: accent
 ```
 
+### Watermark
+
+A deck or a slide may carry a diagonal watermark in its background, behind what
+the slide says: a word or two such as `DRAFT`, `CONFIDENTIAL` or `READY`.
+
+```yaml
+deck:
+  title: Quarterly review
+  template: datalayer
+  watermark: Draft                 # on every slide: an outline, leaning 24 degrees
+slides:
+  - type: bullets
+    title: Results
+    items: [Revenue up, Churn down]
+    watermark:                     # this slide's own, over the deck's, field by field
+      text: Ready
+      look: tiled
+      tone: success
+  - type: title
+    title: Thank you
+    watermark: false               # none on this slide
+```
+
+| Field | Values | When unsaid |
+| --- | --- | --- |
+| `text` | A word or two | The deck's text |
+| `look` | `outline` (the letters' contour), `solid` (filled, faint), `stamp` (a rubber stamp in a double frame), `tiled` (the text repeated small all over the slide), `band` (a wash from edge to edge, the text on it) | `outline` |
+| `tone` | `accent`, `success`, `danger`, `warning`, `done`, `severe`, `sponsors`, `neutral` | `neutral` |
+| `angle` | Degrees counter-clockwise, from -90 to 90 | `24` |
+| `opacity` | From 0 to 1 | Its look's own |
+| `position` | `center`, `top-left`, `top-right`, `bottom-left`, `bottom-right`; `tiled` and `band` cover the slide wherever they are put | `center` |
+
+A string is the text alone. What a slide says replaces what the deck says, one
+field at a time, so a slide may change only the text or only the look. The
+watermark is decoration: it is hidden from screen readers, takes no click, and
+cards and pictures on the slide are drawn over it.
+
 ### Notes, Play and Video
 
 Every slide may carry `notes`. Above a deck, **Notes** shows them to the

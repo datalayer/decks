@@ -13,7 +13,7 @@
  *
  * - **Always kept**: the slide's `title` and `subtitle`, its `notes`, and how
  *   it is drawn (`id`, `background`, `backgroundImage`, `transition`,
- *   `footer`, `backdrop`, `fragments`, `cornerRibbon`).
+ *   `footer`, `backdrop`, `fragments`, `cornerRibbon`, `watermark`).
  * - **A list** — bullets, columns, grid, metrics, timeline, flow, points, rows — becomes
  *   any other list, item for item:
  *   - a bullet is an item's title; going to bullets, an item is one line,
@@ -160,8 +160,8 @@ const plural = (count: number, one: string): string => `${count} ${one}${count =
 
 /** How the slide is drawn, carried to any layout. */
 const drawing = (slide: SlideSpec): SlideBase => {
-  const { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon } = slide;
-  const base: SlideBase = { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon };
+  const { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon, watermark } = slide;
+  const base: SlideBase = { id, notes, background, backgroundImage, transition, footer, backdrop, fragments, cornerRibbon, watermark };
   for (const key of Object.keys(base) as (keyof SlideBase)[]) {
     if (base[key] === undefined) {
       delete base[key];
