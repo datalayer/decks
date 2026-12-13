@@ -1330,8 +1330,10 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
 }
 
+/* The tag sits at the foot of its point, so the tags of a row stand on one line however long the sentences above them. */
 .dla-deck .dla-point-tag {
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 4px;
   color: var(--dla-point-color);
   font-size: 16px;
   font-weight: 650;
