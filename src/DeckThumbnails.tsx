@@ -14,12 +14,19 @@
  * Reveal per vignette. Each is drawn once it comes near the sidebar's visible
  * part, so a deck of thirty slides draws only what is looked at.
  *
+ * For the deck's owner (`edit`) it is a slide sorter too: a toolbar above the
+ * vignettes adds a slide, copies the current one, moves it up or down and
+ * deletes it; a vignette is dragged to where it goes; and the keyboard does
+ * the same from the list (Alt+↑ and Alt+↓ move, Ctrl/⌘+D copies, Delete
+ * removes). What happened is said in a live region.
+ *
  * @module DeckThumbnails
  */
 
 import type { JSX, KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Text } from '@primer/react';
+import { IconButton, Text } from '@primer/react';
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
 import { Box, scrollbarSx } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
@@ -165,6 +172,20 @@ export type DeckThumbnailsProps = {
   current: number;
   /** Move the deck to this slide, 0-based. */
   onGo: (index: number) => void;
+  /** The deck is the reader's to change: the sidebar is a slide sorter too. */
+  edit?: ThumbnailsEdit;
+};
+
+/** What the sidebar of an owner's deck does to its slides; every index 0-based. */
+export type ThumbnailsEdit = {
+  /** *New slide* was pressed: the host offers the layouts (`button` gets the focus back). */
+  onNew: (button: HTMLElement | null) => void;
+  /** Whether the host's layout chooser is open, and its id, for the button to say. */
+  newOpen?: boolean;
+  newControls?: string;
+  onDuplicate: (index: number) => void;
+  onDelete: (index: number) => void;
+  onMove: (from: number, to: number) => void;
 };
 
 /**
@@ -174,7 +195,14 @@ export type DeckThumbnailsProps = {
  * Enter or Space moving the deck to the slide reached. The slide on screen
  * is the one selected, and is scrolled into view as the deck moves.
  */
-export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnailsProps): JSX.Element => {
+export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThumbnailsProps): JSX.Element => {
+  // What the last change to the slides was, said to a screen reader.
+  const [said, setSaid] = useState('');
+  // The vignette being dragged, and the one it is held over.
+  const [dragged, setDragged] = useState<number | undefined>();
+  const [over, setOver] = useState<number | undefined>();
+  // A change made from the keyboard: the focus follows the slide to where it lands.
+  const follow = useRef(false);
   // The navigation, which scrolls: where the vignettes are looked for.
   const [nav, setNav] = useState<HTMLElement | null>(null);
   // The vignette the keyboard is on: the current one until the arrows move.
@@ -187,6 +215,10 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
     if (!nav || !option) {
       return;
     }
+    if (follow.current) {
+      follow.current = false;
+      option.focus();
+    }
     const seen = nav.getBoundingClientRect();
     const there = option.getBoundingClientRect();
     if (there.top < seen.top) {
@@ -194,7 +226,7 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
     } else if (there.bottom > seen.bottom) {
       nav.scrollTop += there.bottom - seen.bottom;
     }
-  }, [current, nav]);
+  }, [current, nav, count, spec.slides]);
   const focus = (position: number) => {
     const next = Math.min(count - 1, Math.max(0, position));
     setFocused(next);
@@ -204,7 +236,44 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
       onGo(next);
     }
   };
+  const move = (from: number, to: number) => {
+    if (!edit || to < 0 || to >= count || to === from) {
+      return;
+    }
+    edit.onMove(from, to);
+    setSaid(`Slide ${from + 1} moved to position ${to + 1} of ${count}.`);
+  };
+  const duplicate = (position: number) => {
+    edit?.onDuplicate(position);
+    setSaid(`Slide ${position + 1} copied as slide ${position + 2}.`);
+  };
+  const remove = (position: number) => {
+    if (!edit || count <= 1) {
+      return;
+    }
+    edit.onDelete(position);
+    setSaid(`Slide ${position + 1} deleted; ${count - 1} left.`);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (edit) {
+      follow.current = true;
+      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        move(focused, focused + (event.key === 'ArrowUp' ? -1 : 1));
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        duplicate(focused);
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        remove(focused);
+        return;
+      }
+      follow.current = false;
+    }
     const moves: Record<string, number> = {
       ArrowDown: focused + 1,
       ArrowRight: focused + 1,
@@ -229,13 +298,93 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
         aria-label="Thumbnails"
         data-deck-chrome=""
         data-prevent-swipe=""
-        sx={{ height: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
+        sx={{ height: '100%', width: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
         ref={setNav}
       >
+        {edit && (
+          <Box
+            role="toolbar"
+            aria-label="Slides"
+            data-slides-toolbar=""
+            sx={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 1,
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 1,
+              px: 2,
+              py: 1,
+              bg: 'canvas.default',
+              borderBottomWidth: 1,
+              borderBottomStyle: 'solid',
+              borderBottomColor: 'border.default',
+            }}
+          >
+            <IconButton
+              icon={PlusIcon}
+              aria-label="New slide"
+              aria-expanded={Boolean(edit.newOpen)}
+              aria-controls={edit.newOpen ? edit.newControls : undefined}
+              size="small"
+              variant="invisible"
+              onClick={event => edit.onNew(event.currentTarget)}
+              data-slides-new=""
+            />
+            <IconButton
+              icon={CopyIcon}
+              aria-label={`Duplicate slide ${current + 1}`}
+              size="small"
+              variant="invisible"
+              onClick={() => duplicate(current)}
+              data-slides-duplicate=""
+            />
+            <IconButton
+              icon={ArrowUpIcon}
+              aria-label={`Move slide ${current + 1} up`}
+              size="small"
+              variant="invisible"
+              disabled={current === 0}
+              onClick={() => move(current, current - 1)}
+              data-slides-up=""
+            />
+            <IconButton
+              icon={ArrowDownIcon}
+              aria-label={`Move slide ${current + 1} down`}
+              size="small"
+              variant="invisible"
+              disabled={current >= count - 1}
+              onClick={() => move(current, current + 1)}
+              data-slides-down=""
+            />
+            <IconButton
+              icon={TrashIcon}
+              aria-label={`Delete slide ${current + 1}`}
+              size="small"
+              variant="invisible"
+              disabled={count <= 1}
+              onClick={() => remove(current)}
+              data-slides-delete=""
+            />
+          </Box>
+        )}
+        {edit && (
+          <Box
+            role="status"
+            aria-live="polite"
+            data-slides-said=""
+            sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}
+          >
+            {said}
+          </Box>
+        )}
         <Box
           as="ul"
           role="listbox"
           aria-label="Thumbnails"
+          aria-description={
+            edit ? 'Alt+Up and Alt+Down move the slide, Control+D copies it, Delete removes it.' : undefined
+          }
           onKeyDown={onKeyDown}
           sx={{ listStyle: 'none', m: 0, p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}
         >
@@ -254,13 +403,55 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo }: DeckThumbnail
                   setFocused(position);
                   onGo(position);
                 }}
+                draggable={edit ? true : undefined}
+                onDragStart={
+                  edit
+                    ? event => {
+                        setDragged(position);
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', String(position));
+                      }
+                    : undefined
+                }
+                onDragOver={
+                  edit && dragged !== undefined
+                    ? event => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                        setOver(position);
+                      }
+                    : undefined
+                }
+                onDrop={
+                  edit && dragged !== undefined
+                    ? event => {
+                        event.preventDefault();
+                        move(dragged, position);
+                        setDragged(undefined);
+                        setOver(undefined);
+                      }
+                    : undefined
+                }
+                onDragEnd={
+                  edit
+                    ? () => {
+                        setDragged(undefined);
+                        setOver(undefined);
+                      }
+                    : undefined
+                }
+                data-slide-drop={over === position && dragged !== undefined && dragged !== position ? '' : undefined}
                 sx={{
+                  opacity: dragged === position ? 0.5 : 1,
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 2,
                   cursor: 'pointer',
                   borderRadius: 2,
-                  outline: 'none',
+                  // Where the dragged slide lands: dashed around the slide it takes the place of.
+                  outline: over === position && dragged !== undefined && dragged !== position ? '2px dashed' : 'none',
+                  outlineColor: 'accent.emphasis',
+                  outlineOffset: '2px',
                   '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.fg', outlineOffset: '2px' },
                 }}
               >

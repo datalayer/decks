@@ -389,6 +389,7 @@ describe('DeckView', () => {
       'appearance',
       'template',
       'layout',
+      'edit',
       'exit',
     ]);
     expect(deck?.querySelector('[data-present-draw] [aria-label="Draw"]')).not.toBeNull();

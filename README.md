@@ -105,12 +105,96 @@ What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
 
+## The editor
+
+`DeckEditor` is the whole editor of a deck as one component: the slides as
+they will be shown, with their owner's tools (Appearance, Template, Layout,
+Edit slide and a slide sorter), the specification as text on a second tab,
+undo and redo, and a Save that validates first. It needs no backend.
+
+```tsx
+import { DeckEditor, localStorageDeckStore, quarterlyReview } from '@datalayer/decks';
+
+// The editor holds the deck; you are told of every change.
+<DeckEditor defaultValue={spec} onChange={spec => console.log(spec)} />
+
+// You hold the deck (a store an agent also writes to, say), and save it.
+<DeckEditor value={spec} onChange={setSpec} onSave={spec => api.put(spec)} />
+
+// A store loads and saves it: here, this browser.
+<DeckEditor store={localStorageDeckStore('my-deck', starter)} />
+```
+
+| Prop | What |
+| --- | --- |
+| `value`, `onChange` | the deck held by the host (controlled) |
+| `defaultValue` | the deck to start from, held by the editor |
+| `store` | `{ load, save }` in place of either: `memoryDeckStore`, `localStorageDeckStore`, or your own |
+| `onSave` | save a deck that passed validation; without it (and without a store) there is no Save button |
+| `savedValue` | the deck as last saved, when the host knows: what "unsaved changes" is measured against |
+| `hideSave` | leave Save out of the editor's bar; the host shows its own on `onStateChange` and the handle |
+| `readOnly` | show the deck and its specification, change neither |
+| `slide`, `onSlideChange` | the slide shown, 1-based, when the host holds it |
+| `controls`, `deckKey`, `printPath`, `videoPublisher` | as `DeckView` takes them |
+| `specText` | the format of the Specification tab: `{ language, stringify, parse }`; JSON when absent |
+| `SpecEditor` | a code editor for that tab (`{ value, onChange, language, ariaLabel, readOnly }`); a text area when absent |
+| `aboveDeck`, `actions` | content above the deck, and more actions at the end of the editor's bar |
+| `onNotice` | told what to say (a save done, a save refused); the editor says it in its bar when absent |
+| `onStateChange` | `{ dirty, saving, pane, slides, canUndo, canRedo }`, for a header that shows it |
+| `ref` | `{ save({ fromText? }), spec(), undo(), redo(), showPane(pane) }` |
+
+Keys: Ctrl/⌘+S saves; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) undo and redo
+outside a text field; in the Thumbnails sidebar, Alt+↑ and Alt+↓ move the
+slide, Ctrl/⌘+D copies it and Delete removes it.
+
+The slide operations are functions too (`insertSlideAt`, `duplicateSlideAt`,
+`removeSlideAt`, `moveSlide`, `newSlide(type)`), each answering the deck as
+it becomes and the slide to show.
+
+### With Datalayer as the backend
+
+`@datalayer/decks/datalayer` is the same editor on
+[`@datalayer/core`](https://github.com/datalayer/core) (an optional peer
+dependency): core's configuration says where the services are, core's session
+holds the token, and core's hooks list the spaces, list and create the decks,
+and read and save a deck.
+
+```tsx
+import { DatalayerSession } from '@datalayer/core/lib/components/session';
+import { DatalayerDecks, DatalayerDeckEditor } from '@datalayer/decks/datalayer';
+
+// Sign in with a token, pick a space, open or create a deck, edit, Save.
+<DatalayerSession>
+  <DatalayerDecks />
+</DatalayerSession>
+
+// Or one deck, by id, for a reader you already signed in.
+<DatalayerSession token={token} configuration={{ iamUrl, spacerUrl }}>
+  <DatalayerDeckEditor deckId={deckId} />
+</DatalayerSession>
+```
+
+- `DatalayerSession` (core's) — `configuration` (merged into core's; core's
+  defaults when absent), `token`, `queryClient`. An application that already
+  mounts core's query client and sign-in does not need it.
+- `DatalayerDecks` — `spaceId`, `deckId`, `onOpen`, `editor` (props passed to
+  the editor).
+- `DatalayerDeckEditor` — `deckId`, and `DeckEditor`'s props but the ones
+  that say where the deck comes from.
+- `useDatalayerDeck(deckId)` — `{ deck, spec, pending, error, accessDenied,
+  save, saving, rename, renaming }`, for a host that composes its own page
+  around `DeckEditor`.
+
+Both modes run in the example app: `make dev-app`, then `?example=editor`
+(no backend, the deck kept in the browser) and `?example=datalayer`
+(`src/examples/editor/`).
+
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to ten buttons, in this order:
-**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and three that
+`DeckView` draws the deck's title and up to eleven buttons, in this order:
+**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and four that
 open a side panel beside the deck (under it on a narrow screen):
-**Appearance**, **Template** and **Layout**. One prop says which:
+**Appearance**, **Template**, **Layout** and **Edit slide**. One prop says which:
 
 ```tsx
 <DeckView spec={spec} controls={['thumbnails', 'notes', 'pdf', 'present', 'appearance']} />
@@ -122,17 +206,27 @@ open a side panel beside the deck (under it on a narrow screen):
   there. It is open on every deck until a reader closes it; this browser then
   keeps it closed (`localStorage`, key `dla-deck-thumbnails`). Presenting,
   it lies over the deck's left edge, under a button that hides and shows it
-  (the right-click overlay toggles it too).
+  (the right-click overlay toggles it too). On the owner's deck
+  (`onSpecChange`) it manages the slides as well: a toolbar adds a slide in a
+  layout picked from a gallery (**New slide**), copies the current one, moves
+  it up or down and deletes it; a thumbnail is dragged onto the slide whose
+  place it takes; Alt+↑ and Alt+↓ move, Ctrl/⌘+D copies, Delete removes; and
+  what happened is said in a live region.
+- **Edit slide** (`edit`) opens the words of the current slide as fields: its
+  title and subtitle, the lines its layout has (a statement, a quote, a
+  caption, a call to action), its points one per line when they are plain
+  text, and its speaker notes. What is typed shows on the slide at once.
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all ten when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template and Layout. `parseDeckControls("thumbnails,notes,pdf")` reads a
+  all eleven when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Template, Layout and Edit slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,pdf")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
 - A button named still needs what it works with: **Download PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
-  **Template** and **Layout** an `onSpecChange` — they change the deck, so
-  they are offered to its owner only.
-- `onSpecChange(spec)` — the deck is the reader's to change: the three panels
-  hand the changed spec to the host, which shows it and saves it.
+  **Template**, **Layout** and **Edit slide** an `onSpecChange` — they change
+  the deck, so they are offered to its owner only.
+- `onSpecChange(spec)` — the deck is the reader's to change: the panels and
+  the sidebar's slide tools hand the changed spec to the host, which shows it
+  and saves it.
 - `deckKey` — the deck's identity, under which a reader's own Appearance
   choice is kept in their browser.
 
@@ -158,8 +252,8 @@ overview hides it.
 **Presenting: right-click for the buttons** — fullscreen shows the deck
 alone, so a right-click on it opens the toolbar's actions in an overlay at the
 pointer: Notes, Download PDF, Play (Pause, Resume, Stop), Video, the Draw
-split button, Appearance, Template and Layout — the ones `controls` names,
-Template and Layout for the owner only — and **Exit fullscreen**. It is drawn
+split button, Appearance, Template, Layout and Edit slide — the ones `controls` names,
+Template, Layout and Edit slide for the owner only — and **Exit fullscreen**. It is drawn
 inside the fullscreen deck and in the deck's theme; Primer's overlays (the
 Draw menu among them) open there too while presenting, and a panel opened
 from it shows over the deck's right edge. The keyboard: the focus goes into

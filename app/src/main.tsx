@@ -9,8 +9,10 @@ import { createRoot } from 'react-dom/client';
 import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
-import { ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
+import { Box, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import App, { type DecksHostConfig } from './App';
+import { LocalDeckEditorExample } from '../../src/examples/editor/LocalDeckEditorExample';
+import { DatalayerDeckEditorExample } from '../../src/examples/editor/DatalayerDeckEditorExample';
 import './styles.css';
 
 /**
@@ -78,6 +80,20 @@ async function main() {
   // Generic extension discovery belongs to a generic Reactor host; doing it
   // here started every unrelated extension installed in the Python environment.
   // What the server *names* among the bundled optional plugins is activated.
+  // The two editor examples, each a page of its own: `?example=editor` (no
+  // backend, the deck kept in this browser) and `?example=datalayer`
+  // (Datalayer as the backend, through @datalayer/core).
+  const example = new URLSearchParams(window.location.search).get('example');
+  if (example === 'editor' || example === 'datalayer') {
+    createRoot(document.getElementById('root')!).render(
+      <React.StrictMode>
+        <ThemedProvider useStore={useThemeStore}>
+          <Box p={3}>{example === 'editor' ? <LocalDeckEditorExample /> : <DatalayerDeckEditorExample />}</Box>
+        </ThemedProvider>
+      </React.StrictMode>,
+    );
+    return;
+  }
   const config = await hostConfig();
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
