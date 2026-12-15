@@ -2,6 +2,10 @@
 
 # ☰ 🃏 Datalayer Decks
 
+![The Datalayer Decks editor: moving between slides through the thumbnails, adding a slide from a layout, typing its text in the Edit slide panel, and changing the template of the whole deck](https://images.datalayer.io/products/decks/decks-editor.gif)
+
+_`DeckEditor`: a slide added from a layout, its text typed and drawn at once, and the whole deck in another template._
+
 Slide decks, described as data — and the [Reactor](https://reactor.datalayer.tech)
 plugin that puts them in any Reactor shell.
 
