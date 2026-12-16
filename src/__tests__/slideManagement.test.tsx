@@ -205,6 +205,25 @@ describe('the slide sorter', () => {
     expect(calls).toEqual(['move 1 0', 'move 1 2', 'duplicate 1', 'delete 1']);
     expect(list.getAttribute('aria-description')).toContain('Alt+Up');
   });
+
+  it('leaves the focus alone after a keyboard move that could not be made', () => {
+    const noop = () => undefined;
+    const edit = { onNew: noop, onDuplicate: noop, onDelete: noop, onMove: noop };
+    const at = (current: number) =>
+      createElement(DeckThumbnails, { id: 't', spec, theme, current, onGo: noop, edit });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(at(0)));
+    // Already the first: nothing moves, so nothing is followed later.
+    key(host.querySelector('[role="listbox"]') as HTMLElement, 'ArrowUp', { altKey: true });
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    act(() => root.render(at(1)));
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
 });
 
 describe('the owner’s deck', () => {

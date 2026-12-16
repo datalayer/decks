@@ -201,7 +201,7 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThu
   // The vignette being dragged, and the one it is held over.
   const [dragged, setDragged] = useState<number | undefined>();
   const [over, setOver] = useState<number | undefined>();
-  // A change made from the keyboard: the focus follows the slide to where it lands.
+  // A change the keyboard made (one refused, at either end, is none): the focus follows the slide to where it lands.
   const follow = useRef(false);
   // The navigation, which scrolls: where the vignettes are looked for.
   const [nav, setNav] = useState<HTMLElement | null>(null);
@@ -236,43 +236,44 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThu
       onGo(next);
     }
   };
-  const move = (from: number, to: number) => {
+  const move = (from: number, to: number, fromKeyboard = false) => {
     if (!edit || to < 0 || to >= count || to === from) {
       return;
     }
     edit.onMove(from, to);
+    follow.current = fromKeyboard;
     setSaid(`Slide ${from + 1} moved to position ${to + 1} of ${count}.`);
   };
-  const duplicate = (position: number) => {
+  const duplicate = (position: number, fromKeyboard = false) => {
     edit?.onDuplicate(position);
+    follow.current = fromKeyboard;
     setSaid(`Slide ${position + 1} copied as slide ${position + 2}.`);
   };
-  const remove = (position: number) => {
+  const remove = (position: number, fromKeyboard = false) => {
     if (!edit || count <= 1) {
       return;
     }
     edit.onDelete(position);
+    follow.current = fromKeyboard;
     setSaid(`Slide ${position + 1} deleted; ${count - 1} left.`);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     if (edit) {
-      follow.current = true;
       if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault();
-        move(focused, focused + (event.key === 'ArrowUp' ? -1 : 1));
+        move(focused, focused + (event.key === 'ArrowUp' ? -1 : 1), true);
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
         event.preventDefault();
-        duplicate(focused);
+        duplicate(focused, true);
         return;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
-        remove(focused);
+        remove(focused, true);
         return;
       }
-      follow.current = false;
     }
     const moves: Record<string, number> = {
       ArrowDown: focused + 1,

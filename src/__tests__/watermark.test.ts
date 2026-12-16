@@ -14,7 +14,7 @@ import { WATERMARK_LOOKS, WATERMARK_POSITIONS, watermarkOf } from '../chrome/Wat
 import { switchSlide } from '../slideLayouts';
 import type { DeckFooterSpec, DeckTheme, SlideSpec, WatermarkSpec } from '../types';
 
-const footer: DeckFooterSpec = { enabled: false };
+const footer: DeckFooterSpec = { enabled: false, logo: false, href: '', holder: '', slideNumbers: false };
 const draw = (slide: SlideSpec, watermark?: WatermarkSpec): string =>
   renderToStaticMarkup(
     createElement(SlideContent, { slide, template: datalayerTemplate, theme: datalayerTemplate.theme as DeckTheme, footer, index: 1, total: 1, watermark }),

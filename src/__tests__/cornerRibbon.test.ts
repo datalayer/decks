@@ -14,7 +14,7 @@ import { cornerRibbonOf } from '../chrome/CornerRibbon';
 import { switchSlide } from '../slideLayouts';
 import type { DeckFooterSpec, DeckTheme, SlideSpec } from '../types';
 
-const footer: DeckFooterSpec = { enabled: false };
+const footer: DeckFooterSpec = { enabled: false, logo: false, href: '', holder: '', slideNumbers: false };
 const draw = (slide: SlideSpec): string =>
   renderToStaticMarkup(
     createElement(SlideContent, { slide, template: datalayerTemplate, theme: datalayerTemplate.theme as DeckTheme, footer, index: 1, total: 1 }),

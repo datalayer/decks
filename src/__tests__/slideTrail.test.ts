@@ -9,9 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { datalayerTemplate } from '../templates';
 import { SlideContent } from '../runtime/SlideRenderer';
 import { slideTrailOf } from '../chrome/SlideTrail';
+import { switchSlide } from '../slideLayouts';
 import type { DeckFooterSpec, DeckTheme, SlideSpec } from '../types';
 
-const footer: DeckFooterSpec = { enabled: false };
+const footer: DeckFooterSpec = { enabled: false, logo: false, href: '', holder: '', slideNumbers: false };
 const draw = (slide: SlideSpec): string =>
   renderToStaticMarkup(
     createElement(SlideContent, { slide, template: datalayerTemplate, theme: datalayerTemplate.theme as DeckTheme, footer, index: 1, total: 1 }),
@@ -39,5 +40,11 @@ describe('a slide trail', () => {
       expect(html).toContain('dla-slide-trail-step--ahead');
     }
     expect(draw({ type: 'bullets', title: 'L', items: ['a'] } as SlideSpec)).not.toContain('dla-slide-trail');
+  });
+
+  it('stays with the slide, as its accent tone does, when its layout is switched', () => {
+    const trail = { steps: ['A', 'B'], current: 1 };
+    const slide = { type: 'bullets', title: 'List', items: ['a', 'b'], trail, accentTone: 'success' } as SlideSpec;
+    expect(switchSlide(slide, 'grid').slide).toMatchObject({ type: 'grid', trail, accentTone: 'success' });
   });
 });

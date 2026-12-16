@@ -209,8 +209,8 @@ open a side panel beside the deck (under it on a narrow screen):
   in the accent colour. A click, or the arrow keys and Enter, moves the deck
   there. It is open on every deck until a reader closes it; this browser then
   keeps it closed (`localStorage`, key `dla-deck-thumbnails`). Presenting,
-  it lies over the deck's left edge, under a button that hides and shows it
-  (the right-click overlay toggles it too). On the owner's deck
+  the deck takes the whole screen: the sidebar starts hidden, and the
+  right-click overlay shows it over the deck's left edge. On the owner's deck
   (`onSpecChange`) it manages the slides as well: a toolbar adds a slide in a
   layout picked from a gallery (**New slide**), copies the current one, moves
   it up or down and deletes it; a thumbnail is dragged onto the slide whose
@@ -293,7 +293,7 @@ library, drawn as small picture tiles. What the slide says moves to the new
 layout, or the panel says in a sentence why it cannot:
 
 - always kept: the slide's `title`, `subtitle` and `notes`, and how it is
-  drawn (`background`, `backdrop`, `transition`, `footer`, `fragments`…);
+  drawn (`background`, `backdrop`, `transition`, `footer`, `fragments`, `cornerRibbon`, `watermark`, `trail`, `accentTone`…);
 - lists (bullets, columns, grid, metrics, timeline, flow, points, rows) become one another
   item for item: a column is a heading and its text, a metric a value and a
   label (so metrics need both), a timeline's date, a flow step's label and a
