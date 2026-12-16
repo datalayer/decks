@@ -28,6 +28,8 @@ export * from './DeckDrawing';
 export * from './drawing';
 export * from './appearance';
 export * from './slideLayouts';
+export * from './slideOps';
+export * from './editor';
 export * from './printStash';
 export * from './DeckPlayback';
 export * from './narration';

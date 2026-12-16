@@ -6,8 +6,9 @@
 
 /**
  * The side panels of `DeckView`: *Appearance* (the whole deck's theme and
- * colour mode), *Template* (the whole deck's template) and *Layout* (the
- * current slide's layout, as picture tiles).
+ * colour mode), *Template* (the whole deck's template), *Layout* (the
+ * current slide's layout, as picture tiles), *New slide* (the layout a slide
+ * is added in) and *Edit slide* (what the current slide says, as fields).
  *
  * One panel at a time, beside the deck — under it on a narrow screen —
  * framed like the speaker notes: a primer-addons `Card` with its name and a
@@ -19,7 +20,7 @@
 
 import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text } from '@primer/react';
+import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { XIcon } from '@primer/octicons-react';
 import {
@@ -29,12 +30,13 @@ import {
   type DeckAppearanceSource,
 } from './appearance';
 import { deckTemplates } from './templates';
-import { slideLayoutChoices, switchSlide } from './slideLayouts';
+import { SLIDE_LAYOUT_LABELS, slideLayoutChoices, switchSlide } from './slideLayouts';
+import { NEW_SLIDE_LAYOUTS } from './slideOps';
 import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
 /** A panel `DeckView` opens beside the deck. */
-export type DeckPanel = 'appearance' | 'template' | 'layout';
+export type DeckPanel = 'appearance' | 'template' | 'layout' | 'new-slide' | 'slide';
 
 /** The id of a panel's region, for its button's `aria-controls`. */
 export const deckPanelId = (base: string, panel: DeckPanel): string => `${base}-${panel}`;
@@ -312,6 +314,8 @@ const TILE_SHAPES: Record<SlideType, JSX.Element> = (() => {
     screenshot: <>{box(10, 6, 44, 24)}{bar(10, 6, 44, 3, true)}</>,
     quote: <><text x={8} y={18} fontSize={14} opacity={0.6}>“</text>{bar(16, 12, 38, 3, true)}{bar(16, 18, 30, 3, true)}{bar(16, 26, 16)}</>,
     comparison: <>{heading}{[12, 19, 26].map(y => <g key={y}>{bar(6, y, 16)}{bar(26, y, 14)}{bar(44, y, 14)}</g>)}</>,
+    points: <>{heading}{[6, 25, 44].map(x => <g key={x}>{bar(x, 13, 14, 1, true)}{bar(x, 17, 5, 5, true)}{bar(x, 25, 12)}</g>)}</>,
+    rows: <>{heading}{[13, 20, 27].map(y => <g key={y}>{bar(6, y, 52, 0.6)}{bar(6, y + 2.5, 10, 2.5, true)}{bar(20, y + 2.5, 24)}{bar(50, y + 2.5, 8)}</g>)}</>,
     flow: <>{heading}{[6, 25, 44].map(x => <g key={x}>{box(x, 15, 14, 10)}</g>)}{bar(21, 19.5, 3, 1)}{bar(40, 19.5, 3, 1)}</>,
     'feature-showcase': <>{heading}{box(25, 14, 14, 10)}{[[8, 12], [48, 12], [8, 25], [48, 25], [28, 28]].map(([x, y]) => <g key={`${x}${y}`}>{bar(x, y, 9, 3)}</g>)}</>,
     grid: <>{heading}{[6, 24, 42].flatMap(x => [12, 22].map(y => <g key={`${x}${y}`}>{box(x, y, 16, 8)}</g>))}</>,
@@ -463,6 +467,177 @@ export const LayoutPanel = ({ id, slide, number, onChoose, onPreview, onClose }:
           );
         })}
       </Box>
+    </DeckSidePanel>
+  );
+};
+
+// --- New slide --------------------------------------------------------------
+
+type NewSlidePanelProps = {
+  id: string;
+  /** The slide the new one goes after, 1-based. */
+  after: number;
+  /** A layout chosen: the host adds the slide and shows it. */
+  onChoose: (type: SlideType) => void;
+  onClose: () => void;
+};
+
+/**
+ * The layouts a new slide is offered in, as the same picture tiles *Layout*
+ * shows: one press adds the slide after the current one and shows it.
+ */
+export const NewSlidePanel = ({ id, after, onChoose, onClose }: NewSlidePanelProps): JSX.Element => (
+  <DeckSidePanel id={id} title="New slide" onClose={onClose}>
+    <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+      Pick a layout: the slide is added after slide {after}, with text to write over.
+    </Text>
+    <Box role="list" display="grid" gap={2} sx={{ gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))' }}>
+      {NEW_SLIDE_LAYOUTS.map(({ type, label }) => (
+        <Box role="listitem" key={type} minWidth={0}>
+          <Card
+            as="button"
+            type="button"
+            aria-label={`New ${label} slide`}
+            onClick={() => onChoose(type)}
+            data-new-slide={type}
+            border
+            shadow="none"
+            interactive
+            gap={1}
+            p={2}
+            width="100%"
+            sx={{ font: 'inherit', color: 'fg.default', cursor: 'pointer' }}
+          >
+            <LayoutPicture type={type} />
+            <Text sx={{ fontSize: 0, textAlign: 'center' }}>{label}</Text>
+          </Card>
+        </Box>
+      ))}
+    </Box>
+  </DeckSidePanel>
+);
+
+// --- Edit slide -------------------------------------------------------------
+
+/** The one-line fields of a slide the panel edits, by key, in the order shown. */
+const LINE_FIELDS: [key: string, label: string][] = [
+  ['title', 'Title'],
+  ['subtitle', 'Subtitle'],
+  ['meta', 'Line under the title'],
+  ['author', 'Who said it'],
+  ['attribution', 'Attribution'],
+  ['cta', 'Call to action'],
+  ['caption', 'Caption'],
+  ['alt', 'Picture description'],
+];
+
+/** Its fields of several lines. */
+const TEXT_FIELDS: [key: string, label: string][] = [
+  ['statement', 'Statement'],
+  ['quote', 'Quote'],
+  ['code', 'Code'],
+  ['diagram', 'Diagram'],
+];
+
+/** The fields every slide has, whether it says them yet or not. */
+const ALWAYS = new Set(['title', 'subtitle']);
+
+/** The slide with a string field set, or dropped when emptied and optional. */
+const withField = (slide: SlideSpec, key: string, value: string, required: boolean): SlideSpec => {
+  const next: Record<string, unknown> = { ...slide };
+  if (value === '' && !required) {
+    delete next[key];
+  } else {
+    next[key] = value;
+  }
+  return next as SlideSpec;
+};
+
+type SlidePanelProps = {
+  id: string;
+  slide: SlideSpec | undefined;
+  /** The current slide, 1-based. */
+  number: number;
+  /** The slide as edited, on every keystroke: the deck shows it at once. */
+  onChange: (slide: SlideSpec) => void;
+  onClose: () => void;
+};
+
+/**
+ * What the current slide says, as fields: its title and subtitle, the lines
+ * its layout has (a statement, a quote, a caption…), its points one per line
+ * when they are plain text, and its speaker notes. What a layout holds beyond
+ * text (columns, metrics, a table) is edited in the specification.
+ */
+export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelProps): JSX.Element => {
+  if (!slide) {
+    return (
+      <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
+        <Text sx={{ color: 'fg.muted', fontSize: 1 }}>There is no slide to edit.</Text>
+      </DeckSidePanel>
+    );
+  }
+  const held = slide as unknown as Record<string, unknown>;
+  const has = (key: string) => typeof held[key] === 'string';
+  const lines = LINE_FIELDS.filter(([key]) => ALWAYS.has(key) || has(key));
+  const texts = TEXT_FIELDS.filter(([key]) => has(key));
+  const items = Array.isArray(held.items) && held.items.every(item => typeof item === 'string') ? (held.items as string[]) : undefined;
+  return (
+    <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
+      <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+        Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]}: what you type shows on the slide at once.
+      </Text>
+      {lines.map(([key, label]) => (
+        <FormControl key={key}>
+          <FormControl.Label>{label}</FormControl.Label>
+          <TextInput
+            block
+            value={(held[key] as string | undefined) ?? ''}
+            onChange={event => onChange(withField(slide, key, event.target.value, !ALWAYS.has(key)))}
+            data-slide-field={key}
+          />
+        </FormControl>
+      ))}
+      {texts.map(([key, label]) => (
+        <FormControl key={key}>
+          <FormControl.Label>{label}</FormControl.Label>
+          <Textarea
+            block
+            rows={4}
+            resize="vertical"
+            value={held[key] as string}
+            onChange={event => onChange(withField(slide, key, event.target.value, true))}
+            data-slide-field={key}
+            sx={key === 'code' || key === 'diagram' ? { fontFamily: 'mono' } : undefined}
+          />
+        </FormControl>
+      ))}
+      {items && (
+        <FormControl>
+          <FormControl.Label>Points</FormControl.Label>
+          <Textarea
+            block
+            rows={Math.max(4, items.length + 1)}
+            resize="vertical"
+            value={items.join('\n')}
+            onChange={event => onChange({ ...slide, items: event.target.value.split('\n') } as SlideSpec)}
+            data-slide-field="items"
+          />
+          <FormControl.Caption>One point per line.</FormControl.Caption>
+        </FormControl>
+      )}
+      <FormControl>
+        <FormControl.Label>Speaker notes</FormControl.Label>
+        <Textarea
+          block
+          rows={5}
+          resize="vertical"
+          value={slide.notes ?? ''}
+          onChange={event => onChange(withField(slide, 'notes', event.target.value, false))}
+          data-slide-field="notes"
+        />
+        <FormControl.Caption>Shown by Notes, read aloud by Play, never printed.</FormControl.Caption>
+      </FormControl>
     </DeckSidePanel>
   );
 };

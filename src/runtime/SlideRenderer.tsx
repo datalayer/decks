@@ -7,11 +7,15 @@
 import type { JSX } from 'react';
 import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
+import { CornerRibbon } from '../chrome/CornerRibbon';
+import { SlideTrail } from '../chrome/SlideTrail';
+import { SlideWatermark } from '../chrome/Watermark';
 import type {
   DeckFooterSpec,
   DeckTemplate,
   DeckTheme,
   SlideSpec,
+  WatermarkSpec,
 } from '../types';
 
 type SlideRendererProps = {
@@ -21,6 +25,8 @@ type SlideRendererProps = {
   footer: DeckFooterSpec;
   index: number;
   total: number;
+  /** The deck's watermark (`deck.watermark`), which the slide's own goes over. */
+  watermark?: WatermarkSpec;
 };
 
 /**
@@ -39,9 +45,19 @@ export const SlideContent = ({
   footer,
   index,
   total,
+  watermark,
 }: SlideRendererProps): JSX.Element => {
   const Layout = resolveLayout(template, slide.type);
-  return Layout ? (
+  // The corner ribbon, over every layout (a template's own included).
+  const ribbon = <CornerRibbon spec={slide.cornerRibbon} />;
+  // The trail of steps, over every layout too, in the slide's top padding.
+  const trail = <SlideTrail spec={slide.trail} />;
+  // The watermark, behind every layout: before it in the page, so the layout's content is drawn over it.
+  const mark = <SlideWatermark spec={slide.watermark} deck={watermark} />;
+  const toned = slide.accentTone && slide.accentTone !== 'accent';
+  const content = Layout ? (
+    <>
+    {mark}
     <Layout
       slide={slide}
       template={template}
@@ -52,12 +68,23 @@ export const SlideContent = ({
       index={index}
       total={total}
     />
+    {trail}
+    {ribbon}
+    </>
   ) : (
     <div className="dla-slide">
       <div className="dla-slide-error">
         No layout for slide type <code>{slide.type}</code>.
       </div>
     </div>
+  );
+  // A tone of its own: a wrapper with no box (`display: contents`) that sets the accent for all the slide draws.
+  return toned ? (
+    <div className={`dla-slide-tone dla-slide-tone--${slide.accentTone}`} data-slide-tone={slide.accentTone}>
+      {content}
+    </div>
+  ) : (
+    content
   );
 };
 

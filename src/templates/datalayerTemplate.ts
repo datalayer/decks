@@ -79,6 +79,10 @@ const theme: DeckTheme = {
   shadow: 'rgb(0 0 0 / 22%)',
   danger: 'var(--fgColor-danger)',
   success: 'var(--fgColor-success)',
+  warning: 'var(--bgColor-attention-emphasis)',
+  done: 'var(--bgColor-done-emphasis)',
+  severe: 'var(--bgColor-severe-emphasis)',
+  sponsors: 'var(--bgColor-sponsors-emphasis)',
   // The functional tokens the application already colours code with, so a
   // code slide matches a code block anywhere else in any of the themes.
   code: {

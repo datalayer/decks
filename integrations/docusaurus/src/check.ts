@@ -31,6 +31,8 @@ export const SLIDE_TYPES: readonly string[] = [
   'quote',
   'comparison',
   'flow',
+  'points',
+  'rows',
   'feature-showcase',
   'grid',
   'timeline',

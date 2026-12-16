@@ -1,0 +1,43 @@
+<!--
+  ~ Copyright (c) 2022-2026 Datalayer, Inc.
+  ~
+  ~ Datalayer License
+-->
+
+# Changelog
+
+## Unreleased
+
+### Added
+
+- `DeckEditor`: the editor of a deck as one component, usable with no
+  backend. The deck is held by the host (`value`, `onChange`), by the editor
+  (`defaultValue`) or by a store (`store`: `memoryDeckStore`,
+  `localStorageDeckStore`, or `{ load, save }` of your own). Two tabs, Slides
+  and Specification (JSON, or the host's format through `specText`, in the
+  host's code editor through `SpecEditor`); undo and redo of every change;
+  validation before a save, the issues listed; Ctrl/⌘+S; a handle
+  (`save`, `spec`, `undo`, `redo`, `showPane`).
+- `@datalayer/decks/datalayer`: the editor with Datalayer as the backend, on
+  `@datalayer/core` (an optional peer dependency): `DatalayerDecks` (sign in
+  with a token, the spaces, their decks, a new deck, over core's
+  `SpaceArtifacts`), `DatalayerDeckEditor`, `useDatalayerDeck`,
+  `DatalayerDeckStatus`, `looksLikeADeck`. Mounted under core's
+  `DatalayerSession`.
+- Slide management on the owner's deck: the Thumbnails sidebar adds a slide
+  in a layout picked from a gallery, copies, moves (buttons, drag and drop,
+  Alt+↑ / Alt+↓) and deletes slides, and says what happened in a live region.
+  As functions: `insertSlideAt`, `duplicateSlideAt`, `removeSlideAt`,
+  `moveSlide`, `newSlide`, `NEW_SLIDE_LAYOUTS`.
+- **Edit slide** (`edit`, a new deck control for the owner): the words of the
+  current slide as fields, shown on the slide as they are typed.
+  `OWNER_DECK_CONTROLS` names the controls that change the deck.
+- `validateDeckText(text, format)`, `JSON_SPEC_TEXT`, `DeckIssuesList`.
+- Two runnable examples, `src/examples/editor/`, in the example app at
+  `?example=editor` and `?example=datalayer`.
+
+### Changed
+
+- `DECK_CONTROLS` has an eleventh control, `edit`; `READER_DECK_CONTROLS` is
+  unchanged for readers (it leaves `edit` out with `template` and `layout`).
+- `DeckPanel` gains `'new-slide'` and `'slide'`.

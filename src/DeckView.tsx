@@ -15,13 +15,14 @@
 import type { JSX } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Flash, Heading, IconButton, Text } from '@primer/react';
+import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box, scrollbarSx } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
   DownloadIcon,
   NoteIcon,
   PaintbrushIcon,
+  PencilIcon,
   ProjectTemplateIcon,
   PauseIcon,
   PlayIcon,
@@ -51,10 +52,19 @@ import {
   useViewerAppearance,
   type DeckAppearance,
 } from './appearance';
-import { DECK_CONTROLS, type DeckControl } from './deckControls';
-import { AppearancePanel, LayoutPanel, TemplatePanel, deckPanelId, type DeckPanel } from './DeckPanels';
+import { DECK_CONTROLS, OWNER_DECK_CONTROLS, type DeckControl } from './deckControls';
+import {
+  AppearancePanel,
+  LayoutPanel,
+  NewSlidePanel,
+  SlidePanel,
+  TemplatePanel,
+  deckPanelId,
+  type DeckPanel,
+} from './DeckPanels';
+import { duplicateSlideAt, insertSlideAt, moveSlide, newSlide, removeSlideAt, type SlidesChange } from './slideOps';
 import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
-import { DeckThumbnails, VIGNETTE_WIDTH, useThumbnails } from './DeckThumbnails';
+import { DeckThumbnails, VIGNETTE_WIDTH, useThumbnails, type ThumbnailsEdit } from './DeckThumbnails';
 import { inDeckChrome } from './deckChrome';
 import {
   PresentMenu,
@@ -65,7 +75,7 @@ import {
 } from './PresentMenu';
 import { stashDeckForPrint } from './printStash';
 import { applyTemplate } from './templates';
-import type { DeckSpec, SlideSpec } from './types';
+import type { DeckSpec, SlideSpec, SlideType } from './types';
 
 /**
  * The room to leave around a deck whose top is `top` down the page: that top,
@@ -168,8 +178,10 @@ export type DeckViewProps = {
    * vignettes of every slide on the left of the deck (open unless this browser
    * closed it). A button shown still needs what
    * it works with: a print path for `pdf`, a narrator for `play`, a narrator
-   * that synthesizes for `video`, and `onSpecChange` for `template` and
-   * `layout`, which change the deck. `appearance` works for everybody: saved
+   * that synthesizes for `video`, and `onSpecChange` for `template`,
+   * `layout` and `edit` (*Edit slide*: what the slide says, as fields), which
+   * change the deck. With `onSpecChange` the Thumbnails sidebar is a slide
+   * sorter too: add a slide in a layout, copy, move and delete. `appearance` works for everybody: saved
    * into the deck with `onSpecChange`, kept for the reader without. `draw`
    * too: a Pencil, an Eraser and Clear slide over the slide on screen (the
    * `d` key switches it on and off), the strokes kept per slide while the
@@ -177,10 +189,11 @@ export type DeckViewProps = {
    */
   controls?: readonly DeckControl[];
   /**
-   * The deck is the reader's to change: *Appearance*, *Template* and *Layout*
-   * hand the changed spec here, for the host to show and save. Absent, the
-   * deck is read only — no *Template*, no *Layout*, and *Appearance* is the
-   * reader's own, kept in their browser under `deckKey`.
+   * The deck is the reader's to change: *Appearance*, *Template*, *Layout*,
+   * *Edit slide* and the Thumbnails sidebar's slide tools hand the changed
+   * spec here, for the host to show and save. Absent, the deck is read only —
+   * none of those but *Appearance*, which is then the reader's own, kept in
+   * their browser under `deckKey`.
    */
   onSpecChange?: (spec: DeckSpec) => void;
   /**
@@ -240,16 +253,16 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
  * deck: its name and its buttons — Thumbnails, Notes, Download PDF, Play, Video, Present,
- * Draw, and the three that open a side panel, Appearance, Template and Layout —
- * each shown or not by `controls`.
+ * Draw, and the four that open a side panel, Appearance, Template, Layout and
+ * Edit slide — each shown or not by `controls`.
  *
  * That chrome is Primer and primer-addons components and no CSS of its own,
  * so it is themed by the application exactly like every other view. The deck
  * is themed by whichever template its spec names — which, for the default
  * `datalayer` template, comes to the same thing: Primer tokens throughout.
  *
- * Template and Layout change the spec, so they are the deck owner's
- * (`onSpecChange`); a reader is never offered a switcher over somebody else's
+ * Template, Layout, Edit slide and the sidebar's slide tools change the spec,
+ * so they are the deck owner's (`onSpecChange`); a reader is never offered a switcher over somebody else's
  * presentation.
  */
 export const DeckView = ({
@@ -278,9 +291,9 @@ export const DeckView = ({
     colorMode: asked.colorMode ?? hosts.colorMode,
   };
   const shows = (control: DeckControl): boolean => controls.includes(control);
-  // Template and Layout change the deck: only for its owner.
+  // Template, Layout and Edit slide change the deck: only for its owner.
   const offers = (control: DeckControl): boolean =>
-    shows(control) && (owner || (control !== 'template' && control !== 'layout'));
+    shows(control) && (owner || !OWNER_DECK_CONTROLS.includes(control));
 
   // One side panel at a time, by name; the button that opened it gets the
   // focus back when it closes.
@@ -294,7 +307,17 @@ export const DeckView = ({
   // The Thumbnails sidebar, on the left and apart from the side panels: open
   // unless this browser closed it.
   const thumbnailsId = `${panelBase}-thumbnails`;
-  const [thumbnailsOpen, setThumbnailsOpen] = useThumbnails();
+  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails();
+  // Presenting, the deck takes the whole screen: the thumbnails start hidden, shown and hidden from the
+  // right-click overlay alone, and the page's choice is left as it was (the user, 7 December 2026).
+  const [presentThumbnailsOpen, setPresentThumbnailsOpen] = useState(false);
+  useEffect(() => {
+    if (full) {
+      setPresentThumbnailsOpen(false);
+    }
+  }, [full]);
+  const thumbnailsOpen = full ? presentThumbnailsOpen : pageThumbnailsOpen;
+  const setThumbnailsOpen = full ? setPresentThumbnailsOpen : setPageThumbnailsOpen;
   const thumbnailsShown = shows('thumbnails') && thumbnailsOpen;
   // A layout tried on the current slide and not applied yet: drawn in place of the slide, the deck unchanged
   // (the user, 30 November 2026). Closing the panel or moving to another slide drops it.
@@ -426,6 +449,37 @@ export const DeckView = ({
       ...spec,
       slides: spec.slides.map((each, position) => (position === index ? slideSpec : each)),
     });
+  // The slides themselves changed (one added, copied, moved, deleted): the
+  // deck is handed over, and shown at the slide the change is about once
+  // Reveal has the new slides.
+  const landOn = useRef<number | undefined>(undefined);
+  const changeSlides = (change: SlidesChange) => {
+    if (!onSpecChange || change.spec === spec) {
+      return;
+    }
+    landOn.current = change.index;
+    onSpecChange(change.spec);
+  };
+  useEffect(() => {
+    const target = landOn.current;
+    if (target === undefined) {
+      return undefined;
+    }
+    landOn.current = undefined;
+    setIndex(target);
+    onSlideChange?.(target + 1);
+    const frameId = window.requestAnimationFrame(() => {
+      api.current?.sync?.();
+      api.current?.slide(target);
+    });
+    return () => window.cancelAnimationFrame(frameId);
+    // Runs when the spec the change made arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spec]);
+  const addSlide = (type: SlideType) => {
+    changeSlides(insertSlideAt(spec, index + 1, newSlide(type)));
+    closePanel();
+  };
   const onPdf = () => {
     if (!printPath) {
       return;
@@ -509,6 +563,9 @@ export const DeckView = ({
     ...(offers('layout')
       ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
       : []),
+    ...(offers('edit')
+      ? [{ id: 'edit', group: 'panels', label: 'Edit slide', icon: PencilIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
+      : []),
     { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
   ];
 
@@ -556,13 +613,42 @@ export const DeckView = ({
           onClose={closePanel}
         />
       )}
+      {panel === 'slide' && owner && (
+        <SlidePanel
+          id={deckPanelId(panelBase, 'slide')}
+          slide={spec.slides[index]}
+          number={index + 1}
+          onChange={chooseLayout}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'new-slide' && owner && (
+        <NewSlidePanel
+          id={deckPanelId(panelBase, 'new-slide')}
+          after={index + 1}
+          onChoose={addSlide}
+          onClose={closePanel}
+        />
+      )}
     </>
   ) : null;
 
   // A vignette chosen: the deck moves there, and tells as it always does.
   const goTo = (position: number) => api.current?.slide(position);
+  // The owner's sidebar is a slide sorter too; presenting, it only moves the deck.
+  const slidesEdit: ThumbnailsEdit | undefined =
+    owner && !full
+      ? {
+          onNew: button => togglePanel('new-slide', button),
+          newOpen: panel === 'new-slide',
+          newControls: deckPanelId(panelBase, 'new-slide'),
+          onDuplicate: position => changeSlides(duplicateSlideAt(spec, position)),
+          onDelete: position => changeSlides(removeSlideAt(spec, position)),
+          onMove: (from, to) => changeSlides(moveSlide(spec, from, to)),
+        }
+      : undefined;
   const thumbnails = thumbnailsShown ? (
-    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} />
+    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} edit={slidesEdit} />
   ) : null;
 
   const changed = useCallback(
@@ -672,6 +758,7 @@ export const DeckView = ({
           {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
           {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
+          {offers('edit') && panelButton('slide', 'Edit slide', PencilIcon)}
         </Box>
       </Box>
 
@@ -766,12 +853,12 @@ export const DeckView = ({
                 </Box>,
                 deckElement,
               )}
-            {/* Presenting: the thumbnails over the deck's left edge, under a
-                button that hides and shows them — in sight, not only in the
-                right-click overlay. */}
+            {/* Presenting: the thumbnails over the deck's left edge, once the
+                right-click overlay shows them; nothing in sight otherwise, so
+                the deck takes the whole screen. */}
             {full &&
               deckElement &&
-              shows('thumbnails') &&
+              thumbnails &&
               createPortal(
                 <Box
                   className="dla-deck-present-thumbnails"
@@ -781,7 +868,7 @@ export const DeckView = ({
                     position: 'absolute',
                     top: 3,
                     left: 3,
-                    width: thumbnails ? VIGNETTE_WIDTH + 52 : 'auto',
+                    width: VIGNETTE_WIDTH + 52,
                     maxHeight: 'calc(100% - 32px)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -791,23 +878,9 @@ export const DeckView = ({
                     textAlign: 'left',
                   }}
                 >
-                  <DeckThemeScope theme={inForce}>
-                    <IconButton
-                      icon={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
-                      aria-label={thumbnailsOpen ? 'Hide thumbnails' : 'Show thumbnails'}
-                      aria-expanded={thumbnailsOpen}
-                      aria-controls={thumbnailsOpen ? thumbnailsId : undefined}
-                      size="small"
-                      data-present-thumbnails-toggle=""
-                      onClick={() => setThumbnailsOpen(!thumbnailsOpen)}
-                      sx={{ opacity: thumbnailsOpen ? 1 : 0.5, '&:hover, &:focus-visible': { opacity: 1 } }}
-                    />
-                  </DeckThemeScope>
-                  {thumbnails && (
-                    <Box sx={{ display: 'flex', flex: '1 1 auto', minHeight: 0, width: '100%', borderRadius: 2, overflow: 'hidden' }}>
-                      {thumbnails}
-                    </Box>
-                  )}
+                  <Box sx={{ display: 'flex', flex: '1 1 auto', minHeight: 0, width: '100%', borderRadius: 2, overflow: 'hidden' }}>
+                    {thumbnails}
+                  </Box>
                 </Box>,
                 deckElement,
               )}

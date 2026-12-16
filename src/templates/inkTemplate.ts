@@ -42,6 +42,10 @@ const theme: DeckTheme = {
   shadow: 'rgb(0 0 0 / 55%)',
   danger: '#ff8080',
   success: datalayerColors.greenBright,
+  warning: '#f0b429',
+  done: '#c4a7ff',
+  severe: '#ff9f5a',
+  sponsors: '#ff8fc7',
   code: {
     keyword: '#ff7b9c',
     string: '#7ee2b8',

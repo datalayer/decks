@@ -47,6 +47,8 @@ export type SlideType =
   | 'quote'
   | 'comparison'
   | 'flow'
+  | 'points'
+  | 'rows'
   | 'feature-showcase'
   | 'grid'
   | 'timeline'
@@ -66,6 +68,55 @@ export type SlideType =
  */
 export type SlideLayout =
   '1-column' | '2-columns' | '3-columns' | 'wide-left' | 'wide-right' | 'centered' | 'full-bleed';
+
+/** One of the deck's own tones, as a template colours them. */
+export type DeckTone = 'accent' | 'danger' | 'success' | 'warning';
+
+/**
+ * The colour of a corner ribbon: one of the deck's tones, or one of the wider
+ * set a deck uses to tell its parts apart (`neutral` is the foreground).
+ */
+export type CornerRibbonTone = DeckTone | 'done' | 'severe' | 'sponsors' | 'neutral';
+
+/**
+ * A ribbon across a slide's top-right corner: its text, or its text and tone
+ * (accent by default).
+ */
+export type CornerRibbonSpec = string | { text: string; tone?: CornerRibbonTone };
+
+/**
+ * How a watermark is drawn:
+ * - `outline` (the default): large letters, their contour alone;
+ * - `solid`: large letters, filled, faint;
+ * - `stamp`: a rubber stamp, its text in a double frame;
+ * - `tiled`: the text repeated over the whole slide, small;
+ * - `band`: a wash across the slide from edge to edge, the text on it.
+ */
+export type WatermarkLook = 'outline' | 'solid' | 'stamp' | 'tiled' | 'band';
+
+/** Where a watermark sits on the slide: its centre, or one of its corners (clear of the footer). */
+export type WatermarkPosition = 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/**
+ * A diagonal watermark in a slide's background, behind what the slide says:
+ * its text, or its text with how it looks. Text of a word or two, such as
+ * `DRAFT`, `CONFIDENTIAL` or `READY`.
+ */
+export type WatermarkSpec =
+  | string
+  | {
+      text?: string;
+      /** `outline` when unsaid. */
+      look?: WatermarkLook;
+      /** One of the deck's tones; `neutral` (the foreground) when unsaid. */
+      tone?: CornerRibbonTone;
+      /** Degrees, counter-clockwise from the horizontal: `24` when unsaid, between -90 and 90. */
+      angle?: number;
+      /** From 0 to 1, in place of its look's own. */
+      opacity?: number;
+      /** `center` when unsaid. A `tiled` or `band` watermark covers the slide wherever it is put. */
+      position?: WatermarkPosition;
+    };
 
 /** What every slide may say, whatever its type. */
 export type SlideBase = {
@@ -103,6 +154,36 @@ export type SlideBase = {
   backdrop?: string;
   /** Reveal each body element in turn rather than all at once. */
   fragments?: boolean;
+  /**
+   * A ribbon across the slide's top-right corner, on every layout — a label
+   * such as `PAIN 3`, `NEW` or `DRAFT`, read before the slide is.
+   */
+  cornerRibbon?: CornerRibbonSpec;
+  /**
+   * A diagonal watermark in this slide's background. Over the deck's
+   * (`deck.watermark`): what it says here replaces what the deck says, field
+   * by field, and `false` draws none on this slide.
+   */
+  watermark?: WatermarkSpec | false;
+  /**
+   * A line of steps across the slide's top edge, on every layout: where this
+   * slide stands in a sequence several slides share (four questions, say, each
+   * answered on its own slide). `current` is the step this slide is, from 0;
+   * the steps before it are drawn done, and with no `current` all of them are.
+   */
+  trail?: SlideTrailSpec;
+  /**
+   * Draws the slide's accent in one of the ribbon's tones: what the slide
+   * draws in the accent (rules, markers, frames, a component's boxes) takes
+   * the colour of the part of the deck it belongs to.
+   */
+  accentTone?: CornerRibbonTone;
+};
+
+/** A slide's trail: its steps, each a word and an optional line under it, and which one the slide is. */
+export type SlideTrailSpec = {
+  steps: (string | { title: string; line?: string })[];
+  current?: number;
 };
 
 /** A block of content, used wherever a slide holds more than one thing. */
@@ -132,10 +213,15 @@ export type BlockSpec =
 /** The mark in front of a bullet. `none` gives a plain list of lines. */
 export type BulletIcon = 'dot' | 'check' | 'arrow' | 'none';
 
+/** The mark beside a metric's value, from a closed set: what the number counts. */
+export type MetricIcon = 'star' | 'download';
+
 export type MetricSpec = {
   value: string;
   label: string;
   detail?: string;
+  /** A mark beside the value: a star for stars, a download for downloads. */
+  icon?: MetricIcon;
 };
 
 export type ColumnSpec = BlockSpec & {
@@ -158,6 +244,34 @@ export type FlowItemSpec = {
   title: string;
   detail?: string;
   /** Emphasises the step where value is captured or the customer is today. */
+  current?: boolean;
+};
+
+export type PointItemSpec = {
+  /** What leads the point, set large: a number, or a word such as "LAND". Its position when unsaid; `''` draws none. */
+  marker?: string;
+  title: string;
+  /** One sentence under the title. */
+  detail?: string;
+  /** A short line under the point, in small capitals: where it comes from, what it applies to. */
+  tag?: string;
+  /** Emphasises the one point the slide is about. */
+  current?: boolean;
+  /** Draws the point's rule and marker in one of the deck's tones. */
+  tone?: DeckTone;
+};
+
+export type RowItemSpec = {
+  /** What the row is about, in front of it: a name, a question, a step. */
+  label?: string;
+  title: string;
+  /** A few words after the title, in the muted colour. */
+  detail?: string;
+  /** A short status at the end of the row: "Live", "To record", "Product · Billing". */
+  status?: string;
+  /** The colour of the status, from the deck's tones; muted when unsaid. */
+  tone?: DeckTone;
+  /** Emphasises the one row the slide is about. */
   current?: boolean;
 };
 
@@ -186,6 +300,12 @@ export type GridItemSpec = {
    * two". On screen and in the PDF alike.
    */
   highlight?: boolean;
+  /**
+   * Draws this cell in one of the deck's tones — a frame and a wash — to
+   * draw the eye to it while every other cell stays as it is (unlike
+   * `highlight`, which fades the rest).
+   */
+  tone?: DeckTone;
 };
 
 export type ComparisonRowSpec = {
@@ -265,6 +385,8 @@ export type ColumnsSlideSpec = SlideBase & {
 export type MetricsSlideSpec = SlideBase & {
   type: 'metrics';
   metrics: MetricSpec[];
+  /** A box under the numbers, spanning them: what they leave out, a `warning` flash. */
+  summary?: SlideSummarySpec;
 };
 
 /** The visual evidence on an artifact slide: a file now, or a host component. */
@@ -328,6 +450,36 @@ export type FlowSlideSpec = SlideBase & {
   type: 'flow';
   /** Three to five stages read best across a 16:9 slide. */
   items: FlowItemSpec[];
+};
+
+/**
+ * Two to five points side by side, with no cell around them: a rule, a large
+ * marker, a title and one sentence each. For the few things a slide says in
+ * parallel, when a grid's boxes would weigh more than its words.
+ */
+export type PointsSlideSpec = SlideBase & {
+  type: 'points';
+  items: PointItemSpec[];
+  /** A box under the points, spanning them. */
+  summary?: SlideSummarySpec;
+  /** A line under the points: a source, a scope, a caveat. */
+  footnote?: string;
+  /** Under the footnote: a few partners' marks in a row, after a line saying what they are partners for. */
+  partners?: { label?: string; logos: LogoSpec[] };
+};
+
+/**
+ * A ledger: one line per thing, read across, with a hairline between lines and
+ * no cell. Each row is a label, what is said of it and a status at its end.
+ * Up to seven read on one 16:9 slide.
+ */
+export type RowsSlideSpec = SlideBase & {
+  type: 'rows';
+  items: RowItemSpec[];
+  /** A box under the rows, spanning them. */
+  summary?: SlideSummarySpec;
+  /** A line under the rows: a source, a scope, a caveat. */
+  footnote?: string;
 };
 
 /** Five capabilities orbiting the one substrate they share. */
@@ -419,6 +571,8 @@ export type SlideSpec =
   | QuoteSlideSpec
   | ComparisonSlideSpec
   | FlowSlideSpec
+  | PointsSlideSpec
+  | RowsSlideSpec
   | FeatureShowcaseSlideSpec
   | GridSlideSpec
   | TimelineSlideSpec
@@ -458,6 +612,11 @@ export type DeckMeta = {
   theme?: string;
   /** The colour mode to draw it in: `light`, `dark`, or `auto`. */
   colorMode?: 'light' | 'dark' | 'auto';
+  /**
+   * A diagonal watermark in the background of every slide. A slide changes it
+   * with its own `watermark`, or turns it off with `watermark: false`.
+   */
+  watermark?: WatermarkSpec;
 };
 
 /**
@@ -563,6 +722,12 @@ export type DeckTheme = {
   danger: string;
   /** What a spec draws on to mean progress, growth, or "this is working". */
   success: string;
+  /** What a spec draws on to mean caution: a step forward that is not there yet. */
+  warning: string;
+  /** A fourth, fifth and sixth tone, for a ribbon that tells a deck's parts apart. */
+  done: string;
+  severe: string;
+  sponsors: string;
   /**
    * Syntax colours for code slides.
    *

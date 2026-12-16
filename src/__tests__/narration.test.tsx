@@ -50,6 +50,8 @@ const EVERY_TYPE_HAS_NOTES: { [T in SlideSpec['type']]: NotesOn<T> } = {
   comparison: true,
   timeline: true,
   flow: true,
+  points: true,
+  rows: true,
   'feature-showcase': true,
   grid: true,
   chart: true,

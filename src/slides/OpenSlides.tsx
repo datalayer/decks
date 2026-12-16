@@ -1,0 +1,150 @@
+/*
+ * Copyright (c) 2022-2026 Datalayer, Inc.
+ *
+ * Datalayer License
+ */
+
+/**
+ * The open layouts: lists drawn with rules and type, and no cell around an
+ * item. `points` sets a few things side by side, `rows` one under another.
+ *
+ * @module slides/OpenSlides
+ */
+
+import type { JSX } from 'react';
+import { SlideFrame } from '../chrome/SlideFrame';
+import { inline } from '../inline';
+import { stepped } from './Blocks';
+import { SlideSummary } from './SlideSummary';
+import type { PointsSlideSpec, RowsSlideSpec, SlideComponentProps } from '../types';
+
+/** As many points as read side by side on a 16:9 slide. */
+export const POINTS_MAX_ITEMS = 5;
+
+/** As many rows as read on a 16:9 slide. */
+export const ROWS_MAX_ITEMS = 7;
+
+/** Two to five points side by side: a rule, a marker, a title, a sentence. */
+export const PointsSlide = ({
+  slide,
+  theme,
+  footer,
+  index,
+  total,
+}: SlideComponentProps<PointsSlideSpec>): JSX.Element => (
+  <SlideFrame
+    theme={theme}
+    footer={footer}
+    index={index}
+    total={total}
+    title={slide.title}
+    backdrop={slide.backdrop}
+    subtitle={slide.subtitle}
+    layout={slide.layout}
+    variant="points"
+  >
+    <ol
+      className={`dla-points${slide.items.length > 3 ? ' dla-points--dense' : ''}`}
+      style={{ '--dla-points-columns': Math.min(Math.max(slide.items.length, 1), POINTS_MAX_ITEMS) } as never}
+    >
+      {slide.items.map((item, position) => {
+        const key = `${position}-${item.title}`;
+        const className = [
+          'dla-point',
+          item.current ? 'dla-point--current' : '',
+          item.tone ? `dla-point--${item.tone}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return stepped(
+          <li key={key} className={className} data-tone={item.tone}>
+            {item.marker !== '' && <div className="dla-point-marker">{item.marker ?? position + 1}</div>}
+            <div className="dla-point-title">{inline(item.title)}</div>
+            {item.detail && <div className="dla-point-detail">{inline(item.detail)}</div>}
+            {item.tag && <div className="dla-point-tag">{inline(item.tag)}</div>}
+          </li>,
+          slide.fragments,
+          key,
+        );
+      })}
+    </ol>
+    <SlideSummary summary={slide.summary} />
+    {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+    {slide.partners && slide.partners.logos.length > 0 && (
+      <div className="dla-open-partners">
+        {slide.partners.label && <span className="dla-open-partners-label">{inline(slide.partners.label)}</span>}
+        {slide.partners.logos.map(logo => {
+          const mark = logo.src ? <img src={logo.src} alt={logo.name} /> : <span>{logo.name}</span>;
+          return logo.href ? (
+            <a key={logo.name} className="dla-open-partner" href={logo.href} target="_blank" rel="noopener noreferrer">
+              {mark}
+            </a>
+          ) : (
+            <span key={logo.name} className="dla-open-partner">
+              {mark}
+            </span>
+          );
+        })}
+      </div>
+    )}
+  </SlideFrame>
+);
+
+/** A ledger: a label, what is said of it and a status, one line per thing. */
+export const RowsSlide = ({
+  slide,
+  theme,
+  footer,
+  index,
+  total,
+}: SlideComponentProps<RowsSlideSpec>): JSX.Element => {
+  // A column is drawn only when a row uses it, so the titles take the room.
+  const labelled = slide.items.some(item => item.label);
+  const statused = slide.items.some(item => item.status);
+  return (
+    <SlideFrame
+      theme={theme}
+      footer={footer}
+      index={index}
+      total={total}
+      title={slide.title}
+      backdrop={slide.backdrop}
+      subtitle={slide.subtitle}
+      layout={slide.layout}
+      variant="rows"
+    >
+      <ul
+        className={[
+          'dla-rows',
+          labelled ? 'dla-rows--labelled' : '',
+          statused ? 'dla-rows--statused' : '',
+          slide.items.length > 3 ? 'dla-rows--dense' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {slide.items.map((item, position) => {
+          const key = `${position}-${item.title}`;
+          return stepped(
+            <li key={key} className={`dla-row${item.current ? ' dla-row--current' : ''}`}>
+              {labelled && <div className="dla-row-label">{item.label ? inline(item.label) : null}</div>}
+              <div className="dla-row-main">
+                <span className="dla-row-title">{inline(item.title)}</span>
+                {item.detail && <span className="dla-row-detail">{inline(item.detail)}</span>}
+              </div>
+              {statused && (
+                <div className={`dla-row-status${item.tone ? ` dla-row-status--${item.tone}` : ''}`} data-tone={item.tone}>
+                  {item.status ? inline(item.status) : null}
+                </div>
+              )}
+            </li>,
+            slide.fragments,
+            key,
+          );
+        })}
+      </ul>
+      <SlideSummary summary={slide.summary} />
+      {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+    </SlideFrame>
+  );
+};

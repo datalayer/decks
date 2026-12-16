@@ -77,8 +77,9 @@ afterEach(() => {
 });
 
 describe('controls', () => {
-  it('lists ten buttons, Slides first, the readers without Template and Layout', () => {
-    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout']);
+  it('lists eleven buttons, Slides first, the readers without Template, Layout and Edit slide', () => {
+    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout', 'edit']);
+    expect(READER_DECK_CONTROLS).not.toContain('edit');
     expect(READER_DECK_CONTROLS).toContain('draw');
     expect(READER_DECK_CONTROLS).toContain('thumbnails');
     expect(READER_DECK_CONTROLS).not.toContain('template');
@@ -355,6 +356,25 @@ describe('layout', () => {
     expect(convertSlide({ type: 'closing', title: 'Thanks', cta: 'Start now' }, 'title')).toEqual({
       slide: { type: 'title', title: 'Thanks', meta: 'Start now' },
     });
+  });
+
+  it('carries a metrics summary to a grid and back, and says it is lost on bullets', () => {
+    const summary = { text: 'What they leave out.', variant: 'warning' as const };
+    const metrics: SlideSpec = {
+      type: 'metrics',
+      title: 'Numbers',
+      metrics: [{ value: '1', label: 'one', icon: 'download' }, { value: '2', label: 'two' }],
+      summary,
+    };
+    const grid = convertSlide(metrics, 'grid');
+    expect(grid).toEqual({
+      slide: { type: 'grid', title: 'Numbers', items: [{ title: '1', body: 'one' }, { title: '2', body: 'two' }], summary },
+    });
+    expect(convertSlide((grid as { slide: SlideSpec }).slide, 'metrics')).toEqual({
+      slide: { type: 'metrics', title: 'Numbers', metrics: [{ value: '1', label: 'one' }, { value: '2', label: 'two' }], summary },
+    });
+    expect(convertSlide(metrics, 'bullets')).toEqual({ refused: 'A bullets slide has no place for the summary (“What they leave out.”).' });
+    expect(switchSlide(metrics, 'bullets').lost).toContain('summary');
   });
 
   it('carries a summary and a footnote where the layout holds them, and says what is lost elsewhere', () => {

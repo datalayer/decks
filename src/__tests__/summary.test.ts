@@ -9,8 +9,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { datalayerTemplate } from '../templates';
-import { ColumnsSlide, GridSlide } from '../slides';
-import type { ColumnsSlideSpec, DeckTheme, GridSlideSpec } from '../types';
+import { ColumnsSlide, GridSlide, MetricsSlide } from '../slides';
+import type { ColumnsSlideSpec, DeckTheme, GridSlideSpec, MetricsSlideSpec } from '../types';
 
 const common = { template: datalayerTemplate, theme: datalayerTemplate.theme as DeckTheme, footer: null, index: 1, total: 1 };
 
@@ -44,6 +44,22 @@ describe('a slide summary', () => {
     const html = renderToStaticMarkup(createElement(GridSlide, { slide, ...common }));
     expect(html).toContain('dla-summary--default');
     expect(html.indexOf('dla-summary')).toBeLessThan(html.indexOf('dla-grid-footnote'));
+  });
+
+  it('spans a metrics slide under its numbers, as a warning flash', () => {
+    const slide: MetricsSlideSpec = {
+      type: 'metrics',
+      title: 'Numbers',
+      metrics: [{ value: '1', label: 'one', icon: 'download' }, { value: '2', label: 'two', icon: 'star' }],
+      summary: { text: 'What they leave out.', variant: 'warning' },
+    };
+    const html = renderToStaticMarkup(createElement(MetricsSlide, { slide, ...common }));
+    expect(html).toContain('class="dla-summary dla-summary--warning"');
+    // Each icon beside its value, an octicon's svg.
+    expect(html).toContain('data-metric-icon="download"');
+    expect(html).toContain('data-metric-icon="star"');
+    expect(html).toContain('octicon-star');
+    expect(html.indexOf('dla-summary')).toBeGreaterThan(html.indexOf('two'));
   });
 
   it('draws nothing without a summary, and every variant has its colour', () => {

@@ -108,3 +108,21 @@ describe('grid highlight', () => {
     expect(validateDeck(grid({ items: [{ title: 'A', highlight: true }, { title: 'B' }] }))).toEqual([]);
   });
 });
+
+describe('a grid cell in a tone', () => {
+  it('draws the one cell in the deck’s tone and leaves every other cell as it is', () => {
+    const html = renderToStaticMarkup(
+      createElement(GridSlide, {
+        slide: { type: 'grid', title: 'G', items: [{ title: 'a' }, { title: 'b', tone: 'danger' }, { title: 'c' }] },
+        template: datalayerTemplate,
+        theme: datalayerTemplate.theme as DeckTheme,
+        footer: null,
+        index: 1,
+        total: 1,
+      }),
+    );
+    expect(html).toContain('class="dla-grid-item dla-grid-item--tone dla-grid-item--danger" data-tone="danger"');
+    expect(html).not.toContain('dla-grid-item--faded');
+    expect(html.match(/class="dla-grid-item"/g)).toHaveLength(2);
+  });
+});

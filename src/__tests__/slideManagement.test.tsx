@@ -1,0 +1,325 @@
+/*
+ * Copyright (c) 2022-2026 Datalayer, Inc.
+ *
+ * Datalayer License
+ */
+
+/**
+ * Managing a deck's slides: the pure operations (a new slide in a layout, a
+ * copy, one removed, one moved), the owner's Thumbnails sidebar as a slide
+ * sorter (toolbar, keyboard, what happened said aloud), the *New slide*
+ * gallery and the *Edit slide* fields.
+ */
+
+import { act, createElement, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DeckThumbnails } from '../DeckThumbnails';
+import { DeckView } from '../DeckView';
+import { NewSlidePanel, SlidePanel } from '../DeckPanels';
+import {
+  NEW_SLIDE_LAYOUTS,
+  duplicateSlideAt,
+  insertSlideAt,
+  moveSlide,
+  newSlide,
+  removeSlideAt,
+} from '../slideOps';
+import { SLIDE_TYPES } from '../slides';
+import { validateDeck } from '../validation';
+import type { DeckSpec, SlideSpec } from '../types';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+const spec: DeckSpec = {
+  deck: { title: 'Deck', template: 'datalayer' },
+  slides: [
+    { type: 'section', title: 'One', id: 'one' },
+    { type: 'bullets', title: 'Two', items: ['Fast', 'Cheap'] },
+    { type: 'section', title: 'Three' },
+  ],
+};
+const titles = (deck: DeckSpec) => deck.slides.map(slide => slide.title);
+
+const roots: Root[] = [];
+const mount = (element: ReturnType<typeof createElement>): HTMLElement => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  roots.push(root);
+  act(() => root.render(element));
+  return host;
+};
+const ready = async () => {
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+};
+const key = (target: Element, name: string, init: KeyboardEventInit = {}) =>
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, ...init }));
+  });
+const type = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
+  act(() => {
+    const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+beforeEach(() => window.localStorage.clear());
+afterEach(() => {
+  roots.splice(0).forEach(root => act(() => root.unmount()));
+  document.body.innerHTML = '';
+});
+
+describe('slide operations', () => {
+  it('offers every layout but component for a new slide, the text ones first', () => {
+    const offered = NEW_SLIDE_LAYOUTS.map(each => each.type);
+    expect(offered.slice(0, 3)).toEqual(['title', 'section', 'bullets']);
+    expect(offered).not.toContain('component');
+    expect([...offered].sort()).toEqual(SLIDE_TYPES.filter(each => each !== 'component').sort());
+  });
+
+  it('starts a slide in each layout that the deck can draw without an error', () => {
+    for (const { type } of NEW_SLIDE_LAYOUTS) {
+      const slide = newSlide(type);
+      expect(slide.type).toBe(type);
+      const errors = validateDeck({ ...spec, slides: [slide] }).filter(issue => issue.severity !== 'warning');
+      expect(errors, type).toEqual([]);
+    }
+    expect(() => newSlide('nope' as never)).toThrow('There is no slide layout nope.');
+  });
+
+  it('inserts, clamped to the deck, and shows the slide', () => {
+    const slide: SlideSpec = { type: 'section', title: 'New' };
+    expect(titles(insertSlideAt(spec, 1, slide).spec)).toEqual(['One', 'New', 'Two', 'Three']);
+    expect(insertSlideAt(spec, 99, slide)).toMatchObject({ index: 3 });
+    expect(insertSlideAt(spec, -4, slide).index).toBe(0);
+    // The deck given is left as it was.
+    expect(spec.slides).toHaveLength(3);
+  });
+
+  it('copies a slide after itself, with an id of its own', () => {
+    const copied = duplicateSlideAt(spec, 0);
+    expect(titles(copied.spec)).toEqual(['One', 'One', 'Two', 'Three']);
+    expect(copied.index).toBe(1);
+    expect(copied.spec.slides[1].id).toBe('one-copy');
+    expect(duplicateSlideAt(copied.spec, 0).spec.slides[1].id).toBe('one-copy-2');
+    expect(duplicateSlideAt(spec, 1).spec.slides[2].id).toBeUndefined();
+  });
+
+  it('removes a slide, never the last one', () => {
+    expect(titles(removeSlideAt(spec, 1).spec)).toEqual(['One', 'Three']);
+    expect(removeSlideAt(spec, 2).index).toBe(1);
+    expect(() => removeSlideAt({ ...spec, slides: [spec.slides[0]] }, 0)).toThrow('A deck needs at least one slide.');
+    expect(() => removeSlideAt(spec, 7)).toThrow('There is no slide 8; the deck has 3.');
+  });
+
+  it('moves a slide, and gives the same deck back when it does not move', () => {
+    expect(titles(moveSlide(spec, 0, 2).spec)).toEqual(['Two', 'Three', 'One']);
+    expect(moveSlide(spec, 2, 0)).toMatchObject({ index: 0 });
+    expect(moveSlide(spec, 1, 1).spec).toBe(spec);
+    expect(moveSlide(spec, 1, 99).index).toBe(2);
+  });
+});
+
+describe('the slide sorter', () => {
+  const theme = { theme: 'datalayer', colorMode: 'light' } as const;
+  const sorter = (current = 1) => {
+    const calls: string[] = [];
+    const host = mount(
+      createElement(DeckThumbnails, {
+        id: 's',
+        spec,
+        theme,
+        current,
+        onGo: () => undefined,
+        edit: {
+          onNew: () => calls.push('new'),
+          onDuplicate: (index: number) => calls.push(`duplicate ${index}`),
+          onDelete: (index: number) => calls.push(`delete ${index}`),
+          onMove: (from: number, to: number) => calls.push(`move ${from} ${to}`),
+        },
+      }),
+    );
+    return { host, calls };
+  };
+
+  it('has no toolbar for a reader', () => {
+    const html = renderToStaticMarkup(
+      createElement(DeckThumbnails, { id: 's', spec, theme, current: 0, onGo: () => undefined }),
+    );
+    expect(html).not.toContain('role="toolbar"');
+    expect(html).not.toContain('draggable');
+  });
+
+  it('names every tool after the slide it acts on, and disables what cannot be done', () => {
+    const { host } = sorter(0);
+    const toolbar = host.querySelector('[role="toolbar"][aria-label="Slides"]') as HTMLElement;
+    // Primer names an icon button by its tooltip (`aria-labelledby`), or by `aria-label` when disabled.
+    const names = Array.from(toolbar.querySelectorAll('button')).map(
+      button =>
+        button.getAttribute('aria-label') ??
+        document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent,
+    );
+    expect(names).toEqual(['New slide', 'Duplicate slide 1', 'Move slide 1 up', 'Move slide 1 down', 'Delete slide 1']);
+    expect((toolbar.querySelector('[data-slides-up]') as HTMLButtonElement).disabled).toBe(true);
+    expect((toolbar.querySelector('[data-slides-down]') as HTMLButtonElement).disabled).toBe(false);
+    expect(host.querySelectorAll('[role="option"][draggable="true"]')).toHaveLength(3);
+  });
+
+  it('acts from the toolbar and says what happened', () => {
+    const { host, calls } = sorter(1);
+    const press = (name: string) => act(() => (host.querySelector(`[data-slides-${name}]`) as HTMLButtonElement).click());
+    press('new');
+    press('duplicate');
+    press('up');
+    press('down');
+    press('delete');
+    expect(calls).toEqual(['new', 'duplicate 1', 'move 1 0', 'move 1 2', 'delete 1']);
+    expect(host.querySelector('[data-slides-said]')?.textContent).toBe('Slide 2 deleted; 2 left.');
+    expect(host.querySelector('[data-slides-said]')?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('acts from the keyboard: Alt+arrows move, Ctrl+D copies, Delete removes', () => {
+    const { host, calls } = sorter(1);
+    const list = host.querySelector('[role="listbox"]') as HTMLElement;
+    key(list, 'ArrowUp', { altKey: true });
+    key(list, 'ArrowDown', { altKey: true });
+    key(list, 'd', { ctrlKey: true });
+    key(list, 'Delete');
+    expect(calls).toEqual(['move 1 0', 'move 1 2', 'duplicate 1', 'delete 1']);
+    expect(list.getAttribute('aria-description')).toContain('Alt+Up');
+  });
+
+  it('leaves the focus alone after a keyboard move that could not be made', () => {
+    const noop = () => undefined;
+    const edit = { onNew: noop, onDuplicate: noop, onDelete: noop, onMove: noop };
+    const at = (current: number) =>
+      createElement(DeckThumbnails, { id: 't', spec, theme, current, onGo: noop, edit });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    roots.push(root);
+    act(() => root.render(at(0)));
+    // Already the first: nothing moves, so nothing is followed later.
+    key(host.querySelector('[role="listbox"]') as HTMLElement, 'ArrowUp', { altKey: true });
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+    act(() => root.render(at(1)));
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+});
+
+describe('the owner’s deck', () => {
+  const Owner = ({ onSpec }: { onSpec: (next: DeckSpec) => void }) => {
+    const [held, setHeld] = useState(spec);
+    return createElement(DeckView, {
+      spec: held,
+      onSpecChange: (next: DeckSpec) => {
+        setHeld(next);
+        onSpec(next);
+      },
+    });
+  };
+
+  it('keeps the slide tools from a reader', () => {
+    const html = renderToStaticMarkup(createElement(DeckView, { spec }));
+    expect(html).not.toContain('aria-label="Slides"');
+    expect(html).not.toContain('>Edit slide<');
+    expect(renderToStaticMarkup(createElement(DeckView, { spec, onSpecChange: () => undefined }))).toContain('>Edit slide<');
+  });
+
+  it('adds a slide in a layout after the current one, from the gallery', async () => {
+    const seen: DeckSpec[] = [];
+    const host = mount(createElement(Owner, { onSpec: next => seen.push(next) }));
+    await ready();
+    act(() => (host.querySelector('[data-slides-new]') as HTMLButtonElement).click());
+    const tile = host.querySelector('[data-new-slide="statement"]') as HTMLButtonElement;
+    expect(tile.getAttribute('aria-label')).toBe('New Statement slide');
+    act(() => tile.click());
+    await ready();
+    expect(seen[0].slides.map(slide => slide.type)).toEqual(['section', 'statement', 'bullets', 'section']);
+    // The gallery closes, and the new slide is the one selected.
+    expect(host.querySelector('[data-new-slide]')).toBeNull();
+    const selected = Array.from(host.querySelectorAll('[role="option"]')).map(each => each.getAttribute('aria-selected'));
+    expect(selected).toEqual(['false', 'true', 'false', 'false']);
+  });
+
+  it('copies, moves and deletes the current slide', async () => {
+    const seen: DeckSpec[] = [];
+    const host = mount(createElement(Owner, { onSpec: next => seen.push(next) }));
+    await ready();
+    act(() => (host.querySelector('[data-slides-down]') as HTMLButtonElement).click());
+    await ready();
+    expect(titles(seen[0])).toEqual(['Two', 'One', 'Three']);
+    act(() => (host.querySelector('[data-slides-duplicate]') as HTMLButtonElement).click());
+    await ready();
+    expect(titles(seen[1])).toEqual(['Two', 'One', 'One', 'Three']);
+    act(() => (host.querySelector('[data-slides-delete]') as HTMLButtonElement).click());
+    await ready();
+    expect(titles(seen[2])).toEqual(['Two', 'One', 'Three']);
+  });
+});
+
+describe('the panels', () => {
+  it('lists the layouts of a new slide as named buttons', () => {
+    const html = renderToStaticMarkup(
+      createElement(NewSlidePanel, { id: 'n', after: 2, onChoose: () => undefined, onClose: () => undefined }),
+    );
+    expect(html).toContain('added after slide 2');
+    expect(html.match(/data-new-slide=/g)).toHaveLength(NEW_SLIDE_LAYOUTS.length);
+  });
+
+  it('edits what a slide says as fields, the points one per line', () => {
+    const changes: SlideSpec[] = [];
+    const host = mount(
+      createElement(SlidePanel, {
+        id: 'e',
+        slide: spec.slides[1],
+        number: 2,
+        onChange: (slide: SlideSpec) => changes.push(slide),
+        onClose: () => undefined,
+      }),
+    );
+    const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
+    expect(fields).toEqual(['title', 'subtitle', 'items', 'notes']);
+    // Every field has a label.
+    host.querySelectorAll<HTMLElement>('[data-slide-field]').forEach(field => {
+      expect(host.querySelector(`label[for="${field.id}"]`)).not.toBeNull();
+    });
+    type(host.querySelector('[data-slide-field="title"]') as HTMLInputElement, 'Second');
+    type(host.querySelector('[data-slide-field="items"]') as HTMLTextAreaElement, 'Fast\nCheap\nGood');
+    type(host.querySelector('[data-slide-field="notes"]') as HTMLTextAreaElement, 'Say it slowly.');
+    expect(changes[0]).toMatchObject({ title: 'Second' });
+    expect(changes[1]).toMatchObject({ items: ['Fast', 'Cheap', 'Good'] });
+    expect(changes[2]).toMatchObject({ notes: 'Say it slowly.' });
+  });
+
+  it('drops an optional field emptied, and shows the lines a layout has', () => {
+    const changes: SlideSpec[] = [];
+    const quote = { type: 'quote', quote: 'Ship it.', author: 'Someone', notes: 'n' } as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: quote, number: 1, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
+    expect(fields).toEqual(['title', 'subtitle', 'author', 'quote', 'notes']);
+    type(host.querySelector('[data-slide-field="notes"]') as HTMLTextAreaElement, '');
+    expect('notes' in changes[0]).toBe(false);
+  });
+});
