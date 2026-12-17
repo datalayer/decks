@@ -30,10 +30,9 @@ setReactorSharedModules({
 const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 
 /**
- * What the host was started with: which optional plugins to activate, and
- * where the inference service is. Asked of the server before the first
- * render, because the reactor is built once and its plugin list is part of
- * building it. A server that has no answer — an older one, or none at all in
+ * What the host was started with: where the inference service is. Asked of
+ * the server before the first render, because the reactor is built once, its
+ * plugins' configuration with it. A server that has no answer — an older one, or none at all in
  * a static preview — means the defaults, not a broken page.
  */
 async function hostConfig(): Promise<DecksHostConfig> {
@@ -43,13 +42,9 @@ async function hostConfig(): Promise<DecksHostConfig> {
       return {};
     }
     const body = (await response.json()) as {
-      reactor_plugins?: unknown;
       ai_inference_url?: unknown;
     };
     return {
-      reactorPlugins: Array.isArray(body.reactor_plugins)
-        ? body.reactor_plugins.filter((name): name is string => typeof name === 'string')
-        : [],
       aiInferenceUrl: typeof body.ai_inference_url === 'string' ? body.ai_inference_url : undefined,
     };
   } catch {
@@ -79,7 +74,6 @@ async function main() {
   // This is the standalone Decks product, whose plugins are bundled above.
   // Generic extension discovery belongs to a generic Reactor host; doing it
   // here started every unrelated extension installed in the Python environment.
-  // What the server *names* among the bundled optional plugins is activated.
   // The two editor examples, each a page of its own: `?example=editor` (no
   // backend, the deck kept in this browser) and `?example=datalayer`
   // (Datalayer as the backend, through @datalayer/core).

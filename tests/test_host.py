@@ -34,17 +34,16 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
 
 
 def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> None:
-    """``/config`` is how the interface learns which optional plugins to build."""
+    """``/config`` is how the interface learns where its agent reaches the model."""
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_URL", raising=False)
     bare = TestClient(create_app(with_ui=False, decks_dir=tmp_path))
-    assert bare.get("/config").json() == {"reactor_plugins": [], "ai_inference_url": None}
+    assert bare.get("/config").json() == {"ai_inference_url": None}
 
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     configured = TestClient(
-        create_app(with_ui=False, decks_dir=tmp_path, reactor_plugins=["ai-agents"])
+        create_app(with_ui=False, decks_dir=tmp_path)
     )
     assert configured.get("/config").json() == {
-        "reactor_plugins": ["ai-agents"],
         "ai_inference_url": "https://inference.example",
     }
     # An explicit URL wins over the environment.

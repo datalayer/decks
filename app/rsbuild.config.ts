@@ -21,7 +21,25 @@ import { defineConfig, rspack } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginStyledComponents } from '@rsbuild/plugin-styled-components';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+
+/**
+ * A file of an installed package: from this app's own `node_modules` (a plain
+ * checkout installs one), else from the nearest one above it (a workspace
+ * hoists everything). Found nowhere, the build stops on the name.
+ */
+const installed = (file: string): string => {
+  for (let directory = import.meta.dirname; ; directory = path.dirname(directory)) {
+    const candidate = path.join(directory, 'node_modules', file);
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+    if (directory === path.dirname(directory)) {
+      throw new Error(`${file} is not installed: run npm install in ${import.meta.dirname}`);
+    }
+  }
+};
 
 export default defineConfig({
   plugins: [pluginReact(), pluginStyledComponents({ displayName: true, fileName: false })],
@@ -58,7 +76,7 @@ export default defineConfig({
       // resolves from where each module lives, not from here.
       plugins: [
         new rspack.ProvidePlugin({
-          process: path.resolve(import.meta.dirname, 'node_modules/process/browser.js'),
+          process: installed('process/browser.js'),
         }),
       ],
     },
@@ -93,20 +111,11 @@ export default defineConfig({
       // Reactor's sibling source otherwise resolves React from the monorepo
       // root while this app resolves its local dependency. Two dispatchers in
       // one page produce React's `useMemo`-of-null invalid-hook failure.
-      'react$': path.resolve(import.meta.dirname, 'node_modules/react/index.js'),
-      'react/jsx-runtime$': path.resolve(
-        import.meta.dirname,
-        'node_modules/react/jsx-runtime.js',
-      ),
-      'react/jsx-dev-runtime$': path.resolve(
-        import.meta.dirname,
-        'node_modules/react/jsx-dev-runtime.js',
-      ),
-      'react-dom$': path.resolve(import.meta.dirname, 'node_modules/react-dom/index.js'),
-      'react-dom/client$': path.resolve(
-        import.meta.dirname,
-        'node_modules/react-dom/client.js',
-      ),
+      'react$': installed('react/index.js'),
+      'react/jsx-runtime$': installed('react/jsx-runtime.js'),
+      'react/jsx-dev-runtime$': installed('react/jsx-dev-runtime.js'),
+      'react-dom$': installed('react-dom/index.js'),
+      'react-dom/client$': installed('react-dom/client.js'),
       // Decks is a sibling `file:` package and therefore resolves its own
       // dependency tree when Rsbuild compiles its source. Primer's providers
       // and consumers must come from the same module instance: otherwise
@@ -114,17 +123,11 @@ export default defineConfig({
       // their overlay opens, then `useTheme()` reads an empty context. Keep
       // styled-components single as well because Primer's legacy theme
       // context is carried through it.
-      '@primer/react$': path.resolve(
-        import.meta.dirname,
-        'node_modules/@primer/react/lib/index.js',
-      ),
+      '@primer/react$': installed('@primer/react/lib/index.js'),
       // The one Primer subpath the bundle uses. Named exactly, because a
       // prefix alias (or `dedupe`, which is one underneath) bypasses Primer's
       // `exports` map and cannot find `experimental` as a path.
-      '@primer/react/experimental$': path.resolve(
-        import.meta.dirname,
-        'node_modules/@primer/react/lib/experimental/index.js',
-      ),
+      '@primer/react/experimental$': installed('@primer/react/lib/experimental/index.js'),
       // One primer-addons for everything in the bundle — and the workspace's
       // checkout rather than the copy installed here: agent-runtimes and
       // @datalayer/docs are built against the checkout, which is ahead of the
@@ -145,22 +148,17 @@ export default defineConfig({
       // wants `stream` and `assert`): named by absolute path, because a plain
       // checkout resolves each from the plugin's own node_modules, where
       // neither is, while the workspace hoists them all to one place.
-      'stream$': path.resolve(import.meta.dirname, 'node_modules/stream-browserify/index.js'),
-      'assert$': path.resolve(import.meta.dirname, 'node_modules/assert/build/assert.js'),
-      // @datalayer/docs's formatter imports prettier 2's `parser-*` modules,
-      // which its own prettier provides, and prettier 3's `plugins/estree`,
-      // which only a prettier 3 has: this one. Exact, so the `parser-*`
-      // requests keep resolving to the prettier beside @datalayer/docs.
-      'prettier/plugins/estree$': path.resolve(
-        import.meta.dirname,
-        'node_modules/prettier/plugins/estree.js',
-      ),
+      'stream$': installed('stream-browserify/index.js'),
+      'assert$': installed('assert/build/assert.js'),
+      // @datalayer/docs's formatter imports prettier 3's `plugins/estree`: the
+      // prettier beside @datalayer/docs, wherever the install put it (a
+      // workspace hoists a prettier 2, which has no such file).
+      'prettier/plugins/estree$': createRequire(
+        fs.realpathSync(installed('@datalayer/docs/package.json')),
+      ).resolve('prettier/plugins/estree'),
       'next/navigation': false,
       'next/router': false,
-      'styled-components$': path.resolve(
-        import.meta.dirname,
-        'node_modules/styled-components/dist/styled-components.browser.esm.js',
-      ),
+      'styled-components$': installed('styled-components/dist/styled-components.browser.esm.js'),
       '@datalayer/reactor/react$': path.resolve(
         import.meta.dirname,
         '../../reactor/src/react/index.ts',

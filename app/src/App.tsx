@@ -21,11 +21,10 @@
  * registered in the same breath, since a spec may only name what the host
  * has offered.
  *
- * Beyond the plugins every Decks host runs, a few are bundled but off until
- * the server names them — `datalayer decks serve --reactor-plugins ai-agents`
- * — so a plugin that brings a chat and a model does not weigh on a host that
- * only shows slides. `OPTIONAL_PLUGINS` is that list, by the names the CLI
- * takes.
+ * The Decks agent is one of the plugins, as in the Docs and Cells shells: a
+ * chat that works on the decks through their own commands, once the person
+ * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
+ * every other plugin off and on.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -85,40 +84,9 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 
 /** What the server was started with, as `main.tsx` read it from `/config`. */
 export type DecksHostConfig = {
-  /** Names among {@link OPTIONAL_PLUGINS} to activate. */
-  reactorPlugins?: string[];
   /** The inference service the AI plugin reaches the model at. */
   aiInferenceUrl?: string;
 };
-
-/**
- * The plugins a host may ask for by name, each built with what the host's
- * configuration has to say to it. The name is the CLI's word, not the
- * package's: `--reactor-plugins ai-agents`.
- */
-const OPTIONAL_PLUGINS: Record<string, (config: DecksHostConfig) => unknown> = {
-  // The service, in order: what the server was started with, what the app
-  // was built with (`DATALAYER_AI_INFERENCE_URL` at build time), else the
-  // plugin's default — as the cms-astro example resolves its own.
-  'ai-agents': (config) =>
-    configurePlugin(DecksAiAgentsPlugin, {
-      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
-    }),
-};
-
-/** The optional plugins the configuration names, built; unknown names are said. */
-function optionalPlugins(config: DecksHostConfig): unknown[] {
-  return (config.reactorPlugins ?? []).flatMap((name) => {
-    const build = OPTIONAL_PLUGINS[name];
-    if (!build) {
-      console.warn(
-        `[decks] No optional plugin is named "${name}"; this build knows: ${Object.keys(OPTIONAL_PLUGINS).join(', ')}.`,
-      );
-      return [];
-    }
-    return [build(config)];
-  });
-}
 
 /**
  * What the address asks for.
@@ -253,12 +221,16 @@ function useAddressBar(): void {
 
 function createReactor(config: DecksHostConfig) {
   return buildReactorFromPlugins([
-    ...optionalPlugins(config),
     // The decks *are* this application, so "none" is not a view of it: the
     // selector stays out of the header until an extension contributes a
     // second view, and the cycle command wraps among the views there are.
     configurePlugin(ShellPlugin, { defaultView: 'decks', allowNone: false }),
     configurePlugin(DecksPlugin, { backendUrl: BACKEND_URL }),
+    // The service, in order: what the server was started with, what the app
+    // was built with, else core's own address for it.
+    configurePlugin(DecksAiAgentsPlugin, {
+      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
+    }),
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,

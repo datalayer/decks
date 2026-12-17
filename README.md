@@ -449,8 +449,7 @@ edits, `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_sli
 `DECKS_COMMANDS`), run on the page against the catalog and the store — saved
 to this server when the plugin was given one — and answering with what the
 model needs next. No [agentspec](https://github.com/datalayer/agentspecs)
-names a deck tool; `example-decks` declares `tools: []` and gets them all from
-the plugin it is mounted beside.
+names a deck tool: an agent gets them all from the plugin it is mounted beside.
 
 The Python half serves the same file from `GET /plugins/agent-tools`, and
 registers the data half of the suite under the same ids
@@ -461,12 +460,12 @@ decks.getDeck '{"id": "talks/hello"}'` as much as from an agent. The seven
 that move a deck on screen stay with the browser plugin: a store has no
 screen.
 
-In the `datalayer decks` interface itself, `--reactor-plugins ai-agents`
-puts the Decks agent (`example-decks`) beside the decks: a floating chat on a
-temporary inference key, with the bundle above as its tools, read from the
-reactor rather than declared — see [`plugins/ai-agents`](./plugins/ai-agents).
-`example-decks` and `worker-pitcher` (the landing's deck editor agent) name
-the same frontend toolset, `decks`, in agentspecs.
+The `datalayer decks` interface has the Decks agent beside the decks: a
+floating chat that asks you to sign in to Datalayer, then answers through
+Datalayer AI inference, on your account's credits. Nothing runs on a server of
+yours: its loop is in the page, and its tools are the bundle above, read from
+the reactor. It is the plugin [`plugins/ai-agents`](./plugins/ai-agents); the
+**Plugins** list in the sidebar switches it off and on, as any other.
 
 In an Agent (`@datalayer/agent-runtimes`), `@datalayer/agent-plugin-decks`
 mounts this plugin beside the chat — the list in the sidebar, a **Deck**

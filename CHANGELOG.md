@@ -10,6 +10,12 @@
 
 ### Added
 
+- The Decks agent is in the interface: a chat beside the decks, on their own
+  commands, once you sign in to Datalayer. The **Plugins** list switches it
+  off and on. `decks serve --reactor-plugins`, which only named it, is gone.
+- The list and the page show the decks in two sections: **Store**, what
+  `decks ls` lists and any deck made in the browser and not saved yet, then
+  **Examples**, the decks the host or a plugin ships in its code.
 - `DeckEditor`: the editor of a deck as one component, usable with no
   backend. The deck is held by the host (`value`, `onChange`), by the editor
   (`defaultValue`) or by a store (`store`: `memoryDeckStore`,

@@ -5,7 +5,8 @@
  */
 
 /**
- * Every deck the catalog knows, grouped by family. The page beside it names
+ * Every deck the catalog knows, in two sections — the store's, then the
+ * examples — and grouped by family within each. The page beside it names
  * the list and offers New deck, so the sidebar does not say them twice.
  *
  * Contributed to the host's sidebar slot. It reads the catalog live, so a deck
@@ -32,8 +33,7 @@ import {
   useDeckEntries,
   useDecksState,
 } from './store';
-
-const FAMILY_OF_ONE = '';
+import { deckSections, familyHeading } from './sections';
 
 /**
  * Rename and delete, behind a kebab beside the row.
@@ -161,14 +161,7 @@ export const DeckList = (): JSX.Element => {
   const entries = useDeckEntries();
   const { selected, error } = useDecksState();
 
-  const families = useMemo(() => {
-    const groups = new Map<string, DeckEntry[]>();
-    for (const entry of entries) {
-      const key = entry.collection ?? FAMILY_OF_ONE;
-      groups.set(key, [...(groups.get(key) ?? []), entry]);
-    }
-    return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [entries]);
+  const sections = useMemo(() => deckSections(entries), [entries]);
 
   return (
     <Box
@@ -178,8 +171,9 @@ export const DeckList = (): JSX.Element => {
         display: 'flex',
         flexDirection: 'column',
         gap: 2,
-        p: 3,
-        minWidth: 240,
+        // The sidebar pads its slots; the rows' own padding is taken back, so
+        // the titles line up with what else is in it.
+        mx: -2,
       }}
     >
       {error ? <Text sx={{ color: 'attention.fg', fontSize: 0 }}>{error}</Text> : null}
@@ -188,31 +182,63 @@ export const DeckList = (): JSX.Element => {
           No decks yet. Make one, or register some.
         </Text>
       ) : (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {families.map(([family, decks]) => (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {sections.map((section) => (
             <Box
-              key={family || '(standalone)'}
-              sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
+              key={section.key}
+              as="section"
+              aria-labelledby={`deck-list-${section.key}`}
+              sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
             >
-              {family ? (
-                <Text
-                  as="h3"
-                  sx={{
-                    m: 0,
-                    px: 2,
-                    pt: 2,
-                    pb: 1,
-                    fontSize: 0,
-                    fontWeight: 'semibold',
-                    color: 'fg.muted',
-                  }}
-                >
-                  {family}
-                </Text>
+              <Text
+                as="h2"
+                id={`deck-list-${section.key}`}
+                sx={{
+                  m: 0,
+                  px: 2,
+                  fontSize: 1,
+                  fontWeight: 'semibold',
+                  color: 'fg.default',
+                }}
+              >
+                {section.title}
+              </Text>
+              {section.count === 0 ? (
+                <Text sx={{ px: 2, color: 'fg.muted', fontSize: 0 }}>No deck in the store yet.</Text>
               ) : null}
-              {decks.map((entry) => (
-                <DeckRow key={deckId(entry)} entry={entry} selected={deckId(entry) === selected} />
-              ))}
+              {section.families.map(([family, decks]) => {
+                const heading = familyHeading(section, family);
+                return (
+                  <Box
+                    key={family || '(standalone)'}
+                    sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
+                  >
+                    {heading ? (
+                      <Text
+                        as="h3"
+                        sx={{
+                          m: 0,
+                          px: 2,
+                          pt: 2,
+                          pb: 1,
+                          fontSize: 0,
+                          fontWeight: 'semibold',
+                          color: 'fg.muted',
+                        }}
+                      >
+                        {heading}
+                      </Text>
+                    ) : null}
+                    {decks.map((entry) => (
+                      <DeckRow
+                        key={deckId(entry)}
+                        entry={entry}
+                        selected={deckId(entry) === selected}
+                      />
+                    ))}
+                  </Box>
+                );
+              })}
             </Box>
           ))}
         </Box>

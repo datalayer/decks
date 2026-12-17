@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from fastapi import FastAPI
 from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui, serve
@@ -43,18 +43,14 @@ def create_app(
     *,
     with_ui: bool = True,
     decks_dir: str | os.PathLike[str] | None = None,
-    reactor_plugins: Sequence[str] = (),
     ai_inference_url: str | None = None,
 ) -> FastAPI:
     """One platform with the decks plugin, the API under ``/decks``, the UI at ``/``.
 
-    ``reactor_plugins`` names the interface's optional plugins to activate —
-    ``ai-agents`` puts the Pitcher beside the decks — and ``ai_inference_url``
-    where that agent reaches its model (``$DATALAYER_AI_INFERENCE_URL`` when
-    unset; the harness's own default beyond that). Both are answered at
-    ``GET /config``, which the interface reads before it builds its reactor:
-    the server cannot load a frontend plugin, but it can say which of the
-    bundled ones the person asked for.
+    ``ai_inference_url`` is where the interface's agent reaches its model
+    (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
+    answered at ``GET /config``, which the interface reads before it builds
+    its reactor.
 
     This is a product host, not the generic ``reactor`` host: it deliberately
     registers only Decks. Globally discovering every installed extension here
@@ -69,7 +65,6 @@ def create_app(
     platform.register_plugin(DECKS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Decks", discover=False)
     config = {
-        "reactor_plugins": list(reactor_plugins),
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
     }
     app.state.decks_config = config
