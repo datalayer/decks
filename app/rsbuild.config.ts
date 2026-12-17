@@ -156,6 +156,10 @@ export default defineConfig({
       'prettier/plugins/estree$': createRequire(
         fs.realpathSync(installed('@datalayer/docs/package.json')),
       ).resolve('prettier/plugins/estree'),
+      // The same adapter imports `react-router-dom`, an optional peer of
+      // `@datalayer/core`: beside the library's own copy of core none is
+      // installed, so it is this app's, one for the whole bundle.
+      'react-router-dom$': installed('react-router-dom/dist/index.js'),
       'next/navigation': false,
       'next/router': false,
       'styled-components$': installed('styled-components/dist/styled-components.browser.esm.js'),
