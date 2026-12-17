@@ -10,6 +10,8 @@
 
 ### Added
 
+- The example decks carry corner ribbons (`cornerRibbon`) on some slides;
+  `everyLayout` shows every tone.
 - `decks serve` opens a deck with the thumbnails closed, and wide enough for
   its toolbar to hold on one line. For any host, `DeckView`'s `thumbnailsOpen`
   and `wide`, or the same options of `configureDeckControls`. The browser

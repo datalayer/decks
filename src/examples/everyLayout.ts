@@ -71,6 +71,7 @@ export const everyLayout: DeckSpec = {
       id: 'bullets',
       type: 'bullets',
       title: 'A list, with the marks it asks for',
+      cornerRibbon: 'New',
       subtitle: 'Bullets can arrive together or one at a time.',
       icon: 'check',
       fragments: true,
@@ -179,6 +180,7 @@ export const everyLayout: DeckSpec = {
       id: 'metrics',
       type: 'metrics',
       title: 'Numbers get room to breathe',
+      cornerRibbon: { text: 'On track', tone: 'success' },
       metrics: [
         { value: '22', label: 'semantic slide types', detail: 'all of them in this deck' },
         { value: '3', label: 'templates', detail: 'datalayer, brand, ink' },
@@ -191,6 +193,7 @@ export const everyLayout: DeckSpec = {
       id: 'comparison',
       type: 'comparison',
       title: 'A table where the cells are verdicts',
+      cornerRibbon: { text: 'Draft', tone: 'warning' },
       columns: ['Slides by hand', 'Slides as data'],
       highlight: 1,
       rows: [
@@ -206,6 +209,7 @@ export const everyLayout: DeckSpec = {
       id: 'chart',
       type: 'chart',
       title: 'A chart without a charting dependency',
+      cornerRibbon: { text: 'Sample', tone: 'neutral' },
       subtitle: 'Bars in CSS: a deck chart is a shape, not a visualisation.',
       max: 100,
       series: [
@@ -293,6 +297,7 @@ export const everyLayout: DeckSpec = {
       id: 'grid-highlight',
       type: 'grid',
       title: 'Of these, these two',
+      cornerRibbon: { text: 'Key', tone: 'severe' },
       subtitle: '`highlight: true` on a cell: the others step back, greyed.',
       columns: 4,
       items: [
@@ -358,6 +363,7 @@ export const everyLayout: DeckSpec = {
       id: 'screenshot',
       type: 'screenshot',
       title: 'A capture, with the frame a capture wants',
+      cornerRibbon: { text: 'Outdated', tone: 'danger' },
       src: SCREENSHOT,
       fit: 'contain',
       alt: 'A Datalayer benchmark result: score, status, and the investigation beside it',
@@ -382,6 +388,7 @@ export const everyLayout: DeckSpec = {
       id: 'logos',
       type: 'logos',
       title: 'Who else is in the picture',
+      cornerRibbon: { text: 'Thanks', tone: 'sponsors' },
       subtitle: 'A name is enough; a `src` makes it a mark.',
       logos: [
         { name: 'Datalayer', src: 'https://assets.datalayer.tech/datalayer-25.svg', href: 'https://datalayer.ai' },
@@ -396,6 +403,7 @@ export const everyLayout: DeckSpec = {
       id: 'code',
       type: 'code',
       title: 'Code, with the lines a reader is meant to follow',
+      cornerRibbon: { text: 'TypeScript', tone: 'done' },
       language: 'typescript',
       lineNumbers: '2-4',
       code: `registerDecks([{ collection: 'talks', slug: 'hello', spec }]);

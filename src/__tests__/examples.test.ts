@@ -15,6 +15,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { everyLayout, exampleDeckComponents, exampleDecks } from '../examples';
+import { cornerRibbonOf } from '../chrome/CornerRibbon';
 import { registerDeckComponents } from '../registry/components';
 import { SLIDE_TYPES } from '../slides';
 import { validateDeck } from '../validation';
@@ -44,6 +45,17 @@ describe('the example decks', () => {
 
     undo = registerDeckComponents(exampleDeckComponents);
     expect(validateDeck(everyLayout)).toEqual([]);
+  });
+
+  it('puts a ribbon on some slides of every deck, and every tone in the reference deck', () => {
+    const tones = (slides: SlideSpec[]) =>
+      slides.flatMap((slide) => cornerRibbonOf(slide.cornerRibbon)?.tone ?? []);
+    for (const { slug, spec } of exampleDecks) {
+      expect([slug, tones(spec.slides).length > 0]).toEqual([slug, true]);
+    }
+    expect(tones(everyLayout.slides).sort()).toEqual(
+      ['accent', 'danger', 'done', 'neutral', 'severe', 'sponsors', 'success', 'warning'],
+    );
   });
 
   it('ships decks that validate', () => {

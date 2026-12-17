@@ -22,6 +22,9 @@ make example
 # equivalent to: datalayer decks serve examples/welcome/welcome.yaml
 ```
 
+Some slides carry a **corner ribbon** (`cornerRibbon`: a text, or a text and a tone);
+`everyLayout` shows one in each tone.
+
 They ship in the package as `@datalayer/decks/examples` (`exampleDecks`). The
 app registers them all at start-up (`app/src/App.tsx`), so `datalayer decks serve`
 opens with them in the list beside whatever the server holds; the Agent's
