@@ -10,6 +10,10 @@
 
 ### Added
 
+- `decks serve` opens a deck with the thumbnails closed, and wide enough for
+  its toolbar to hold on one line. For any host, `DeckView`'s `thumbnailsOpen`
+  and `wide`, or the same options of `configureDeckControls`. The browser
+  remembers the reader's choice, open or closed.
 - The Decks agent is in the interface: a chat beside the decks, on their own
   commands, once you sign in to Datalayer. The **Plugins** list switches it
   off and on. `decks serve --reactor-plugins`, which only named it, is gone.

@@ -93,7 +93,7 @@ export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
-  const { slide, controls, editable } = useDecksState();
+  const { slide, controls, editable, wide, thumbnailsOpen } = useDecksState();
 
   if (!open) {
     return (
@@ -177,6 +177,8 @@ export const DecksView = (): JSX.Element => {
       <DeckView
         spec={open.spec}
         controls={controls}
+        wide={wide}
+        thumbnailsOpen={thumbnailsOpen}
         deckKey={id}
         // The reader's to change (`configureDeckControls`): the change replaces
         // the catalog's copy — saved by the backend when there is one, by the

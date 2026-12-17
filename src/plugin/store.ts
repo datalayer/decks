@@ -81,6 +81,10 @@ export type DecksState = {
    * in their browser and the deck is not changed.
    */
   editable: boolean;
+  /** Whether the host's page frames the open deck (`DeckView`'s `wide`). */
+  wide?: boolean;
+  /** Whether the thumbnails start open (`DeckView`'s `thumbnailsOpen`); they do when unsaid. */
+  thumbnailsOpen?: boolean;
 };
 
 const FIRST_FRAME: DecksState = {
@@ -185,16 +189,23 @@ export const configureDecksManagement = (allowed: boolean): void => {
  */
 export const configureDeckControls = (
   controls: readonly DeckControl[],
-  options: { editable: boolean },
+  options: Pick<DecksState, 'editable' | 'wide' | 'thumbnailsOpen'>,
 ): void => {
   if (
     state.editable === options.editable &&
+    state.wide === options.wide &&
+    state.thumbnailsOpen === options.thumbnailsOpen &&
     state.controls.length === controls.length &&
     state.controls.every((control, index) => control === controls[index])
   ) {
     return;
   }
-  set({ controls: [...controls], editable: options.editable });
+  set({
+    controls: [...controls],
+    editable: options.editable,
+    wide: options.wide,
+    thumbnailsOpen: options.thumbnailsOpen,
+  });
 };
 
 /** For tests: back to the first frame. */

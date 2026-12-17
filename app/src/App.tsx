@@ -255,9 +255,14 @@ function Shell({ config }: { config: DecksHostConfig }) {
   const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
+  const open = useOpenDeck();
   // The server's decks are the reader's own: every control, Template and
   // Layout among them, saved back to the store; Play with the browser's voice.
-  useEffect(() => configureDeckControls(DECK_CONTROLS, { editable: true }), []);
+  // The slide first: wide enough for the toolbar on one line, the thumbnails a click away.
+  useEffect(
+    () => configureDeckControls(DECK_CONTROLS, { editable: true, wide: true, thumbnailsOpen: false }),
+    [],
+  );
   const narrator = useMemo(browserNarrator, []);
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
   return (
@@ -317,8 +322,8 @@ function Shell({ config }: { config: DecksHostConfig }) {
           </Box>
         </Box>
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
-            one margin on every side, the list of decks and an open deck alike. */}
-        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}>
+            one margin on every side, narrower beside an open deck, whose toolbar needs the width. */}
+        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: open ? 3 : [3, 3, 4], py: [3, 3, 4] }}>
           <MainSlot />
         </Box>
       </Box>

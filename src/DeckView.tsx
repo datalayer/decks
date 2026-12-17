@@ -175,8 +175,8 @@ export type DeckViewProps = {
   /**
    * The toolbar's buttons to show, in any order (they keep the toolbar's);
    * every one when absent (`DECK_CONTROLS`). `thumbnails` shows and hides the
-   * vignettes of every slide on the left of the deck (open unless this browser
-   * closed it). A button shown still needs what
+   * vignettes of every slide on the left of the deck (open or closed as
+   * this browser last chose, and as `thumbnailsOpen` says before that). A button shown still needs what
    * it works with: a print path for `pdf`, a narrator for `play`, a narrator
    * that synthesizes for `video`, and `onSpecChange` for `template`,
    * `layout` and `edit` (*Edit slide*: what the slide says, as fields), which
@@ -188,6 +188,13 @@ export type DeckViewProps = {
    * deck is open and never saved into the spec.
    */
   controls?: readonly DeckControl[];
+  /** Whether the thumbnails start open, until this browser chooses; they do when absent. */
+  thumbnailsOpen?: boolean;
+  /**
+   * The host's page already frames the deck: no gutter of its own, and a wider
+   * column, where the owner's whole toolbar holds on one line.
+   */
+  wide?: boolean;
   /**
    * The deck is the reader's to change: *Appearance*, *Template*, *Layout*,
    * *Edit slide* and the Thumbnails sidebar's slide tools hand the changed
@@ -268,6 +275,8 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 export const DeckView = ({
   spec,
   controls = DECK_CONTROLS,
+  thumbnailsOpen: thumbnailsInitially = true,
+  wide = false,
   onSpecChange,
   deckKey,
   printPath,
@@ -304,10 +313,9 @@ export const DeckView = ({
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
-  // The Thumbnails sidebar, on the left and apart from the side panels: open
-  // unless this browser closed it.
+  // The Thumbnails sidebar, on the left and apart from the side panels.
   const thumbnailsId = `${panelBase}-thumbnails`;
-  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails();
+  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails(thumbnailsInitially);
   // Presenting, the deck takes the whole screen: the thumbnails start hidden, shown and hidden from the
   // right-click overlay alone, and the page's choice is left as it was (the user, 7 December 2026).
   const [presentThumbnailsOpen, setPresentThumbnailsOpen] = useState(false);
@@ -664,16 +672,16 @@ export const DeckView = ({
     // The same column the header and the home page keep to: 1280 wide,
     // centred, with the page gutter. The layout hands a view the full
     // width, and a deck that took it ran edge to edge under a header that
-    // does not.
+    // does not. `wide` is for a host whose page is the deck's.
     <Box
       sx={{
         display: 'flex',
         flexDirection: 'column',
         gap: 3,
-        maxWidth: 1280,
+        maxWidth: wide ? 1440 : 1280,
         mx: 'auto',
-        px: 4,
-        py: 4,
+        px: wide ? 0 : 4,
+        py: wide ? 0 : 4,
       }}
     >
       <Box
@@ -693,7 +701,7 @@ export const DeckView = ({
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
           )}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: wide ? 1 : 2, flexWrap: 'wrap' }}>
           {shows('thumbnails') && (
             <Button
               leadingVisual={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
