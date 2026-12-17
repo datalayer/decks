@@ -6,7 +6,7 @@
 
 # Changelog
 
-## Unreleased
+## 1.0.13
 
 ### Added
 
