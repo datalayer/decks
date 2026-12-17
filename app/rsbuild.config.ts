@@ -41,6 +41,29 @@ const installed = (file: string, from = import.meta.dirname): string => {
   }
 };
 
+/**
+ * Prettier 3's `plugins/estree`. The app declares a prettier 3, and
+ * @datalayer/docs, which the AI agents plugin brings, depends on one: where
+ * each lands is the install's choice, and a workspace hoists a prettier 2,
+ * which has no such file. The first of them that has it.
+ */
+const prettierEstree = (): string => {
+  const plugin = path.resolve(import.meta.dirname, '../plugins/ai-agents');
+  const places = [
+    () => path.join(import.meta.dirname, 'package.json'),
+    () => fs.realpathSync(installed('@datalayer/docs/package.json')),
+    () => fs.realpathSync(installed('@datalayer/docs/package.json', plugin)),
+  ];
+  for (const place of places) {
+    try {
+      return createRequire(place()).resolve('prettier/plugins/estree');
+    } catch {
+      // Not there: the next one.
+    }
+  }
+  throw new Error(`prettier 3 is not installed: run npm install in ${import.meta.dirname}`);
+};
+
 export default defineConfig({
   plugins: [pluginReact(), pluginStyledComponents({ displayName: true, fileName: false })],
   source: {
@@ -158,18 +181,8 @@ export default defineConfig({
       // neither is, while the workspace hoists them all to one place.
       stream$: installed('stream-browserify/index.js'),
       assert$: installed('assert/build/assert.js'),
-      // @datalayer/docs's formatter imports prettier 3's `plugins/estree`: the
-      // prettier beside @datalayer/docs, wherever the install put it (a
-      // workspace hoists a prettier 2, which has no such file). It is the AI
-      // agents plugin's dependency, found from there.
-      'prettier/plugins/estree$': createRequire(
-        fs.realpathSync(
-          installed(
-            '@datalayer/docs/package.json',
-            path.resolve(import.meta.dirname, '../plugins/ai-agents'),
-          ),
-        ),
-      ).resolve('prettier/plugins/estree'),
+      // @datalayer/docs's formatter imports prettier 3's `plugins/estree`.
+      'prettier/plugins/estree$': prettierEstree(),
       // The same adapter imports `react-router-dom`, an optional peer of
       // `@datalayer/core`: beside the library's own copy of core none is
       // installed, so it is this app's, one for the whole bundle.
