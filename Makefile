@@ -56,8 +56,8 @@ example: build-app ## build and serve the welcome deck
 
 example-ai-install: install build-app ## install what `make example-ai` needs: the Python package, and the interface with the AI agents plugin bundled
 
-example-ai: ## serve the welcome deck with the AI agents plugin: the Decks agent beside the slides (run `make example-ai-install` once)
-	datalayer decks serve examples/welcome/welcome.yaml --reactor-plugins ai-agents
+example-ai: ## serve the welcome deck, the Decks agent beside the slides (run `make example-ai-install` once)
+	datalayer decks serve examples/welcome/welcome.yaml
 
 dev-app: ## the interface on :5190 against a server on :8797
 	npm run dev --prefix app

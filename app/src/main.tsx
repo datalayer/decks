@@ -37,7 +37,11 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
  */
 async function hostConfig(): Promise<DecksHostConfig> {
   try {
-    const response = await fetch(`${BACKEND_URL}/config`, { headers: { Accept: 'application/json' } });
+    const response = await fetch(`${BACKEND_URL}/config`, {
+      headers: { Accept: 'application/json' },
+      // The page waits for this answer: not for one that never comes.
+      signal: AbortSignal.timeout(3000),
+    });
     if (!response.ok) {
       return {};
     }

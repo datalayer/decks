@@ -29,14 +29,14 @@ import path from 'node:path';
  * checkout installs one), else from the nearest one above it (a workspace
  * hoists everything). Found nowhere, the build stops on the name.
  */
-const installed = (file: string): string => {
-  for (let directory = import.meta.dirname; ; directory = path.dirname(directory)) {
+const installed = (file: string, from = import.meta.dirname): string => {
+  for (let directory = from; ; directory = path.dirname(directory)) {
     const candidate = path.join(directory, 'node_modules', file);
     if (fs.existsSync(candidate)) {
       return candidate;
     }
     if (directory === path.dirname(directory)) {
-      throw new Error(`${file} is not installed: run npm install in ${import.meta.dirname}`);
+      throw new Error(`${file} is not installed: run npm install in ${from}`);
     }
   }
 };
@@ -98,8 +98,14 @@ export default defineConfig({
      */
     bundlerChain(chain, { CHAIN_ID }) {
       chain.module.rule(CHAIN_ID.RULE.CSS).exclude.add(/\.raw\.css$/);
-      chain.module.rule('raw-css').test(/\.raw\.css$/).type('asset/source');
-      chain.module.rule('wheel').test(/\.whl$/).type('asset/resource');
+      chain.module
+        .rule('raw-css')
+        .test(/\.raw\.css$/)
+        .type('asset/source');
+      chain.module
+        .rule('wheel')
+        .test(/\.whl$/)
+        .type('asset/resource');
     },
   },
   resolve: {
@@ -111,7 +117,7 @@ export default defineConfig({
       // Reactor's sibling source otherwise resolves React from the monorepo
       // root while this app resolves its local dependency. Two dispatchers in
       // one page produce React's `useMemo`-of-null invalid-hook failure.
-      'react$': installed('react/index.js'),
+      react$: installed('react/index.js'),
       'react/jsx-runtime$': installed('react/jsx-runtime.js'),
       'react/jsx-dev-runtime$': installed('react/jsx-dev-runtime.js'),
       'react-dom$': installed('react-dom/index.js'),
@@ -137,7 +143,9 @@ export default defineConfig({
       // ... when that checkout is there; a plain checkout (CI, a release
       // build) has only the published package, which is then the one copy.
       ...(fs.existsSync(path.resolve(import.meta.dirname, '../../../primer/addons'))
-        ? { '@datalayer/primer-addons': path.resolve(import.meta.dirname, '../../../primer/addons') }
+        ? {
+            '@datalayer/primer-addons': path.resolve(import.meta.dirname, '../../../primer/addons'),
+          }
         : {}),
       // `@datalayer/core`'s navigation adapter does `require('next/navigation')`
       // inside a try/catch, for hosts that are Next.js applications. This one
@@ -148,13 +156,19 @@ export default defineConfig({
       // wants `stream` and `assert`): named by absolute path, because a plain
       // checkout resolves each from the plugin's own node_modules, where
       // neither is, while the workspace hoists them all to one place.
-      'stream$': installed('stream-browserify/index.js'),
-      'assert$': installed('assert/build/assert.js'),
+      stream$: installed('stream-browserify/index.js'),
+      assert$: installed('assert/build/assert.js'),
       // @datalayer/docs's formatter imports prettier 3's `plugins/estree`: the
       // prettier beside @datalayer/docs, wherever the install put it (a
-      // workspace hoists a prettier 2, which has no such file).
+      // workspace hoists a prettier 2, which has no such file). It is the AI
+      // agents plugin's dependency, found from there.
       'prettier/plugins/estree$': createRequire(
-        fs.realpathSync(installed('@datalayer/docs/package.json')),
+        fs.realpathSync(
+          installed(
+            '@datalayer/docs/package.json',
+            path.resolve(import.meta.dirname, '../plugins/ai-agents'),
+          ),
+        ),
       ).resolve('prettier/plugins/estree'),
       // The same adapter imports `react-router-dom`, an optional peer of
       // `@datalayer/core`: beside the library's own copy of core none is

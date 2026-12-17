@@ -61,8 +61,9 @@ unless the person asks for it by name.
 
 When asked to move, present or print, call the tool and say no more than
 needed. Browsers allow fullscreen and new tabs only from a person's click:
-when a tool answers that it was blocked, say so and what to press. A question
-or a greeting gets an ordinary reply and no tool call.`,
+when a tool answers that it was blocked, say so and what to press. A greeting,
+or a question that is not about the decks, gets an ordinary reply and no tool
+call.`,
   suggestions: [
     { text: 'Draft a five-slide deck introducing our Q3 roadmap', summary: 'Q3 roadmap deck' },
     { text: 'Open the Q2 review at the metrics slide', summary: 'Open the Q2 review' },
