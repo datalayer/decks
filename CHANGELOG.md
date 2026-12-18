@@ -6,6 +6,22 @@
 
 # Changelog
 
+## 1.0.14
+
+### Added
+
+- `decks serve` gives its agent a code sandbox: a Jupyter kernel in the folder
+  it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- Signed in to Datalayer, the page lists your spaces as a tree or a list, and
+  opens a deck of a space in the viewer.
+- A deck beside the list takes more of the width, and its toolbar holds on one
+  line.
+
+### Changed
+
+- Needs `@datalayer/reactor` 1.5.5.
+
 ## 1.0.13
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -76,7 +76,7 @@
     "@datalayer/core": "^1.3.2",
     "@datalayer/design": "^1.0.2",
     "@datalayer/primer-addons": "^1.0.61",
-    "@datalayer/reactor": "^1.0.4",
+    "@datalayer/reactor": "^1.5.5",
     "@primer/octicons-react": ">=19.42.0",
     "@primer/react": "^37.31.0",
     "react": ">=18",

@@ -30,7 +30,7 @@ permissions:
 env:
   # The reactor checked out beside this repository, as ../reactor. Kept at
   # the release the package floors on (pyproject.toml, package.json).
-  REACTOR_REF: v1.0.4
+  REACTOR_REF: v1.5.5
 
 jobs:
   typescript:
