@@ -17,10 +17,16 @@
   opens a deck of a space in the viewer.
 - A deck beside the list takes more of the width, and its toolbar holds on one
   line.
+- The page wears primer-addons' discreet scrollbar on everything that
+  scrolls; the **Plugins** list switches it off.
+- The reference deck (`everyLayout`) shows every `layout`: `1-column`,
+  `3-columns`, `wide-right` and `centered` beside the three it had.
+  `SLIDE_LAYOUTS` lists them.
 
 ### Changed
 
-- Needs `@datalayer/reactor` 1.5.5.
+- Needs `@datalayer/reactor` 1.5.5 and `@datalayer/primer-addons` 1.0.63.
+- Needs Python 3.11: the code sandbox does.
 
 ## 1.0.13
 

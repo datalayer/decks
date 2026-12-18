@@ -38,7 +38,7 @@ import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { Button } from '@primer/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
+import { AppearancePlugin, ScrollbarPlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
@@ -251,6 +251,9 @@ function createReactor(config: DecksHostConfig) {
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     // The appearance menu, in the header slot after the view selector: the
     // theme plugin above is its dependency, listed anyway so the portals
     // follow the mode even in a host that drops the menu.

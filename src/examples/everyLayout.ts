@@ -63,6 +63,8 @@ export const everyLayout: DeckSpec = {
     {
       id: 'statement',
       type: 'statement',
+      // Said, though it is a statement's own: every `layout` is in this deck.
+      layout: 'centered',
       statement: 'The specification owns the content. The template owns the pixels.',
       attribution: 'Which is why the same deck renders in three templates unchanged.',
     },
@@ -172,6 +174,65 @@ export const everyLayout: DeckSpec = {
           src: SCREENSHOT,
           alt: 'A Datalayer benchmark result',
           caption: 'Blocks take a caption; the slide keeps its own title.',
+        },
+      ],
+    },
+
+    {
+      id: 'two-columns-wide-right',
+      type: 'two-columns',
+      title: 'The same two columns, the room on the right',
+      subtitle: '`layout: wide-right` is `wide-left`, mirrored.',
+      layout: 'wide-right',
+      left: {
+        type: 'metrics',
+        heading: 'A narrow column',
+        metrics: [{ value: '7', label: 'layouts', detail: 'each one in this deck' }],
+      },
+      right: {
+        type: 'bullets',
+        heading: 'A wide one',
+        icon: 'arrow',
+        items: [
+          '`1-column`, `2-columns` and `3-columns` split the slide evenly',
+          '`wide-left` and `wide-right` give one column of two the room',
+          '`centered` and `full-bleed` are about the frame, not the columns',
+        ],
+      },
+    },
+
+    {
+      id: 'columns-three',
+      type: 'columns',
+      title: 'Three, asked for by layout',
+      subtitle: '`columns` with `layout: 3-columns`: the grid is said, not counted.',
+      layout: '3-columns',
+      columns: [
+        { type: 'text', heading: 'Write', content: 'The deck is data: a file in the repository.' },
+        { type: 'text', heading: 'Review', content: 'A change to a slide is a diff, read like any other.' },
+        { type: 'text', heading: 'Present', content: 'In the browser, in print, or as a video.' },
+      ],
+    },
+
+    {
+      id: 'columns-one',
+      type: 'columns',
+      title: 'One column, the whole width',
+      subtitle: '`layout: 1-column` stacks the blocks instead of setting them side by side.',
+      layout: '1-column',
+      columns: [
+        {
+          type: 'text',
+          heading: 'A block under a block',
+          content:
+            'Two blocks that would have been two columns are one column here: ' +
+            'the first above the second, each the width of the slide.',
+        },
+        {
+          type: 'bullets',
+          heading: 'When to ask for it',
+          icon: 'dot',
+          items: ['A long paragraph that reads badly in half the width', 'A wide table or a wide block of code'],
         },
       ],
     },

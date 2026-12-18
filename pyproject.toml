@@ -11,7 +11,7 @@ name = "datalayer_decks"
 dynamic = ["version"]
 description = "Datalayer Decks: presentations described as data, served with their Reactor interface by one command"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   # `serve` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
   "datalayer_reactor[sandbox]>=1.5.5",

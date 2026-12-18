@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { everyLayout, exampleDeckComponents, exampleDecks } from '../examples';
 import { cornerRibbonOf } from '../chrome/CornerRibbon';
 import { registerDeckComponents } from '../registry/components';
-import { SLIDE_TYPES } from '../slides';
+import { SLIDE_LAYOUTS, SLIDE_TYPES } from '../slides';
 import { validateDeck } from '../validation';
 import type { SlideSpec } from '../types';
 
@@ -36,12 +36,32 @@ describe('the example decks', () => {
     expect([...SLIDE_TYPES].filter((type) => !shown.has(type))).toEqual([]);
   });
 
+  it('shows every layout in the reference deck', () => {
+    const shown = new Set(everyLayout.slides.map((slide) => slide.layout).filter(Boolean));
+    expect(SLIDE_LAYOUTS.filter((layout) => !shown.has(layout))).toEqual([]);
+    // The list is the type's: a layout added to `SlideLayout` is added here, or this stops compiling.
+    const all: Record<NonNullable<SlideSpec['layout']>, true> = {
+      '1-column': true,
+      '2-columns': true,
+      '3-columns': true,
+      'wide-left': true,
+      'wide-right': true,
+      centered: true,
+      'full-bleed': true,
+    };
+    expect(Object.keys(all).sort()).toEqual([...SLIDE_LAYOUTS].sort());
+  });
+
   it('names nothing in the reference deck it does not also ship', () => {
     // Unregistered first: the engine is expected to say so rather than draw
     // a blank, and this is the notice a host sees before it registers them.
     const before = validateDeck(everyLayout);
     expect(before.length).toBeGreaterThan(0);
-    expect(before.every((issue) => /Unknown (component|backdrop|artifact component)/.test(issue.message))).toBe(true);
+    expect(
+      before.every((issue) =>
+        /Unknown (component|backdrop|artifact component)/.test(issue.message),
+      ),
+    ).toBe(true);
 
     undo = registerDeckComponents(exampleDeckComponents);
     expect(validateDeck(everyLayout)).toEqual([]);
@@ -53,9 +73,16 @@ describe('the example decks', () => {
     for (const { slug, spec } of exampleDecks) {
       expect([slug, tones(spec.slides).length > 0]).toEqual([slug, true]);
     }
-    expect(tones(everyLayout.slides).sort()).toEqual(
-      ['accent', 'danger', 'done', 'neutral', 'severe', 'sponsors', 'success', 'warning'],
-    );
+    expect(tones(everyLayout.slides).sort()).toEqual([
+      'accent',
+      'danger',
+      'done',
+      'neutral',
+      'severe',
+      'sponsors',
+      'success',
+      'warning',
+    ]);
   });
 
   it('ships decks that validate', () => {

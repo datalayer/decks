@@ -4,7 +4,7 @@
  * Datalayer License
  */
 
-import type { SlideComponent, SlideType } from '../types';
+import type { SlideComponent, SlideLayout, SlideType } from '../types';
 import { ColumnsSlide } from './ColumnsSlide';
 import { ComponentSlide } from './ComponentSlide';
 import {
@@ -69,3 +69,14 @@ export const DEFAULT_LAYOUTS: Record<SlideType, SlideComponent> = {
 };
 
 export const SLIDE_TYPES = Object.keys(DEFAULT_LAYOUTS) as SlideType[];
+
+/** Every `layout` a slide may ask for (`SlideLayout`), in the order the type says them. */
+export const SLIDE_LAYOUTS: SlideLayout[] = [
+  '1-column',
+  '2-columns',
+  '3-columns',
+  'wide-left',
+  'wide-right',
+  'centered',
+  'full-bleed',
+];
