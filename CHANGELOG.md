@@ -8,6 +8,10 @@
 
 ## 1.0.15
 
+### Changed
+
+- Scrollbars are styled by the page's scrollbar plugin alone (`ScrollbarPlugin`, in `decks serve`): the deck's own parts (thumbnails, speaker notes, the present menu, the slide menu) no longer carry primer-addons' scrollbar styles themselves, so switching the plugin off gives the browser's scrollbars back everywhere. A host that embeds `@datalayer/decks` styles scrollbars itself.
+
 ### Added
 
 - The agent's chat in `decks serve` chooses how it is shown from its header, signed in or not: full-height, floating, draggable, assistant, or docked as a sidebar panel beside the page, which makes room for it (`@datalayer/agent-runtimes` 1.13.58).

@@ -27,7 +27,7 @@ import type { JSX, KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { IconButton, Text } from '@primer/react';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
-import { Box, scrollbarSx } from '@datalayer/primer-addons';
+import { Box } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
@@ -297,7 +297,7 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThu
         aria-label="Thumbnails"
         data-deck-chrome=""
         data-prevent-swipe=""
-        sx={{ height: '100%', width: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
+        sx={{ height: '100%', width: '100%', overflowY: 'auto', bg: 'canvas.default' }}
         ref={setNav}
       >
         {edit && (
