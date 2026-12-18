@@ -579,6 +579,7 @@ export const DeckView = ({
 
   const panelButton = (name: DeckPanel, label: string, icon: typeof NoteIcon) => (
     <Button
+      title={label}
       leadingVisual={icon}
       aria-expanded={panel === name}
       aria-controls={panel === name ? deckPanelId(panelBase, name) : undefined}
@@ -668,6 +669,41 @@ export const DeckView = ({
     [onSlideChange, playback.moved],
   );
 
+  // The controls keep to one line: where their words do not fit (a deck beside
+  // a list of decks, a narrow window), each shows its mark alone, its word
+  // kept for a screen reader and said on hover.
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const controlsFull = useRef(0);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const row = controlsRef.current;
+    if (!row || compact) {
+      return;
+    }
+    controlsFull.current = row.scrollWidth;
+    if (controlsFull.current > row.clientWidth + 1) {
+      setCompact(true);
+    }
+  });
+  useEffect(() => {
+    const row = controlsRef.current;
+    if (!row || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (compact) {
+        if (controlsFull.current <= row.clientWidth + 1) {
+          setCompact(false);
+        }
+      } else if (row.scrollWidth > row.clientWidth + 1) {
+        controlsFull.current = row.scrollWidth;
+        setCompact(true);
+      }
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [compact]);
+
   return (
     // The same column the header and the home page keep to: 1280 wide,
     // centred, with the page gutter. The layout hands a view the full
@@ -701,9 +737,39 @@ export const DeckView = ({
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
           )}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: wide ? 1 : 2, flexWrap: 'wrap' }}>
+        <Box
+          ref={controlsRef}
+          data-deck-controls={compact ? 'compact' : 'full'}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: wide ? 1 : 2,
+            flexWrap: 'nowrap',
+            flex: '1 1 100%',
+            minWidth: 0,
+            overflow: 'hidden',
+            // Room for the focus ring, which the clipping would cut.
+            p: '3px',
+            m: '-3px',
+            '& > *': { flexShrink: 0 },
+            ...(compact
+              ? {
+                  '& [data-component="text"]': {
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                    whiteSpace: 'nowrap',
+                  },
+                  '& [data-component="leadingVisual"]': { mr: 0 },
+                }
+              : {}),
+          }}
+        >
           {shows('thumbnails') && (
             <Button
+              title="Thumbnails"
               leadingVisual={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
               aria-expanded={thumbnailsOpen}
               aria-controls={thumbnailsOpen ? thumbnailsId : undefined}
@@ -714,6 +780,7 @@ export const DeckView = ({
           )}
           {shows('notes') && (
             <Button
+              title={notesShown ? 'Hide notes' : 'Notes'}
               leadingVisual={NoteIcon}
               aria-pressed={notesShown}
               onClick={() => setNotesShown(shown => !shown)}
@@ -722,7 +789,7 @@ export const DeckView = ({
             </Button>
           )}
           {shows('pdf') && printPath && (
-            <Button leadingVisual={DownloadIcon} onClick={onPdf}>
+            <Button title="Download PDF" leadingVisual={DownloadIcon} onClick={onPdf}>
               Download PDF
             </Button>
           )}
@@ -731,22 +798,24 @@ export const DeckView = ({
             (playing || paused ? (
               <>
                 <Button
+                  title={paused ? 'Resume' : 'Pause'}
                   leadingVisual={paused ? PlayIcon : PauseIcon}
                   onClick={paused ? playback.resume : playback.pause}
                 >
                   {paused ? 'Resume' : 'Pause'}
                 </Button>
-                <Button leadingVisual={SquareFillIcon} onClick={playback.stop}>
+                <Button title="Stop" leadingVisual={SquareFillIcon} onClick={playback.stop}>
                   Stop
                 </Button>
               </>
             ) : (
-              <Button leadingVisual={PlayIcon} onClick={onPlay} disabled={making}>
+              <Button title="Play" leadingVisual={PlayIcon} onClick={onPlay} disabled={making}>
                 Play
               </Button>
             ))}
           {shows('video') && narrator?.synthesize && (
             <Button
+              title={publisher?.label ?? 'Video'}
               leadingVisual={VideoIcon}
               onClick={onVideo}
               disabled={making || playing || paused}
@@ -756,6 +825,7 @@ export const DeckView = ({
           )}
           {(shows('present') || full) && (
             <Button
+              title={full ? 'Exit' : 'Present'}
               leadingVisual={full ? ScreenNormalIcon : ScreenFullIcon}
               onClick={toggleFullscreen}
             >
