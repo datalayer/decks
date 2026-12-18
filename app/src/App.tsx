@@ -42,7 +42,7 @@ import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reac
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { SpacesPlugin } from '@datalayer/reactor-spaces';
+import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import {
   DecksAiAgentsPlugin,
   LOCAL_DECKS_AGENT,
