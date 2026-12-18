@@ -20,10 +20,16 @@ import type { DecksAiAgentsPluginConfig } from './index';
 
 export type DecksAgentProps = Pick<
   DecksAiAgentsPluginConfig,
-  'agent' | 'agentId' | 'visitors' | 'instructions'
+  'agent' | 'agentId' | 'visitors' | 'instructions' | 'sandbox'
 >;
 
-export function DecksAgent({ agent, agentId, visitors, instructions }: DecksAgentProps): JSX.Element {
+export function DecksAgent({
+  agent,
+  agentId,
+  visitors,
+  instructions,
+  sandbox,
+}: DecksAgentProps): JSX.Element {
   const spec = agentId ? getAgentspecs(agentId) : agent;
   if (!spec) {
     return (
@@ -32,7 +38,7 @@ export function DecksAgent({ agent, agentId, visitors, instructions }: DecksAgen
       </Flash>
     );
   }
-  return <PageAgent agent={spec} visitors={visitors} instructions={instructions} />;
+  return <PageAgent agent={spec} visitors={visitors} instructions={instructions} sandbox={sandbox} />;
 }
 
 export default DecksAgent;

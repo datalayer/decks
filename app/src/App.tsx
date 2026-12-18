@@ -40,7 +40,11 @@ import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reac
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { DecksAiAgentsPlugin } from '@datalayer/decks-plugin-ai-agents';
+import {
+  DecksAiAgentsPlugin,
+  LOCAL_DECKS_AGENT,
+  type PageAgentSandbox,
+} from '@datalayer/decks-plugin-ai-agents';
 import {
   DECK_CONTROLS,
   DECKS_ROUTE,
@@ -86,6 +90,8 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 export type DecksHostConfig = {
   /** The inference service the AI plugin reaches the model at. */
   aiInferenceUrl?: string;
+  /** The code sandbox `decks serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  sandbox?: PageAgentSandbox;
 };
 
 /**
@@ -230,6 +236,10 @@ function createReactor(config: DecksHostConfig) {
     // was built with, else core's own address for it.
     configurePlugin(DecksAiAgentsPlugin, {
       inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
+      // The Decks agent with the code sandbox its spec declares, which the
+      // server runs: it reads the files of the folder `decks serve` ran in.
+      agent: LOCAL_DECKS_AGENT,
+      sandbox: config.sandbox,
     }),
     PluginsManagerPlugin,
     CommandsPlugin,

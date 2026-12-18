@@ -97,8 +97,13 @@ def serve(
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
 ) -> None:
-    """Serve the decks API and interface, optionally opening one YAML deck."""
+    """Serve the decks API and interface, optionally opening one YAML deck.
+
+    The agent beside the decks gets a code sandbox: a Jupyter kernel on this
+    machine, working in the folder the command runs in.
+    """
     from reactor.host import run_reactor_host
+    from reactor.sandbox import serving_sandbox
 
     from .host import create_app, ui_directory
 
@@ -134,18 +139,20 @@ def serve(
             assert selected_dir is not None
             slug = _file_slug(deck)
             DeckStore(selected_dir).put("local", slug, specification)
-        application = create_app(with_ui=ui, decks_dir=selected_dir)
         path = f"decks/local/{slug}" if specification is not None else ""
         url = f"http://{host}:{port}/{path}"
-        typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
-        if open_browser and ui:
-            # Best effort, and only once the server is about to listen. A headless
-            # machine simply has no browser to open.
-            try:
-                webbrowser.open(url)
-            except Exception:  # noqa: BLE001
-                pass
-        run_reactor_host(application, host=host, port=port, reload=reload)
+        # Before the host listens: a sandbox that cannot start ends the command.
+        with serving_sandbox(host) as sandbox:
+            application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox)
+            typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
+            if open_browser and ui:
+                # Best effort, and only once the server is about to listen. A headless
+                # machine simply has no browser to open.
+                try:
+                    webbrowser.open(url)
+                except Exception:  # noqa: BLE001
+                    pass
+            run_reactor_host(application, host=host, port=port, reload=reload)
     finally:
         if old_directory is None:
             os.environ.pop("DATALAYER_DECKS_DIR", None)

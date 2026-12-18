@@ -21,6 +21,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui, serve
+from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_decks_router
 from .extension import DECKS_PLUGIN_MANIFEST, DecksPlugin
@@ -44,6 +45,7 @@ def create_app(
     with_ui: bool = True,
     decks_dir: str | os.PathLike[str] | None = None,
     ai_inference_url: str | None = None,
+    sandbox: LocalCodeSandbox | None = None,
 ) -> FastAPI:
     """One platform with the decks plugin, the API under ``/decks``, the UI at ``/``.
 
@@ -66,6 +68,8 @@ def create_app(
     app = create_reactor_host(platform, title="Datalayer Decks", discover=False)
     config = {
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+        # The agent's code sandbox, started by `serve` before it listens.
+        "sandbox": sandbox.describe() if sandbox is not None else None,
     }
     app.state.decks_config = config
 
@@ -73,6 +77,9 @@ def create_app(
     def host_config() -> dict[str, Any]:
         """What this host was started with, for the interface."""
         return config
+
+    if sandbox is not None:
+        include_code_sandbox_routes(app, sandbox)
 
     ui = ui_directory() if with_ui else None
     # The router knows the interface's index so a deck's address — and its

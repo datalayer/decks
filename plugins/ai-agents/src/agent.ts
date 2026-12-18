@@ -73,3 +73,16 @@ call.`,
     },
   ],
 };
+
+/**
+ * The Decks agent as `decks serve` runs it: the same agent, computing in the
+ * code sandbox that command serves — a Jupyter kernel on the person's
+ * machine, working in the folder it was started in — so it reads the files
+ * there (notes, data, a draft) and computes the figures a slide shows.
+ * Declared here, as a runtime's agent declares its sandbox; the host passes
+ * the sandbox it serves as the plugin's `sandbox`.
+ */
+export const LOCAL_DECKS_AGENT: PageAgentSpec = {
+  ...DECKS_AGENT,
+  sandboxVariant: 'jupyter-server',
+};

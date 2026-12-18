@@ -20,6 +20,37 @@ runner = CliRunner()
 SPEC = {"deck": {"title": "Hello"}, "slides": [{"type": "title", "title": "Hi"}]}
 
 
+class _Kernel:
+    """A stand-in for the Jupyter kernel `serve` starts: nothing runs."""
+
+    stopped = 0
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None:
+        _Kernel.stopped += 1
+
+    def run_code(self, code: str, timeout: float) -> object:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            execution_ok=True, execution_error=None, code_error=None, interrupted=False,
+            success=True, stdout="", stderr="", results=[],
+        )
+
+
+def no_kernel(monkeypatch) -> None:
+    """``serve`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    import reactor.sandbox as sandbox
+
+    real = sandbox.start_local_sandbox
+    monkeypatch.setattr(
+        sandbox,
+        "start_local_sandbox",
+        lambda root, *, host, factory=None: real(root, host=host, factory=lambda _root: _Kernel()),
+    )
+
+
 def test_list_show_delete(tmp_path: Path) -> None:
     store = DeckStore(tmp_path)
     store.put("talks", "hello", SPEC)
@@ -68,12 +99,21 @@ def test_serve_loads_a_yaml_file_and_opens_its_deep_link(
 
     def run(application: object, **options: object) -> None:
         captured["decks"] = TestClient(application).get("/decks").json()
+        captured["sandbox"] = TestClient(application).get("/config").json()["sandbox"]
         captured["options"] = options
 
+    no_kernel(monkeypatch)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
+    stopped = _Kernel.stopped
     result = runner.invoke(app, ["serve", str(deck), "--no-ui", "--no-open"])
 
     assert result.exit_code == 0, result.output
+    # The agent's sandbox works in the folder `serve` ran in, and stops with it.
+    assert captured["sandbox"]["root"] == str(tmp_path.resolve())
+    assert captured["sandbox"]["tools"] == ["execute_code"]
+    assert "code sandbox: a Jupyter kernel in" in result.output
+    assert _Kernel.stopped == stopped + 1
     records = captured["decks"]
     assert isinstance(records, list)
     assert records[0]["id"] == "local/my-welcome"
@@ -163,3 +203,10 @@ def test_the_starter_deck_is_the_one_the_interface_declares() -> None:
     root = Path(__file__).resolve().parents[1]
     copy = json.loads((root / "datalayer_decks" / "starter_deck.json").read_text())
     assert copy == json.loads((root / "src" / "plugin" / "starterDeck.json").read_text())
+
+
+def test_serve_on_a_reachable_interface_is_refused_a_sandbox(monkeypatch: object) -> None:
+    monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
+    result = runner.invoke(app, ["serve", "--no-ui", "--no-open", "--host", "0.0.0.0"])
+    assert result.exit_code == 1
+    assert "loopback" in result.output

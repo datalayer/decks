@@ -37,7 +37,7 @@ def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> 
     """``/config`` is how the interface learns where its agent reaches the model."""
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_URL", raising=False)
     bare = TestClient(create_app(with_ui=False, decks_dir=tmp_path))
-    assert bare.get("/config").json() == {"ai_inference_url": None}
+    assert bare.get("/config").json() == {"ai_inference_url": None, "sandbox": None}
 
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     configured = TestClient(
@@ -45,9 +45,39 @@ def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> 
     )
     assert configured.get("/config").json() == {
         "ai_inference_url": "https://inference.example",
+        "sandbox": None,
     }
     # An explicit URL wins over the environment.
     explicit = TestClient(
         create_app(with_ui=False, decks_dir=tmp_path, ai_inference_url="https://other.example")
     )
     assert explicit.get("/config").json()["ai_inference_url"] == "https://other.example"
+
+
+def test_the_agents_code_sandbox_is_described_and_served(tmp_path: Path) -> None:
+    """``serve`` hands the host a started sandbox: ``/config`` says it, ``/sandbox`` runs it."""
+    from types import SimpleNamespace
+
+    from reactor.sandbox import LocalCodeSandbox
+
+    class Kernel:
+        def start(self) -> None: ...
+
+        def stop(self) -> None: ...
+
+        def run_code(self, code: str, timeout: float) -> SimpleNamespace:
+            return SimpleNamespace(
+                execution_ok=True, execution_error=None, code_error=None, interrupted=False,
+                success=True, stdout="talk.yaml\n", stderr="", results=[],
+            )
+
+    sandbox = LocalCodeSandbox(tmp_path, factory=lambda root: Kernel()).start()
+    client = TestClient(create_app(with_ui=False, decks_dir=tmp_path, sandbox=sandbox), base_url="http://127.0.0.1:8797")
+    assert client.get("/config").json()["sandbox"] == {
+        "url": "/sandbox",
+        "variant": "jupyter-server",
+        "root": str(tmp_path.resolve()),
+        "tools": ["execute_code"],
+    }
+    ran = client.post("/sandbox/execute", json={"code": "import os; print(*os.listdir())"})
+    assert ran.status_code == 200 and ran.json()["stdout"] == "talk.yaml\n"

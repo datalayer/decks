@@ -33,6 +33,7 @@ import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { coreStore } from '@datalayer/agent-runtimes/lib/state/index.js';
 import type {
+  PageAgentSandbox,
   PageAgentSpec,
   PageAgentVisitors,
 } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
@@ -61,6 +62,12 @@ export type DecksAiAgentsPluginConfig = {
    * spec says what the agent is; this says where it is.
    */
   instructions?: string;
+  /**
+   * The code sandbox the host serves, for an agent whose spec computes in one
+   * (`sandboxVariant`): `decks serve` runs a Jupyter kernel in the folder it
+   * was started in, and the agent's `execute_code` runs there.
+   */
+  sandbox?: PageAgentSandbox;
 };
 
 export const DecksAiAgentsPlugin = definePlugin<
@@ -82,16 +89,23 @@ export const DecksAiAgentsPlugin = definePlugin<
     visitors: 'sign-in',
     inferenceUrl: undefined,
     instructions: undefined,
+    sandbox: undefined,
   },
   build: ({ config }) => {
-    const { agent, agentId, visitors, instructions, inferenceUrl } = config;
+    const { agent, agentId, visitors, instructions, inferenceUrl, sandbox } = config;
     if (inferenceUrl) {
       // Before the first render: the harness reads the store as the chat mounts.
       coreStore.getState().setConfiguration({ aiInferenceUrl: inferenceUrl });
     }
     const Agent = (): JSX.Element => (
       <Suspense fallback={null}>
-        <DecksAgent agent={agent} agentId={agentId} visitors={visitors} instructions={instructions} />
+        <DecksAgent
+          agent={agent}
+          agentId={agentId}
+          visitors={visitors}
+          instructions={instructions}
+          sandbox={sandbox}
+        />
       </Suspense>
     );
     return {
@@ -100,6 +114,9 @@ export const DecksAiAgentsPlugin = definePlugin<
   },
 });
 
-export { DECKS_AGENT } from './agent';
+export { DECKS_AGENT, LOCAL_DECKS_AGENT } from './agent';
+// How a host reads the sandbox its server describes in `/config`.
+export { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+export type { PageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 
 export default DecksAiAgentsPlugin;
