@@ -84,6 +84,7 @@ const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
       <Text sx={{ fontSize: 0, color: 'fg.muted', mt: 1 }}>
         {entry.spec.slides.length} slides
         {entry.source === 'session' ? ' · unsaved' : ''}
+        {entry.space ? (entry.space.saves ? ` · saved to ${entry.space.name}` : ' · a copy from your space') : ''}
       </Text>
     </Card>
   );

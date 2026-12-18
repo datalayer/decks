@@ -149,6 +149,7 @@ const DeckRow = ({ entry, selected }: { entry: DeckEntry; selected: boolean }): 
           <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
             {entry.spec.slides.length} slides
             {entry.source === 'session' ? ' · unsaved' : ''}
+            {entry.space ? (entry.space.saves ? ` · saved to ${entry.space.name}` : ' · a copy from your space') : ''}
           </Text>
         </Box>
       </Box>

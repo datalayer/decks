@@ -21,6 +21,11 @@
  *   data and screen alike, is declared as one `AgentTools` bundle, by this
  *   plugin: no agent's own specification names a deck tool.
  *
+ * And it opens the decks of the reader's spaces: it contributes an opener
+ * for `deck` artifacts to the reactor's `ArtifactOpeners` point, which the
+ * spaces plugin hands an artifact to. The deck joins the list under "From
+ * your spaces", and every change to it is saved back to its space.
+ *
  * Where decks come from is not the plugin's business, and it accepts them
  * three ways: a host registers them (`registerDecks`), another plugin
  * contributes them (`DeckCatalog`), or a backend lists them (`backendUrl`,
@@ -30,7 +35,13 @@
  */
 
 import type { JSX } from 'react';
-import { AgentTools, contribution, definePlugin } from '@datalayer/reactor';
+import {
+  AgentTools,
+  ArtifactOpeners,
+  contribution,
+  definePlugin,
+  type ArtifactOpener,
+} from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DeckList } from './DeckList';
 import { DeckDialogs } from './DeckDialogs';
@@ -67,6 +78,7 @@ import {
   loadDecksFromBackend,
   nextSlide,
   openDeck,
+  openSpaceDeck,
   presentOpenDeck,
   previousSlide,
   printOpenDeck,
@@ -115,6 +127,16 @@ type Outcome = {
 };
 
 export const DECKS_PLUGIN_NAME = '@datalayer/decks';
+
+/** What the decks plugin opens of a space: its decks, saved back as they change. */
+export const DECKS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['deck'],
+  label: 'Open in Decks',
+  octicon: 'file-media',
+  open: async (request) => {
+    await openSpaceDeck(request);
+  },
+};
 
 export type DecksPluginConfig = {
   /** Where the list renders. */
@@ -169,7 +191,11 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
   // What an agent may do with this plugin, declared by the plugin: see
   // `agentTools.ts`. A host reads the reactor's `AgentTools` point; the agent's
   // own spec names no deck command.
-  contributes: [contribution(AgentTools, DECKS_AGENT_TOOLS, { id: 'decks' })],
+  contributes: [
+    contribution(AgentTools, DECKS_AGENT_TOOLS, { id: 'decks' }),
+    // The decks of a space, opened here: see `openSpaceDeck`.
+    contribution(ArtifactOpeners, DECKS_ARTIFACT_OPENER, { id: 'decks' }),
+  ],
   register: ({ config, registerCommand }) => {
     const undo = [
       registerCommand<void, Outcome>({

@@ -23,7 +23,9 @@
  *
  * The Decks agent is one of the plugins, as in the Docs and Cells shells: a
  * chat that works on the decks through their own commands, once the person
- * signs in to Datalayer. The plugins manager, in the sidebar, switches it and
+ * signs in to Datalayer. Signed in, the spaces plugin lists their spaces in
+ * the sidebar, and a deck of one opens here; the agent lists and opens them
+ * too, through the spaces plugin's tools. The plugins manager, in the sidebar, switches it and
  * every other plugin off and on.
  */
 
@@ -40,6 +42,7 @@ import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reac
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
+import { SpacesPlugin } from '@datalayer/reactor-spaces';
 import {
   DecksAiAgentsPlugin,
   LOCAL_DECKS_AGENT,
@@ -241,6 +244,10 @@ function createReactor(config: DecksHostConfig) {
       agent: LOCAL_DECKS_AGENT,
       sandbox: config.sandbox,
     }),
+    // The reader's Datalayer spaces, under the list of decks: a tree or a
+    // list of what each holds, and a deck of a space opened here — saved back
+    // to it — once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,

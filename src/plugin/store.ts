@@ -15,13 +15,16 @@
  * The catalog itself lives in `registry/catalog`: this store only points into
  * it. Creating a deck registers it there (source `session`) and, when the
  * plugin was given a backend, saves it through the API so it is there after a
- * refresh.
+ * refresh. A deck opened from one of the reader's spaces (`openSpaceDeck`)
+ * is registered the same way (source `space`), and its changes are written
+ * back to the space instead.
  *
  * @module plugin/store
  */
 
 import starterDeck from './starterDeck.json';
 import { useSyncExternalStore } from 'react';
+import type { OpenArtifactRequest } from '@datalayer/reactor';
 import {
   deckById,
   deckId,
@@ -419,11 +422,14 @@ export const replaceDeck = async (
     throw new Error(`There is no deck ${id} to replace.`);
   }
   const spec = assertSpec(input.spec);
+  // A deck of a space keeps its address: it is the artifact's, not the reader's to move.
+  const fixed = current.source === 'space';
   const entry: DeckEntry = {
-    collection: input.collection === undefined ? current.collection : input.collection || undefined,
-    slug: input.slug ? slugify(input.slug) : current.slug,
+    collection: fixed || input.collection === undefined ? current.collection : input.collection || undefined,
+    slug: !fixed && input.slug ? slugify(input.slug) : current.slug,
     spec,
     source: current.source,
+    space: current.space,
   };
   const moved = deckId(entry) !== id;
   if (moved) {
@@ -436,13 +442,77 @@ export const replaceDeck = async (
       slide: Math.min(state.slide, spec.slides.length || 1),
     });
   }
-  await persist(
-    'PUT',
-    `/decks/${id}`,
-    { collection: entry.collection ?? '', slug: entry.slug, spec },
-    'The change is on screen but was not saved',
-  );
+  if (fixed) {
+    await saveToSpace(id, spec);
+  } else {
+    await persist(
+      'PUT',
+      `/decks/${id}`,
+      { collection: entry.collection ?? '', slug: entry.slug, spec },
+      'The change is on screen but was not saved',
+    );
+  }
   return { entry, issues: validateDeck(spec) };
+};
+
+/**
+ * The collection a deck of a space is filed under: its address is
+ * `space/<artifact id>`, one per artifact, whichever space it is in.
+ */
+export const SPACE_COLLECTION = 'space';
+
+/** How each deck of a space is written back, by deck id; none for a copy. */
+const spaceWriters = new Map<string, (spec: DeckSpec) => Promise<void>>();
+
+const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Write a deck of a space back to it; report, never throw, as every save here does. */
+const saveToSpace = async (id: string, spec: DeckSpec): Promise<void> => {
+  const write = spaceWriters.get(id);
+  if (!write) {
+    set({ error: 'This deck is a copy from your space: the change is on screen, not in the space.' });
+    return;
+  }
+  try {
+    await write(spec);
+    set({ error: undefined });
+  } catch (error) {
+    set({ error: `The change is on screen but was not saved to the space: ${describeError(error)}` });
+  }
+};
+
+/**
+ * Open a deck of the reader's spaces, as the reactor's `ArtifactOpeners`
+ * hands it: read its specification, register it (source `space`), open it.
+ * Every later change is written back through the request's `write`; a
+ * request without one opens a copy, and the list says so.
+ *
+ * Rejects with a sentence when the content is not a deck the engine draws.
+ */
+export const openSpaceDeck = async (request: OpenArtifactRequest): Promise<DeckEntry> => {
+  const spec = assertSpec(await request.content.read());
+  const write = request.content.write;
+  const entry: DeckEntry = {
+    collection: SPACE_COLLECTION,
+    slug: slugify(request.id) || request.id,
+    spec,
+    source: 'space',
+    space: {
+      id: request.location?.id ?? '',
+      name: request.location?.name ?? request.location?.handle ?? 'Your space',
+      artifact: request.id,
+      saves: Boolean(write),
+    },
+  };
+  const id = deckId(entry);
+  if (write) {
+    spaceWriters.set(id, (next) => write(next));
+  } else {
+    spaceWriters.delete(id);
+  }
+  registerDecks([entry]);
+  set({ selected: id, slide: 1, revealed: state.revealed + 1, error: undefined });
+  return entry;
 };
 
 /** What a rename may change: the title on the deck, and its address. */
@@ -477,12 +547,16 @@ export const renameDeck = async (id: string, input: RenameInput): Promise<DeckWr
   return result;
 };
 
-/** Remove a deck from the catalog, and from the server when there is one. */
+/**
+ * Remove a deck from the catalog, and from the server when there is one. A
+ * deck of a space leaves this list only: the space keeps it.
+ */
 export const removeDeck = async (id: string): Promise<boolean> => {
   if (!state.canManage) {
     throw new Error(DECKS_MANAGEMENT_REFUSAL);
   }
-  if (!deckById(id)) {
+  const removed = deckById(id);
+  if (!removed) {
     return false;
   }
   unregisterDeck(id);
@@ -492,6 +566,11 @@ export const removeDeck = async (id: string): Promise<boolean> => {
   });
   if (state.selected === id) {
     closeDeck();
+  }
+  if (removed.source === 'space') {
+    // Out of this list only: the space keeps its deck.
+    spaceWriters.delete(id);
+    return true;
   }
   await persist(
     'DELETE',

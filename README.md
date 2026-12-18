@@ -105,6 +105,14 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | `decks.present` | Mod+Shift+F | the open deck, fullscreen |
 | `decks.print` | Mod+Shift+P | the print view, for Save as PDF |
 
+The plugin also opens the decks of the reader's Datalayer spaces: it
+contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
+(see [`@datalayer/reactor-spaces`](https://github.com/datalayer/reactor/tree/main/plugins/spaces)).
+`decks serve` mounts the spaces plugin in its sidebar: once signed in to
+Datalayer, browse your spaces as a tree or a list and open a deck; it shows
+under _From your spaces_, and an edit is saved back to its space. Deleting it
+there takes it off the list only: the space keeps it.
+
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
