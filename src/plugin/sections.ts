@@ -34,6 +34,13 @@ export const inStore = (entry: DeckEntry): boolean =>
 /** A deck opened from one of the reader's spaces. */
 export const fromSpace = (entry: DeckEntry): boolean => entry.source === 'space';
 
+/**
+ * An example: a deck a host or a plugin ships in its code (`bundled`, or
+ * registered without a source), which no store holds. What *New deck* offers
+ * to start from.
+ */
+export const isExample = (entry: DeckEntry): boolean => !inStore(entry) && !fromSpace(entry);
+
 const byFamily = (
   entries: DeckEntry[],
   family: (entry: DeckEntry) => string = (entry) => entry.collection ?? '',
@@ -49,7 +56,7 @@ const byFamily = (
 export const deckSections = (entries: DeckEntry[]): DeckSection[] => {
   const store = entries.filter(inStore);
   const spaces = entries.filter(fromSpace);
-  const examples = entries.filter((entry) => !inStore(entry) && !fromSpace(entry));
+  const examples = entries.filter(isExample);
   const sections: DeckSection[] = [
     { key: 'store', title: 'Store', families: byFamily(store), count: store.length },
   ];

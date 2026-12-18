@@ -6,6 +6,13 @@
 
 # Changelog
 
+## 1.0.15
+
+### Added
+
+- The agent's chat in `decks serve` chooses how it is shown from its header, signed in or not: full-height, floating, draggable, assistant, or docked as a sidebar panel beside the page, which makes room for it (`@datalayer/agent-runtimes` 1.13.58).
+- **New deck** starts from the starter deck or from a copy of an example: the dialog's *Start from* lists the page's examples, and a copy takes your title (and subtitle) and keeps the example's template. `decks.new` takes `{ example }` to open the dialog on one, and `decks.createDeck` (the agent's `decks_create_deck`) takes `example`, `title` and `subtitle` in place of a `spec`; an unknown example is refused.
+
 ## 1.0.14
 
 ### Added

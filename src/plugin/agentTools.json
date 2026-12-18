@@ -30,7 +30,7 @@
     {
       "name": "decks_create_deck",
       "command": "decks.createDeck",
-      "description": "Create a deck from a complete spec under a short slug, optionally in a collection. The result names its id; the deck opens beside the conversation.",
+      "description": "Create a deck under a short slug, optionally in a collection: from a complete spec, or as a copy of an example (`example`) under a `title`. The result names its id; the deck opens beside the conversation.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -40,7 +40,19 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`."
+            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`. Leave it out when copying an example."
+          },
+          "example": {
+            "type": "string",
+            "description": "The id of an example deck to copy instead of a spec, as listed by decks_list_decks (source `bundled`). The example itself is left as it is."
+          },
+          "title": {
+            "type": "string",
+            "description": "With `example`: the new deck's title, on the deck and its title slide. The example's title when left out."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "With `example`: replaces the example's subtitle, when it has one."
           },
           "collection": {
             "type": "string",
@@ -48,8 +60,7 @@
           }
         },
         "required": [
-          "slug",
-          "spec"
+          "slug"
         ]
       }
     },

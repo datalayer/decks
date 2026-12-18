@@ -39,6 +39,7 @@ import type { DeckSpec, SlideSpec } from '../types';
 import { DECK_CONTROLS, type DeckControl } from '../deckControls';
 import { stashDeckForPrint } from '../printStash';
 import { validateDeck, type DeckIssue } from '../validation';
+import { isExample } from './sections';
 
 export type DecksState = {
   /** The id of the open deck, or none — the list is shown instead. */
@@ -47,6 +48,11 @@ export type DecksState = {
   slide: number;
   /** Whether the "new deck" dialog is on screen. */
   creating: boolean;
+  /**
+   * The example the dialog opens on, by id, when the command that opened it
+   * named one (`decks.new` with `example`); the starter tour otherwise.
+   */
+  startFrom?: string;
   /** The deck the rename dialog is open for, by id. */
   renaming?: string;
   /** The deck the delete confirmation is open for, by id. */
@@ -142,8 +148,17 @@ export const nextSlide = (): void => {
   set({ slide: Math.min(total || 1, state.slide + 1) });
 };
 export const previousSlide = (): void => set({ slide: Math.max(1, state.slide - 1) });
-export const beginNewDeck = (): void => set({ creating: true });
-export const cancelNewDeck = (): void => set({ creating: false });
+/**
+ * Open the "new deck" dialog, on an example when one is named. Throws on an
+ * id that names no example, before anything opens.
+ */
+export const beginNewDeck = (example?: string): void => {
+  if (example !== undefined) {
+    exampleById(example);
+  }
+  set({ creating: true, startFrom: example });
+};
+export const cancelNewDeck = (): void => set({ creating: false, startFrom: undefined });
 /** Open the rename dialog for a deck — the open one when none is named. */
 export const beginRename = (id?: string): void => {
   if (!state.canManage) {
@@ -230,8 +245,51 @@ export const slugify = (title: string): string =>
 export type NewDeckInput = {
   title: string;
   subtitle?: string;
+  /** The starter tour's template; an example keeps its own. */
   template?: string;
   collection?: string;
+  /** The id of an example to start from (`listExamples`), instead of the starter tour. */
+  example?: string;
+};
+
+/** The examples a new deck may start from: the catalog's Examples section, live. */
+export const listExamples = (): DeckEntry[] => listDecks().filter(isExample);
+
+/** An example by id, or a sentence naming the ones there are. */
+export const exampleById = (id: string): DeckEntry => {
+  const entry = deckById(id);
+  if (entry && isExample(entry)) {
+    return entry;
+  }
+  const known = listExamples().map(deckId);
+  throw new Error(
+    known.length > 0
+      ? `There is no example ${id}. The examples are: ${known.join(', ')}.`
+      : `There is no example ${id}: this page has no examples.`,
+  );
+};
+
+/**
+ * A copy of an example under the author's title: on the deck and on its
+ * opening title slide. The subtitle the author gave replaces the example's
+ * where the example has one. The example itself is left as it is.
+ */
+const fromExample = (example: DeckEntry, title: string, subtitle?: string): DeckSpec => {
+  const copy = JSON.parse(JSON.stringify(example.spec)) as DeckSpec;
+  const retitle = <T extends { title?: string; subtitle?: string }>(target: T): T => ({
+    ...target,
+    title,
+    ...(subtitle && target.subtitle ? { subtitle } : {}),
+  });
+  const [first, ...rest] = copy.slides;
+  return {
+    ...copy,
+    deck: retitle(copy.deck),
+    slides:
+      first?.type === 'title'
+        ? [retitle(first as SlideSpec & { title?: string; subtitle?: string }) as SlideSpec, ...rest]
+        : copy.slides,
+  };
 };
 
 /** Every string of a value with `{title}` said as the deck's title. */
@@ -257,8 +315,14 @@ const withTitle = (value: unknown, title: string): unknown => {
  * Declared once, in `starterDeck.json` (`{title}` standing for the title):
  * `datalayer decks new` writes the same deck from its copy,
  * `datalayer_decks/starter_deck.json`, and a test keeps the two equal.
+ *
+ * Given an `example`, a copy of that example instead (`fromExample`); an id
+ * that names no example throws.
  */
-export const newDeckSpec = ({ title, subtitle, template }: NewDeckInput): DeckSpec => {
+export const newDeckSpec = ({ title, subtitle, template, example }: NewDeckInput): DeckSpec => {
+  if (example !== undefined) {
+    return fromExample(exampleById(example), title, subtitle);
+  }
   const spec = withTitle(starterDeck, title) as DeckSpec;
   return {
     ...spec,
@@ -392,6 +456,7 @@ export const addDeck = async (
     // a "create" that looks like it did nothing.
     set({
       creating: false,
+      startFrom: undefined,
       selected: deckId(entry),
       slide: 1,
       revealed: state.revealed + 1,
@@ -706,8 +771,8 @@ export const printOpenDeck = (): { path: string; opened: boolean } | undefined =
 };
 
 /**
- * Create a deck from a title: the dialog's path. A starter spec, added and
- * opened like any other.
+ * Create a deck from a title: the dialog's path. A starter spec, or a copy of
+ * the example the author chose, added and opened like any other.
  */
 export const createDeck = async (input: NewDeckInput): Promise<DeckEntry> => {
   const { entry } = await addDeck({

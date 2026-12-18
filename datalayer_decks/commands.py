@@ -258,6 +258,13 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
         slug = _text_of(arguments.get("slug"))
         if not slug:
             raise ValueError("A new deck needs a `slug`: the short name in its address.")
+        example = _text_of(arguments.get("example"))
+        if example:
+            # The examples are decks a page ships in its code; a store has none.
+            raise ValueError(
+                f"There is no example {example}: examples are copied on a page that shows "
+                "them, not in a store. Pass a `spec`."
+            )
         spec = _spec_of(arguments)
         return deck_written(store.put(_text_of(arguments.get("collection")), slug, spec))
 

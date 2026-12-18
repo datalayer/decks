@@ -346,6 +346,21 @@ function Shell({ config }: { config: DecksHostConfig }) {
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: open ? 3 : [3, 3, 4], py: [3, 3, 4] }}>
           <MainSlot />
         </Box>
+        {/* Where the agent's chat docks when "Sidebar panel" is picked in its
+            header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and
+            so of no width, until then; the page makes room for it. */}
+        <Box
+          as="aside"
+          data-page-agent-sidebar=""
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+          }}
+        />
       </Box>
     </DecksHostProvider>
   );

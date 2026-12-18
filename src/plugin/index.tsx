@@ -72,10 +72,12 @@ import {
   closeDeck,
   configureDecksBackend,
   deleteSlide,
+  exampleById,
   getDecksState,
   goToSlide,
   insertSlide,
   loadDecksFromBackend,
+  newDeckSpec,
   nextSlide,
   openDeck,
   openSpaceDeck,
@@ -210,14 +212,15 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
           return { ok: true, decks: listDecks().map(deckSummary) };
         },
       }),
-      registerCommand({
+      registerCommand<{ example?: string } | undefined>({
         id: DECKS_COMMANDS.create,
         name: 'New deck',
-        description: 'Start a deck from a title slide',
+        description: 'Start a deck from the starter tour, or from a copy of an example (`example`, its id)',
         category: 'Decks',
         emoji: '✨',
         keybinding: config.keybindings.create || undefined,
-        execute: beginNewDeck,
+        // An `example` that names none throws, and the dialog stays closed.
+        execute: (argument) => beginNewDeck(textOf(argument?.example)),
       }),
       registerCommand<{ id?: string } | undefined>({
         id: DECKS_COMMANDS.rename,
@@ -367,21 +370,43 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
         execute: (argument) => deckDetails(existingDeck(idOf(argument))),
       }),
       registerCommand<
-        { slug?: string; collection?: string; spec: DeckSpec } | undefined,
+        | {
+            slug?: string;
+            collection?: string;
+            spec?: DeckSpec;
+            example?: string;
+            title?: string;
+            subtitle?: string;
+          }
+        | undefined,
         DeckWritten
       >({
         id: DECKS_DATA_COMMANDS.createDeck,
         name: 'Create a deck',
-        description: 'A deck from a complete spec, under a slug, opened',
+        description:
+          'A deck from a complete spec, or a copy of an example (`example`, its id) under a `title`, under a slug, opened',
         category: 'Decks',
-        execute: async (argument) =>
-          describeWrite(
+        execute: async (argument) => {
+          const example = textOf(argument?.example);
+          if (example !== undefined && argument?.spec !== undefined) {
+            throw new Error('Pass a `spec` or an `example` to copy, not both.');
+          }
+          const spec =
+            example === undefined
+              ? (argument?.spec as DeckSpec)
+              : newDeckSpec({
+                  title: textOf(argument?.title)?.trim() || exampleById(example).spec.deck.title,
+                  subtitle: textOf(argument?.subtitle)?.trim() || undefined,
+                  example,
+                });
+          return describeWrite(
             await addDeck({
               collection: textOf(argument?.collection),
               slug: textOf(argument?.slug) ?? '',
-              spec: argument?.spec as DeckSpec,
+              spec,
             }),
-          ),
+          );
+        },
       }),
       registerCommand<
         { id: string; slug?: string; collection?: string; spec: DeckSpec } | undefined,

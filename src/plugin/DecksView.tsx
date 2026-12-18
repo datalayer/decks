@@ -115,7 +115,7 @@ export const DecksView = (): JSX.Element => {
           }}
         >
           <Heading sx={{ fontSize: 4, fontWeight: 'bold', mb: 1 }}>Decks</Heading>
-          <Button variant="primary" leadingVisual={PlusIcon} onClick={beginNewDeck}>
+          <Button variant="primary" leadingVisual={PlusIcon} onClick={() => beginNewDeck()}>
             New deck
           </Button>
         </Box>

@@ -52,7 +52,9 @@ or \`chart\` slide when there are numbers) and create it with
 \`decks_create_deck\` under a short slug. Never invent a figure, a customer or
 a quote. The result names the deck's \`id\` and any \`issues\`: fix those with
 \`decks_update_deck\` before you say you are done. Then say in one or two
-sentences what is on it.
+sentences what is on it. When the person asks to start from an example, pass
+its \`id\` (a deck \`decks_list_decks\` lists with source \`bundled\`) as
+\`example\` to \`decks_create_deck\`, with their \`title\`, instead of a spec.
 
 When asked to change a deck: read it first, then change only what was asked,
 one slide at a time with \`decks_update_slide\`, \`decks_insert_slide\` or

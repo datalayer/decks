@@ -96,7 +96,7 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | Command | Keystroke | Does |
 | --- | --- | --- |
 | `decks.list` | Mod+Shift+D | close the open deck, show the list |
-| `decks.new` | Mod+Alt+N | the "new deck" dialog |
+| `decks.new` | Mod+Alt+N | the "new deck" dialog (`{ example? }` opens it on that example) |
 | `decks.open` | — | open a deck by id (`{ id, slide? }`) |
 | `decks.rename` | F2 | rename the open deck (or `{ id }`): title, address, family |
 | `decks.delete` | — | delete the open deck (or `{ id }`), after asking |
@@ -104,6 +104,14 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | `decks.nextSlide` / `decks.previousSlide` | Alt+→ / Alt+← | move through the open deck |
 | `decks.present` | Mod+Shift+F | the open deck, fullscreen |
 | `decks.print` | Mod+Shift+P | the print view, for Save as PDF |
+
+**New deck** asks for a title, a subtitle and a family, and what to start
+from: the starter deck (a short tour of the slides, in the template you pick),
+or a copy of one of the examples the page lists under _Examples_. A copy takes
+your title, on the deck and its title slide, and your subtitle where the
+example has one; it keeps the example's template, and the example stays as it
+is. An agent does the same with `decks_create_deck` and an `example` id in
+place of a spec; an id that names no example is refused.
 
 The plugin also opens the decks of the reader's Datalayer spaces: it
 contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
