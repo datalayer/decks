@@ -117,6 +117,15 @@ const useChromeHeight = (element: React.RefObject<HTMLElement | null>): number =
   return chrome;
 };
 
+/** The query parameter that asks a deck to open presenting: `?deckPresent=true`. */
+export const DECK_PRESENT_PARAM = 'deckPresent';
+
+/** Whether the address asks to present (`deckPresent=true`). */
+export const presentAskedOnAddress = (search?: string): boolean => {
+  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
+  return new URLSearchParams(query).get(DECK_PRESENT_PARAM) === 'true';
+};
+
 /**
  * Presenting: the deck itself filling the screen.
  *
@@ -151,6 +160,52 @@ const useFullscreen = (
     // beside the deck is not that, so a presenter would land in fullscreen
     // with dead arrow keys. Tell Reveal what the click would have told it.
     node?.dispatchEvent(new Event('pointerdown'));
+  }, [deck]);
+  // A link that asks to present (`?deckPresent=true`): the deck goes fullscreen
+  // as it arrives where the browser lets a page do so unasked, and otherwise
+  // on the reader's first click or key, which is what a browser requires
+  // before it lets anything fill the screen.
+  useEffect(() => {
+    if (!presentAskedOnAddress()) {
+      return;
+    }
+    let done = false;
+    const present = () => {
+      const node = deck();
+      if (done || !node || document.fullscreenElement) {
+        return Promise.resolve();
+      }
+      const asked = node.requestFullscreen?.();
+      node.dispatchEvent(new Event('pointerdown'));
+      return Promise.resolve(asked).then(() => {
+        done = true;
+      });
+    };
+    const onGesture = () => {
+      void present()
+        .then(release)
+        .catch(() => undefined);
+    };
+    const release = () => {
+      document.removeEventListener('pointerdown', onGesture, true);
+      document.removeEventListener('keydown', onGesture, true);
+    };
+    document.addEventListener('pointerdown', onGesture, true);
+    document.addEventListener('keydown', onGesture, true);
+    // Unasked: refused by most browsers, which is what the gesture is for.
+    const unasked = window.setTimeout(() => {
+      void present()
+        .then(() => {
+          if (done) {
+            release();
+          }
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      window.clearTimeout(unasked);
+      release();
+    };
   }, [deck]);
   return [full, toggle];
 };
