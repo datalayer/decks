@@ -157,14 +157,16 @@ html.reveal-print .dla-deck {
  * A theme's background may be translucent (a host's glass theme gives one, so
  * that the page's gradient shows behind an embedded deck). Laid over the page,
  * that let the page itself be read through the slides. The deck is then
- * painted opaque — `--dla-deck-backdrop`, the colour scheme's canvas unless
- * the host names one — with the theme's background over it.
+ * painted opaque — `--dla-deck-backdrop` when the host names one, else the
+ * host theme's own opaque overlay colour (`--overlay-bgColor`, which
+ * primer-addons keeps opaque in every theme), else the colour scheme's canvas
+ * — with the theme's background over it.
  */
 .dla-deck.dla-deck:fullscreen,
 .dla-deck.dla-deck[data-deck-filling] {
   border: 0;
   border-radius: 0;
-  background: var(--dla-deck-backdrop, Canvas);
+  background: var(--dla-deck-backdrop, var(--overlay-bgColor, Canvas));
   isolation: isolate;
 }
 
