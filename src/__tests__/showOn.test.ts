@@ -38,6 +38,7 @@ describe('showOn: slides for some audiences only', () => {
     expect(ids(['test'])).toEqual(['always', 'either']);
     expect(ids(['funding', 'test', 'b'])).toEqual(['always', 'funding', 'either', 'commas']);
     expect(ids(['other'])).toEqual(['always']);
+    expect(specShownOn(deck, ['*'])).toBe(deck);
   });
 
   it('hands back the same deck when every slide is shown', () => {

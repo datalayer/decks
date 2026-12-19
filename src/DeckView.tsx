@@ -139,9 +139,11 @@ const useFullscreen = (
 ): [boolean, () => void] => {
   const [fullscreen, setFullscreen] = useState(false);
   // A link that asks to present (`?deckPresent=true`) presents as the deck
-  // arrives: a browser lets nothing fill the screen before the reader's first
-  // click or key, so until then the deck fills the window instead, with the
-  // presenting chrome, and takes the screen on that first gesture.
+  // arrives: a browser lets nothing take the screen before the reader's first
+  // click or key, so the deck fills the window instead, with the presenting
+  // chrome, and stays so: taking the screen on a later click would lay every
+  // slide out again under the reader's eyes. The browser's own fullscreen
+  // (F11) is the reader's to add.
   const [filling, setFilling] = useState<boolean>(presentAskedOnAddress);
   const deck = useCallback(
     () => frame.current?.querySelector('.dla-deck') as HTMLElement | null,
@@ -207,6 +209,8 @@ const useFullscreen = (
       });
       node.setAttribute('data-deck-filling', '');
       window.dispatchEvent(new Event('resize'));
+      // The arrow keys are the deck's at once, as after a click on it.
+      node.dispatchEvent(new Event('pointerdown'));
     };
     lay();
     return () => {
@@ -218,23 +222,6 @@ const useFullscreen = (
       }
     };
   }, [deck, filling]);
-  // The first click or key takes the screen; the gesture goes on to the deck.
-  useEffect(() => {
-    if (!filling || fullscreen) {
-      return;
-    }
-    const onGesture = () => {
-      if (!document.fullscreenElement) {
-        void enter().catch(() => undefined);
-      }
-    };
-    document.addEventListener('pointerdown', onGesture, true);
-    document.addEventListener('keydown', onGesture, true);
-    return () => {
-      document.removeEventListener('pointerdown', onGesture, true);
-      document.removeEventListener('keydown', onGesture, true);
-    };
-  }, [enter, filling, fullscreen]);
   return [fullscreen || filling, toggle];
 };
 
@@ -365,7 +352,7 @@ export const DeckView = ({
   controls = DECK_CONTROLS,
   thumbnailsOpen: thumbnailsInitially = true,
   wide = false,
-  onSpecChange,
+  onSpecChange: changeWholeSpec,
   deckKey,
   printPath,
   slide,
@@ -375,13 +362,13 @@ export const DeckView = ({
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
   const [full, toggleFullscreen] = useFullscreen(frame);
+  // Everybody sees the slides their link is for (`showOn`), the deck's owner
+  // too. A deck with slides left out is read only: its tools change slides by
+  // their place in the deck, and saving the shorter deck would drop the rest.
+  // The owner edits every slide from a link that says `showOn=*`.
+  const spec = useMemo(() => specShownOn(wholeSpec, showOnKeysOf()), [wholeSpec]);
+  const onSpecChange = spec === wholeSpec ? changeWholeSpec : undefined;
   const owner = Boolean(onSpecChange);
-  // A reader sees the slides their link is for (`showOn`); the owner, who
-  // edits the deck, sees and saves every one.
-  const spec = useMemo(
-    () => (owner ? wholeSpec : specShownOn(wholeSpec, showOnKeysOf())),
-    [wholeSpec, owner],
-  );
   const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
   // The deck's appearance is the deck's alone: drawn in a scope around the

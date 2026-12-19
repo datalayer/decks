@@ -10,7 +10,8 @@
  * A slide may say `showOn`: one key or several. It is then part of the deck
  * only for a reader whose link names one of them, `?showOn=funding,test`.
  * A slide that says no `showOn` is always shown. Keys compare without regard
- * to case or surrounding spaces.
+ * to case or surrounding spaces. The link applies to everybody, the deck's
+ * owner included; `?showOn=*` shows every slide.
  *
  * It is not access control: the whole deck reaches the browser, and anybody
  * with the link can add the parameter. A deck that must not be read is
@@ -21,6 +22,9 @@ import type { DeckSpec, SlideSpec } from './types';
 
 /** The query parameter that names the audiences a link is for: `?showOn=funding,test`. */
 export const DECK_SHOW_ON_PARAM = 'showOn';
+
+/** The key that names every audience: `?showOn=*` shows every slide (the owner's link to edit them all). */
+export const SHOW_ON_EVERY = '*';
 
 const keysOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [])
@@ -36,7 +40,7 @@ export const showOnKeysOf = (search?: string): string[] => {
 /** Whether a slide is shown to a reader whose link names `keys`. */
 export const slideShownOn = (slide: SlideSpec, keys: readonly string[]): boolean => {
   const asked = keysOf((slide as { showOn?: unknown }).showOn);
-  return asked.length === 0 || asked.some(key => keys.includes(key));
+  return asked.length === 0 || keys.includes(SHOW_ON_EVERY) || asked.some(key => keys.includes(key));
 };
 
 /** The deck as a reader whose link names `keys` sees it: the same spec when every slide is shown. */
