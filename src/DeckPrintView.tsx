@@ -27,6 +27,7 @@ import {
 import { DeckRenderer } from './runtime/DeckRenderer';
 import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
+import { showOnKeysOf, specShownOn } from './showOn';
 import { DeckThemeScope, useDecksTheme } from './host';
 
 const PRINT_FALLBACK_MS = 6000;
@@ -130,7 +131,7 @@ export const DeckPrintView = ({
         title={entry.spec.deck.title}
         access={entry.spec.deck.access}
       >
-        <DeckRenderer spec={entry.spec} mode="print" onPdfReady={print} />
+        <DeckRenderer spec={specShownOn(entry.spec, showOnKeysOf())} mode="print" onPdfReady={print} />
       </DeckAccess>
     </DeckThemeScope>
   );

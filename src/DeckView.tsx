@@ -13,7 +13,8 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
 import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
@@ -222,6 +223,11 @@ export const printAddressOf = (
   const params = new URLSearchParams(query);
   params.set('theme', theme.theme);
   params.set('mode', theme.colorMode);
+  // The PDF is of the slides the reader's link is for.
+  const shownOn = showOnKeysOf();
+  if (shownOn.length > 0) {
+    params.set(DECK_SHOW_ON_PARAM, shownOn.join(','));
+  }
   return `${base}?${params.toString()}`;
 };
 
@@ -328,7 +334,7 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
  * presentation.
  */
 export const DeckView = ({
-  spec,
+  spec: wholeSpec,
   controls = DECK_CONTROLS,
   thumbnailsOpen: thumbnailsInitially = true,
   wide = false,
@@ -343,6 +349,12 @@ export const DeckView = ({
   const chrome = useChromeHeight(frame);
   const [full, toggleFullscreen] = useFullscreen(frame);
   const owner = Boolean(onSpecChange);
+  // A reader sees the slides their link is for (`showOn`); the owner, who
+  // edits the deck, sees and saves every one.
+  const spec = useMemo(
+    () => (owner ? wholeSpec : specShownOn(wholeSpec, showOnKeysOf())),
+    [wholeSpec, owner],
+  );
   const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
   // The deck's appearance is the deck's alone: drawn in a scope around the
