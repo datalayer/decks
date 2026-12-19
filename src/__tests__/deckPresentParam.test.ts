@@ -20,3 +20,16 @@ describe('a link that asks a deck to open presenting', () => {
     }
   });
 });
+
+describe('a deck presenting, on the screen or filling the window', () => {
+  it('is painted opaque under its theme background, so the page does not show through', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
+    const opaque = css.match(/\.dla-deck\.dla-deck:fullscreen,\s*\.dla-deck\.dla-deck\[data-deck-filling\]\s*\{([^}]*)\}/);
+    expect(opaque?.[1]).toContain('background: var(--dla-deck-backdrop, Canvas);');
+    const over = css.match(/\.dla-deck\.dla-deck:fullscreen::before,\s*\.dla-deck\.dla-deck\[data-deck-filling\]::before\s*\{([^}]*)\}/);
+    expect(over?.[1]).toContain('background: var(--dla-deck-background);');
+    expect(over?.[1]).toContain('z-index: -1;');
+  });
+});
