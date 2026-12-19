@@ -96,7 +96,7 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | Command | Keystroke | Does |
 | --- | --- | --- |
 | `decks.list` | Mod+Shift+D | close the open deck, show the list |
-| `decks.new` | Mod+Alt+N | the "new deck" dialog |
+| `decks.new` | Mod+Alt+N | the "new deck" dialog (`{ example? }` opens it on that example) |
 | `decks.open` | — | open a deck by id (`{ id, slide? }`) |
 | `decks.rename` | F2 | rename the open deck (or `{ id }`): title, address, family |
 | `decks.delete` | — | delete the open deck (or `{ id }`), after asking |
@@ -104,6 +104,22 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | `decks.nextSlide` / `decks.previousSlide` | Alt+→ / Alt+← | move through the open deck |
 | `decks.present` | Mod+Shift+F | the open deck, fullscreen |
 | `decks.print` | Mod+Shift+P | the print view, for Save as PDF |
+
+**New deck** asks for a title, a subtitle and a family, and what to start
+from: the starter deck (a short tour of the slides, in the template you pick),
+or a copy of one of the examples the page lists under _Examples_. A copy takes
+your title, on the deck and its title slide, and your subtitle where the
+example has one; it keeps the example's template, and the example stays as it
+is. An agent does the same with `decks_create_deck` and an `example` id in
+place of a spec; an id that names no example is refused.
+
+The plugin also opens the decks of the reader's Datalayer spaces: it
+contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
+(see the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
+`decks serve` mounts the spaces plugin in its sidebar: once signed in to
+Datalayer, browse your spaces as a tree or a list and open a deck; it shows
+under _From your spaces_, and an edit is saved back to its space. Deleting it
+there takes it off the list only: the space keeps it.
 
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
@@ -449,8 +465,7 @@ edits, `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_sli
 `DECKS_COMMANDS`), run on the page against the catalog and the store — saved
 to this server when the plugin was given one — and answering with what the
 model needs next. No [agentspec](https://github.com/datalayer/agentspecs)
-names a deck tool; `example-decks` declares `tools: []` and gets them all from
-the plugin it is mounted beside.
+names a deck tool: an agent gets them all from the plugin it is mounted beside.
 
 The Python half serves the same file from `GET /plugins/agent-tools`, and
 registers the data half of the suite under the same ids
@@ -461,12 +476,24 @@ decks.getDeck '{"id": "talks/hello"}'` as much as from an agent. The seven
 that move a deck on screen stay with the browser plugin: a store has no
 screen.
 
-In the `datalayer decks` interface itself, `--reactor-plugins ai-agents`
-puts the Decks agent (`example-decks`) beside the decks: a floating chat on a
-temporary inference key, with the bundle above as its tools, read from the
-reactor rather than declared — see [`plugins/ai-agents`](./plugins/ai-agents).
-`example-decks` and `worker-pitcher` (the landing's deck editor agent) name
-the same frontend toolset, `decks`, in agentspecs.
+The `datalayer decks` interface has the Decks agent beside the decks: a
+floating chat that asks you to sign in to Datalayer, then answers through
+Datalayer AI inference, on your account's credits. Its loop is in the page,
+and its tools are the bundle above, read from the reactor. It is the plugin [`plugins/ai-agents`](./plugins/ai-agents); the
+**Plugins** list in the sidebar switches it off and on, as any other.
+
+`decks serve` also gives its agent a code sandbox: a Jupyter kernel on your
+machine, started before the server listens and stopped with it, whose working
+directory is the folder you ran the command in. The agent's spec declares it
+(`sandboxVariant: 'jupyter-server'`) and the server says where it is in
+`GET /config`; the agent then has the `execute_code` tool, so it reads the
+files of that folder (notes, CSV, a draft) and computes there what it puts in
+a deck. The kernel runs code as you, so the sandbox is served on a loopback
+interface only (`--host 127.0.0.1`, the default; another interface is refused)
+and answers this server's own page only. It needs `jupyter_server`,
+`ipykernel` and `code_sandboxes`, which the package brings
+(`datalayer_reactor[sandbox]`); when they are missing, `serve` stops and says
+what to install.
 
 In an Agent (`@datalayer/agent-runtimes`), `@datalayer/agent-plugin-decks`
 mounts this plugin beside the chat — the list in the sidebar, a **Deck**

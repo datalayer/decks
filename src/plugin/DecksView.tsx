@@ -28,6 +28,7 @@ import {
   type DeckEntry,
 } from '../registry/catalog';
 import { DeckCatalog } from './points';
+import { deckSections } from './sections';
 import {
   beginNewDeck,
   goToSlide,
@@ -47,11 +48,53 @@ const useContributedDecks = (): void => {
   }, [contributed]);
 };
 
+/** One deck as a card: its collection, title, subtitle and size; a press opens it. */
+const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
+  const id = deckId(entry);
+  return (
+    // The theme's card: its radius, surface and hover (the user, 3 November 2026).
+    <Card
+      role="button"
+      tabIndex={0}
+      aria-label={entry.spec.deck.title}
+      onClick={() => openDeck(id)}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openDeck(id);
+        }
+      }}
+      interactive
+      border
+      shadow="none"
+      display="flex"
+      flexDirection="column"
+      gap={1}
+      p={3}
+      minWidth={0}
+      overflow="hidden"
+    >
+      <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+        {entry.collection ?? '\u00a0'}
+      </Text>
+      <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>{entry.spec.deck.title}</Text>
+      {entry.spec.deck.subtitle ? (
+        <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{entry.spec.deck.subtitle}</Text>
+      ) : null}
+      <Text sx={{ fontSize: 0, color: 'fg.muted', mt: 1 }}>
+        {entry.spec.slides.length} slides
+        {entry.source === 'session' ? ' · unsaved' : ''}
+        {entry.space ? (entry.space.saves ? ` · saved to ${entry.space.name}` : ' · a copy from your space') : ''}
+      </Text>
+    </Card>
+  );
+};
+
 export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
-  const { slide, controls, editable } = useDecksState();
+  const { slide, controls, editable, wide, thumbnailsOpen } = useDecksState();
 
   if (!open) {
     return (
@@ -72,7 +115,7 @@ export const DecksView = (): JSX.Element => {
           }}
         >
           <Heading sx={{ fontSize: 4, fontWeight: 'bold', mb: 1 }}>Decks</Heading>
-          <Button variant="primary" leadingVisual={PlusIcon} onClick={beginNewDeck}>
+          <Button variant="primary" leadingVisual={PlusIcon} onClick={() => beginNewDeck()}>
             New deck
           </Button>
         </Box>
@@ -82,56 +125,41 @@ export const DecksView = (): JSX.Element => {
             ? 'Open one, or start a new one.'
             : 'There is nothing to open yet; start a new one.'}
         </Text>
-        {entries.length > 0 ? (
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-              gap: 3,
-            }}
-          >
-            {entries.map((entry) => {
-              const id = deckId(entry);
-              return (
-                // The theme's card: its radius, surface and hover (the user, 3 November 2026).
-                <Card
-                  key={id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={entry.spec.deck.title}
-                  onClick={() => openDeck(id)}
-                  onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      openDeck(id);
-                    }
-                  }}
-                  interactive
-                  border
-                  shadow="none"
-                  display="flex"
-                  flexDirection="column"
-                  gap={1}
-                  p={3}
-                  minWidth={0}
-                  overflow="hidden"
+        {entries.length > 0
+          ? deckSections(entries).map((section) => (
+              <Box
+                key={section.key}
+                as="section"
+                aria-labelledby={`decks-section-${section.key}`}
+                sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 4 }}
+              >
+                <Heading
+                  as="h2"
+                  id={`decks-section-${section.key}`}
+                  sx={{ fontSize: 2, fontWeight: 'semibold' }}
                 >
-                  <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                    {entry.collection ?? '\u00a0'}
+                  {section.title}
+                </Heading>
+                {section.count === 0 ? (
+                  <Text sx={{ color: 'fg.muted' }}>
+                    No deck in the store yet: start a new one.
                   </Text>
-                  <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>{entry.spec.deck.title}</Text>
-                  {entry.spec.deck.subtitle ? (
-                    <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{entry.spec.deck.subtitle}</Text>
-                  ) : null}
-                  <Text sx={{ fontSize: 0, color: 'fg.muted', mt: 1 }}>
-                    {entry.spec.slides.length} slides
-                    {entry.source === 'session' ? ' · unsaved' : ''}
-                  </Text>
-                </Card>
-              );
-            })}
-          </Box>
-        ) : null}
+                ) : (
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                      gap: 3,
+                    }}
+                  >
+                    {section.families.flatMap(([, decks]) => decks).map((entry) => (
+                      <DeckCard key={deckId(entry)} entry={entry} />
+                    ))}
+                  </Box>
+                )}
+              </Box>
+            ))
+          : null}
       </Box>
     );
   }
@@ -150,6 +178,8 @@ export const DecksView = (): JSX.Element => {
       <DeckView
         spec={open.spec}
         controls={controls}
+        wide={wide}
+        thumbnailsOpen={thumbnailsOpen}
         deckKey={id}
         // The reader's to change (`configureDeckControls`): the change replaces
         // the catalog's copy — saved by the backend when there is one, by the

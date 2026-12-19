@@ -21,6 +21,11 @@
  *   data and screen alike, is declared as one `AgentTools` bundle, by this
  *   plugin: no agent's own specification names a deck tool.
  *
+ * And it opens the decks of the reader's spaces: it contributes an opener
+ * for `deck` artifacts to the reactor's `ArtifactOpeners` point, which the
+ * spaces plugin hands an artifact to. The deck joins the list under "From
+ * your spaces", and every change to it is saved back to its space.
+ *
  * Where decks come from is not the plugin's business, and it accepts them
  * three ways: a host registers them (`registerDecks`), another plugin
  * contributes them (`DeckCatalog`), or a backend lists them (`backendUrl`,
@@ -30,7 +35,13 @@
  */
 
 import type { JSX } from 'react';
-import { AgentTools, contribution, definePlugin } from '@datalayer/reactor';
+import {
+  AgentTools,
+  ArtifactOpeners,
+  contribution,
+  definePlugin,
+  type ArtifactOpener,
+} from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DeckList } from './DeckList';
 import { DeckDialogs } from './DeckDialogs';
@@ -61,12 +72,15 @@ import {
   closeDeck,
   configureDecksBackend,
   deleteSlide,
+  exampleById,
   getDecksState,
   goToSlide,
   insertSlide,
   loadDecksFromBackend,
+  newDeckSpec,
   nextSlide,
   openDeck,
+  openSpaceDeck,
   presentOpenDeck,
   previousSlide,
   printOpenDeck,
@@ -115,6 +129,16 @@ type Outcome = {
 };
 
 export const DECKS_PLUGIN_NAME = '@datalayer/decks';
+
+/** What the decks plugin opens of a space: its decks, saved back as they change. */
+export const DECKS_ARTIFACT_OPENER: ArtifactOpener = {
+  types: ['deck'],
+  label: 'Open in Decks',
+  octicon: 'file-media',
+  open: async (request) => {
+    await openSpaceDeck(request);
+  },
+};
 
 export type DecksPluginConfig = {
   /** Where the list renders. */
@@ -169,7 +193,11 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
   // What an agent may do with this plugin, declared by the plugin: see
   // `agentTools.ts`. A host reads the reactor's `AgentTools` point; the agent's
   // own spec names no deck command.
-  contributes: [contribution(AgentTools, DECKS_AGENT_TOOLS, { id: 'decks' })],
+  contributes: [
+    contribution(AgentTools, DECKS_AGENT_TOOLS, { id: 'decks' }),
+    // The decks of a space, opened here: see `openSpaceDeck`.
+    contribution(ArtifactOpeners, DECKS_ARTIFACT_OPENER, { id: 'decks' }),
+  ],
   register: ({ config, registerCommand }) => {
     const undo = [
       registerCommand<void, Outcome>({
@@ -184,14 +212,15 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
           return { ok: true, decks: listDecks().map(deckSummary) };
         },
       }),
-      registerCommand({
+      registerCommand<{ example?: string } | undefined>({
         id: DECKS_COMMANDS.create,
         name: 'New deck',
-        description: 'Start a deck from a title slide',
+        description: 'Start a deck from the starter tour, or from a copy of an example (`example`, its id)',
         category: 'Decks',
         emoji: '✨',
         keybinding: config.keybindings.create || undefined,
-        execute: beginNewDeck,
+        // An `example` that names none throws, and the dialog stays closed.
+        execute: (argument) => beginNewDeck(textOf(argument?.example)),
       }),
       registerCommand<{ id?: string } | undefined>({
         id: DECKS_COMMANDS.rename,
@@ -341,21 +370,43 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
         execute: (argument) => deckDetails(existingDeck(idOf(argument))),
       }),
       registerCommand<
-        { slug?: string; collection?: string; spec: DeckSpec } | undefined,
+        | {
+            slug?: string;
+            collection?: string;
+            spec?: DeckSpec;
+            example?: string;
+            title?: string;
+            subtitle?: string;
+          }
+        | undefined,
         DeckWritten
       >({
         id: DECKS_DATA_COMMANDS.createDeck,
         name: 'Create a deck',
-        description: 'A deck from a complete spec, under a slug, opened',
+        description:
+          'A deck from a complete spec, or a copy of an example (`example`, its id) under a `title`, under a slug, opened',
         category: 'Decks',
-        execute: async (argument) =>
-          describeWrite(
+        execute: async (argument) => {
+          const example = textOf(argument?.example);
+          if (example !== undefined && argument?.spec !== undefined) {
+            throw new Error('Pass a `spec` or an `example` to copy, not both.');
+          }
+          const spec =
+            example === undefined
+              ? (argument?.spec as DeckSpec)
+              : newDeckSpec({
+                  title: textOf(argument?.title)?.trim() || exampleById(example).spec.deck.title,
+                  subtitle: textOf(argument?.subtitle)?.trim() || undefined,
+                  example,
+                });
+          return describeWrite(
             await addDeck({
               collection: textOf(argument?.collection),
               slug: textOf(argument?.slug) ?? '',
-              spec: argument?.spec as DeckSpec,
+              spec,
             }),
-          ),
+          );
+        },
       }),
       registerCommand<
         { id: string; slug?: string; collection?: string; spec: DeckSpec } | undefined,

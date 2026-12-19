@@ -55,9 +55,24 @@ export type DeckEntry = {
   spec: DeckSpec;
   /**
    * Where it came from, for a list that wants to say. `bundled` is the
-   * host's own code, `server` a backend, `session` something made just now.
+   * host's own code, `server` a backend, `session` something made just now,
+   * `space` an artifact of the reader's spaces, opened here (`space` says which).
    */
-  source?: 'bundled' | 'server' | 'session';
+  source?: 'bundled' | 'server' | 'session' | 'space';
+  /** The space a `space` deck came from, and whether a change is saved back to it. */
+  space?: SpaceOrigin;
+};
+
+/** Where a deck opened from a space came from. */
+export type SpaceOrigin = {
+  /** The space's id. */
+  id: string;
+  /** The space's name, for the list. */
+  name: string;
+  /** The deck's id in the space. */
+  artifact: string;
+  /** Whether a change is written back to the space; else the deck here is a copy. */
+  saves: boolean;
 };
 
 /** The stable identity of an entry: its address without the route prefix. */

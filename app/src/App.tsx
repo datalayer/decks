@@ -21,11 +21,12 @@
  * registered in the same breath, since a spec may only name what the host
  * has offered.
  *
- * Beyond the plugins every Decks host runs, a few are bundled but off until
- * the server names them — `datalayer decks serve --reactor-plugins ai-agents`
- * — so a plugin that brings a chat and a model does not weigh on a host that
- * only shows slides. `OPTIONAL_PLUGINS` is that list, by the names the CLI
- * takes.
+ * The Decks agent is one of the plugins, as in the Docs and Cells shells: a
+ * chat that works on the decks through their own commands, once the person
+ * signs in to Datalayer. Signed in, the spaces plugin lists their spaces in
+ * the sidebar, and a deck of one opens here; the agent lists and opens them
+ * too, through the spaces plugin's tools. The plugins manager, in the sidebar, switches it and
+ * every other plugin off and on.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -37,11 +38,16 @@ import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { Button } from '@primer/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
+import { AppearancePlugin, ScrollbarPlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { DecksAiAgentsPlugin } from '@datalayer/decks-plugin-ai-agents';
+import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import {
+  DecksAiAgentsPlugin,
+  LOCAL_DECKS_AGENT,
+  type PageAgentSandbox,
+} from '@datalayer/decks-plugin-ai-agents';
 import {
   DECK_CONTROLS,
   DECKS_ROUTE,
@@ -85,40 +91,11 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 
 /** What the server was started with, as `main.tsx` read it from `/config`. */
 export type DecksHostConfig = {
-  /** Names among {@link OPTIONAL_PLUGINS} to activate. */
-  reactorPlugins?: string[];
   /** The inference service the AI plugin reaches the model at. */
   aiInferenceUrl?: string;
+  /** The code sandbox `decks serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  sandbox?: PageAgentSandbox;
 };
-
-/**
- * The plugins a host may ask for by name, each built with what the host's
- * configuration has to say to it. The name is the CLI's word, not the
- * package's: `--reactor-plugins ai-agents`.
- */
-const OPTIONAL_PLUGINS: Record<string, (config: DecksHostConfig) => unknown> = {
-  // The service, in order: what the server was started with, what the app
-  // was built with (`DATALAYER_AI_INFERENCE_URL` at build time), else the
-  // plugin's default — as the cms-astro example resolves its own.
-  'ai-agents': (config) =>
-    configurePlugin(DecksAiAgentsPlugin, {
-      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
-    }),
-};
-
-/** The optional plugins the configuration names, built; unknown names are said. */
-function optionalPlugins(config: DecksHostConfig): unknown[] {
-  return (config.reactorPlugins ?? []).flatMap((name) => {
-    const build = OPTIONAL_PLUGINS[name];
-    if (!build) {
-      console.warn(
-        `[decks] No optional plugin is named "${name}"; this build knows: ${Object.keys(OPTIONAL_PLUGINS).join(', ')}.`,
-      );
-      return [];
-    }
-    return [build(config)];
-  });
-}
 
 /**
  * What the address asks for.
@@ -253,15 +230,30 @@ function useAddressBar(): void {
 
 function createReactor(config: DecksHostConfig) {
   return buildReactorFromPlugins([
-    ...optionalPlugins(config),
     // The decks *are* this application, so "none" is not a view of it: the
     // selector stays out of the header until an extension contributes a
     // second view, and the cycle command wraps among the views there are.
     configurePlugin(ShellPlugin, { defaultView: 'decks', allowNone: false }),
     configurePlugin(DecksPlugin, { backendUrl: BACKEND_URL }),
+    // The service, in order: what the server was started with, what the app
+    // was built with, else core's own address for it.
+    configurePlugin(DecksAiAgentsPlugin, {
+      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
+      // The Decks agent with the code sandbox its spec declares, which the
+      // server runs: it reads the files of the folder `decks serve` ran in.
+      agent: LOCAL_DECKS_AGENT,
+      sandbox: config.sandbox,
+    }),
+    // The reader's Datalayer spaces, under the list of decks: a tree or a
+    // list of what each holds, and a deck of a space opened here — saved back
+    // to it — once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     // The appearance menu, in the header slot after the view selector: the
     // theme plugin above is its dependency, listed anyway so the portals
     // follow the mode even in a host that drops the menu.
@@ -283,9 +275,14 @@ function Shell({ config }: { config: DecksHostConfig }) {
   const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
+  const open = useOpenDeck();
   // The server's decks are the reader's own: every control, Template and
   // Layout among them, saved back to the store; Play with the browser's voice.
-  useEffect(() => configureDeckControls(DECK_CONTROLS, { editable: true }), []);
+  // The slide first: wide enough for the toolbar on one line, the thumbnails a click away.
+  useEffect(
+    () => configureDeckControls(DECK_CONTROLS, { editable: true, wide: true, thumbnailsOpen: false }),
+    [],
+  );
   const narrator = useMemo(browserNarrator, []);
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
   return (
@@ -345,10 +342,25 @@ function Shell({ config }: { config: DecksHostConfig }) {
           </Box>
         </Box>
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
-            one margin on every side, the list of decks and an open deck alike. */}
-        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}>
+            one margin on every side, narrower beside an open deck, whose toolbar needs the width. */}
+        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: open ? 3 : [3, 3, 4], py: [3, 3, 4] }}>
           <MainSlot />
         </Box>
+        {/* Where the agent's chat docks when "Sidebar panel" is picked in its
+            header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and
+            so of no width, until then; the page makes room for it. */}
+        <Box
+          as="aside"
+          data-page-agent-sidebar=""
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+          }}
+        />
       </Box>
     </DecksHostProvider>
   );

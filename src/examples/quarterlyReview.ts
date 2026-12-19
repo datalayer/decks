@@ -26,6 +26,7 @@ export const quarterlyReview: DeckSpec = {
     {
       type: 'metrics',
       title: 'The quarter in four numbers',
+      cornerRibbon: { text: '+18%', tone: 'success' },
       metrics: [
         { value: '$1.2M', label: 'Revenue', detail: '+18% QoQ' },
         { value: '312', label: 'Active teams', detail: '+41' },
@@ -36,6 +37,7 @@ export const quarterlyReview: DeckSpec = {
     {
       type: 'chart',
       title: 'Revenue by region',
+      cornerRibbon: { text: 'Watch', tone: 'warning' },
       series: [
         { label: 'North', value: 480 },
         { label: 'South', value: 210 },
@@ -65,6 +67,7 @@ export const quarterlyReview: DeckSpec = {
     {
       type: 'comparison',
       title: 'Against the plan',
+      cornerRibbon: { text: 'Ahead', tone: 'success' },
       columns: ['Plan', 'Actual'],
       rows: [
         { label: 'Revenue', values: ['$1.0M', '$1.2M'] },
@@ -77,6 +80,7 @@ export const quarterlyReview: DeckSpec = {
     {
       type: 'bullets',
       title: 'Three bets',
+      cornerRibbon: { text: 'Draft', tone: 'neutral' },
       items: ['Ship the marketplace', 'Two more regions', 'Halve time to value again'],
       fragments: true,
     },

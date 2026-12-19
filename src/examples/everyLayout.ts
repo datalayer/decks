@@ -63,6 +63,8 @@ export const everyLayout: DeckSpec = {
     {
       id: 'statement',
       type: 'statement',
+      // Said, though it is a statement's own: every `layout` is in this deck.
+      layout: 'centered',
       statement: 'The specification owns the content. The template owns the pixels.',
       attribution: 'Which is why the same deck renders in three templates unchanged.',
     },
@@ -71,6 +73,7 @@ export const everyLayout: DeckSpec = {
       id: 'bullets',
       type: 'bullets',
       title: 'A list, with the marks it asks for',
+      cornerRibbon: 'New',
       subtitle: 'Bullets can arrive together or one at a time.',
       icon: 'check',
       fragments: true,
@@ -176,9 +179,69 @@ export const everyLayout: DeckSpec = {
     },
 
     {
+      id: 'two-columns-wide-right',
+      type: 'two-columns',
+      title: 'The same two columns, the room on the right',
+      subtitle: '`layout: wide-right` is `wide-left`, mirrored.',
+      layout: 'wide-right',
+      left: {
+        type: 'metrics',
+        heading: 'A narrow column',
+        metrics: [{ value: '7', label: 'layouts', detail: 'each one in this deck' }],
+      },
+      right: {
+        type: 'bullets',
+        heading: 'A wide one',
+        icon: 'arrow',
+        items: [
+          '`1-column`, `2-columns` and `3-columns` split the slide evenly',
+          '`wide-left` and `wide-right` give one column of two the room',
+          '`centered` and `full-bleed` are about the frame, not the columns',
+        ],
+      },
+    },
+
+    {
+      id: 'columns-three',
+      type: 'columns',
+      title: 'Three, asked for by layout',
+      subtitle: '`columns` with `layout: 3-columns`: the grid is said, not counted.',
+      layout: '3-columns',
+      columns: [
+        { type: 'text', heading: 'Write', content: 'The deck is data: a file in the repository.' },
+        { type: 'text', heading: 'Review', content: 'A change to a slide is a diff, read like any other.' },
+        { type: 'text', heading: 'Present', content: 'In the browser, in print, or as a video.' },
+      ],
+    },
+
+    {
+      id: 'columns-one',
+      type: 'columns',
+      title: 'One column, the whole width',
+      subtitle: '`layout: 1-column` stacks the blocks instead of setting them side by side.',
+      layout: '1-column',
+      columns: [
+        {
+          type: 'text',
+          heading: 'A block under a block',
+          content:
+            'Two blocks that would have been two columns are one column here: ' +
+            'the first above the second, each the width of the slide.',
+        },
+        {
+          type: 'bullets',
+          heading: 'When to ask for it',
+          icon: 'dot',
+          items: ['A long paragraph that reads badly in half the width', 'A wide table or a wide block of code'],
+        },
+      ],
+    },
+
+    {
       id: 'metrics',
       type: 'metrics',
       title: 'Numbers get room to breathe',
+      cornerRibbon: { text: 'On track', tone: 'success' },
       metrics: [
         { value: '22', label: 'semantic slide types', detail: 'all of them in this deck' },
         { value: '3', label: 'templates', detail: 'datalayer, brand, ink' },
@@ -191,6 +254,7 @@ export const everyLayout: DeckSpec = {
       id: 'comparison',
       type: 'comparison',
       title: 'A table where the cells are verdicts',
+      cornerRibbon: { text: 'Draft', tone: 'warning' },
       columns: ['Slides by hand', 'Slides as data'],
       highlight: 1,
       rows: [
@@ -206,6 +270,7 @@ export const everyLayout: DeckSpec = {
       id: 'chart',
       type: 'chart',
       title: 'A chart without a charting dependency',
+      cornerRibbon: { text: 'Sample', tone: 'neutral' },
       subtitle: 'Bars in CSS: a deck chart is a shape, not a visualisation.',
       max: 100,
       series: [
@@ -293,6 +358,7 @@ export const everyLayout: DeckSpec = {
       id: 'grid-highlight',
       type: 'grid',
       title: 'Of these, these two',
+      cornerRibbon: { text: 'Key', tone: 'severe' },
       subtitle: '`highlight: true` on a cell: the others step back, greyed.',
       columns: 4,
       items: [
@@ -358,6 +424,7 @@ export const everyLayout: DeckSpec = {
       id: 'screenshot',
       type: 'screenshot',
       title: 'A capture, with the frame a capture wants',
+      cornerRibbon: { text: 'Outdated', tone: 'danger' },
       src: SCREENSHOT,
       fit: 'contain',
       alt: 'A Datalayer benchmark result: score, status, and the investigation beside it',
@@ -382,6 +449,7 @@ export const everyLayout: DeckSpec = {
       id: 'logos',
       type: 'logos',
       title: 'Who else is in the picture',
+      cornerRibbon: { text: 'Thanks', tone: 'sponsors' },
       subtitle: 'A name is enough; a `src` makes it a mark.',
       logos: [
         { name: 'Datalayer', src: 'https://assets.datalayer.tech/datalayer-25.svg', href: 'https://datalayer.ai' },
@@ -396,6 +464,7 @@ export const everyLayout: DeckSpec = {
       id: 'code',
       type: 'code',
       title: 'Code, with the lines a reader is meant to follow',
+      cornerRibbon: { text: 'TypeScript', tone: 'done' },
       language: 'typescript',
       lineNumbers: '2-4',
       code: `registerDecks([{ collection: 'talks', slug: 'hello', spec }]);

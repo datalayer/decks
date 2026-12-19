@@ -13,10 +13,11 @@
  */
 
 import type { JSX } from 'react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
 import { Button, Flash, Heading, Text } from '@primer/react';
-import { Box, scrollbarSx } from '@datalayer/primer-addons';
+import { Box } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
   DownloadIcon,
@@ -117,6 +118,15 @@ const useChromeHeight = (element: React.RefObject<HTMLElement | null>): number =
   return chrome;
 };
 
+/** The query parameter that asks a deck to open presenting: `?deckPresent=true`. */
+export const DECK_PRESENT_PARAM = 'deckPresent';
+
+/** Whether the address asks to present (`deckPresent=true`). */
+export const presentAskedOnAddress = (search?: string): boolean => {
+  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
+  return new URLSearchParams(query).get(DECK_PRESENT_PARAM) === 'true';
+};
+
 /**
  * Presenting: the deck itself filling the screen.
  *
@@ -127,7 +137,14 @@ const useChromeHeight = (element: React.RefObject<HTMLElement | null>): number =
 const useFullscreen = (
   frame: React.RefObject<HTMLElement | null>,
 ): [boolean, () => void] => {
-  const [full, setFull] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  // A link that asks to present (`?deckPresent=true`) presents as the deck
+  // arrives: a browser lets nothing take the screen before the reader's first
+  // click or key, so the deck fills the window instead, with the presenting
+  // chrome, and stays so: taking the screen on a later click would lay every
+  // slide out again under the reader's eyes. The browser's own fullscreen
+  // (F11) is the reader's to add.
+  const [filling, setFilling] = useState<boolean>(presentAskedOnAddress);
   const deck = useCallback(
     () => frame.current?.querySelector('.dla-deck') as HTMLElement | null,
     [frame],
@@ -135,24 +152,77 @@ const useFullscreen = (
   useEffect(() => {
     // Listened for rather than assumed: Escape and the browser's own controls
     // leave fullscreen without going through the button.
-    const sync = () => setFull(document.fullscreenElement === deck());
+    const sync = () => {
+      const on = document.fullscreenElement === deck();
+      setFullscreen(on);
+      if (!on) {
+        // Leaving fullscreen leaves presenting, the window-filling kind too.
+        setFilling(false);
+      }
+    };
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
+  }, [deck]);
+  const enter = useCallback(() => {
+    const node = deck();
+    const asked = node?.requestFullscreen?.();
+    // An embedded deck ignores the keyboard until it has been clicked; Reveal
+    // takes focus on a `pointerdown` on the deck itself. Pressing a button
+    // beside the deck is not that, so a presenter would land in fullscreen
+    // with dead arrow keys. Tell Reveal what the click would have told it.
+    node?.dispatchEvent(new Event('pointerdown'));
+    return Promise.resolve(asked);
   }, [deck]);
   const toggle = useCallback(() => {
     if (document.fullscreenElement) {
       void document.exitFullscreen();
       return;
     }
-    const node = deck();
-    void node?.requestFullscreen?.();
-    // An embedded deck ignores the keyboard until it has been clicked; Reveal
-    // takes focus on a `pointerdown` on the deck itself. Pressing a button
-    // beside the deck is not that, so a presenter would land in fullscreen
-    // with dead arrow keys. Tell Reveal what the click would have told it.
-    node?.dispatchEvent(new Event('pointerdown'));
-  }, [deck]);
-  return [full, toggle];
+    if (filling) {
+      setFilling(false);
+      return;
+    }
+    void enter().catch(() => undefined);
+  }, [enter, filling]);
+  // Filling the window: the deck element laid over the page, as fullscreen
+  // would lay it over the screen. Reveal measures it again on `resize`.
+  useEffect(() => {
+    if (!filling) {
+      return;
+    }
+    let node: HTMLElement | null = null;
+    let before = '';
+    let frameId = 0;
+    const lay = () => {
+      node = deck();
+      if (!node) {
+        frameId = window.requestAnimationFrame(lay);
+        return;
+      }
+      before = node.getAttribute('style') ?? '';
+      Object.assign(node.style, {
+        position: 'fixed',
+        inset: '0',
+        width: '100vw',
+        height: '100vh',
+        zIndex: '2147483000',
+      });
+      node.setAttribute('data-deck-filling', '');
+      window.dispatchEvent(new Event('resize'));
+      // The arrow keys are the deck's at once, as after a click on it.
+      node.dispatchEvent(new Event('pointerdown'));
+    };
+    lay();
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      if (node) {
+        node.setAttribute('style', before);
+        node.removeAttribute('data-deck-filling');
+        window.dispatchEvent(new Event('resize'));
+      }
+    };
+  }, [deck, filling]);
+  return [fullscreen || filling, toggle];
 };
 
 /**
@@ -167,6 +237,11 @@ export const printAddressOf = (
   const params = new URLSearchParams(query);
   params.set('theme', theme.theme);
   params.set('mode', theme.colorMode);
+  // The PDF is of the slides the reader's link is for.
+  const shownOn = showOnKeysOf();
+  if (shownOn.length > 0) {
+    params.set(DECK_SHOW_ON_PARAM, shownOn.join(','));
+  }
   return `${base}?${params.toString()}`;
 };
 
@@ -175,8 +250,8 @@ export type DeckViewProps = {
   /**
    * The toolbar's buttons to show, in any order (they keep the toolbar's);
    * every one when absent (`DECK_CONTROLS`). `thumbnails` shows and hides the
-   * vignettes of every slide on the left of the deck (open unless this browser
-   * closed it). A button shown still needs what
+   * vignettes of every slide on the left of the deck (open or closed as
+   * this browser last chose, and as `thumbnailsOpen` says before that). A button shown still needs what
    * it works with: a print path for `pdf`, a narrator for `play`, a narrator
    * that synthesizes for `video`, and `onSpecChange` for `template`,
    * `layout` and `edit` (*Edit slide*: what the slide says, as fields), which
@@ -188,6 +263,13 @@ export type DeckViewProps = {
    * deck is open and never saved into the spec.
    */
   controls?: readonly DeckControl[];
+  /** Whether the thumbnails start open, until this browser chooses; they do when absent. */
+  thumbnailsOpen?: boolean;
+  /**
+   * The host's page already frames the deck: no gutter of its own, and a wider
+   * column, where the owner's whole toolbar holds on one line.
+   */
+  wide?: boolean;
   /**
    * The deck is the reader's to change: *Appearance*, *Template*, *Layout*,
    * *Edit slide* and the Thumbnails sidebar's slide tools hand the changed
@@ -266,9 +348,11 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
  * presentation.
  */
 export const DeckView = ({
-  spec,
+  spec: wholeSpec,
   controls = DECK_CONTROLS,
-  onSpecChange,
+  thumbnailsOpen: thumbnailsInitially = true,
+  wide = false,
+  onSpecChange: changeWholeSpec,
   deckKey,
   printPath,
   slide,
@@ -278,6 +362,12 @@ export const DeckView = ({
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
   const [full, toggleFullscreen] = useFullscreen(frame);
+  // Everybody sees the slides their link is for (`showOn`), the deck's owner
+  // too. A deck with slides left out is read only: its tools change slides by
+  // their place in the deck, and saving the shorter deck would drop the rest.
+  // The owner edits every slide from a link that says `showOn=*`.
+  const spec = useMemo(() => specShownOn(wholeSpec, showOnKeysOf()), [wholeSpec]);
+  const onSpecChange = spec === wholeSpec ? changeWholeSpec : undefined;
   const owner = Boolean(onSpecChange);
   const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
@@ -304,10 +394,9 @@ export const DeckView = ({
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
-  // The Thumbnails sidebar, on the left and apart from the side panels: open
-  // unless this browser closed it.
+  // The Thumbnails sidebar, on the left and apart from the side panels.
   const thumbnailsId = `${panelBase}-thumbnails`;
-  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails();
+  const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails(thumbnailsInitially);
   // Presenting, the deck takes the whole screen: the thumbnails start hidden, shown and hidden from the
   // right-click overlay alone, and the page's choice is left as it was (the user, 7 December 2026).
   const [presentThumbnailsOpen, setPresentThumbnailsOpen] = useState(false);
@@ -571,6 +660,7 @@ export const DeckView = ({
 
   const panelButton = (name: DeckPanel, label: string, icon: typeof NoteIcon) => (
     <Button
+      title={label}
       leadingVisual={icon}
       aria-expanded={panel === name}
       aria-controls={panel === name ? deckPanelId(panelBase, name) : undefined}
@@ -660,20 +750,55 @@ export const DeckView = ({
     [onSlideChange, playback.moved],
   );
 
+  // The controls keep to one line: where their words do not fit (a deck beside
+  // a list of decks, a narrow window), each shows its mark alone, its word
+  // kept for a screen reader and said on hover.
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const controlsFull = useRef(0);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const row = controlsRef.current;
+    if (!row || compact) {
+      return;
+    }
+    controlsFull.current = row.scrollWidth;
+    if (controlsFull.current > row.clientWidth + 1) {
+      setCompact(true);
+    }
+  });
+  useEffect(() => {
+    const row = controlsRef.current;
+    if (!row || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (compact) {
+        if (controlsFull.current <= row.clientWidth + 1) {
+          setCompact(false);
+        }
+      } else if (row.scrollWidth > row.clientWidth + 1) {
+        controlsFull.current = row.scrollWidth;
+        setCompact(true);
+      }
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [compact]);
+
   return (
     // The same column the header and the home page keep to: 1280 wide,
     // centred, with the page gutter. The layout hands a view the full
     // width, and a deck that took it ran edge to edge under a header that
-    // does not.
+    // does not. `wide` is for a host whose page is the deck's.
     <Box
       sx={{
         display: 'flex',
         flexDirection: 'column',
         gap: 3,
-        maxWidth: 1280,
+        maxWidth: wide ? 1440 : 1280,
         mx: 'auto',
-        px: 4,
-        py: 4,
+        px: wide ? 0 : 4,
+        py: wide ? 0 : 4,
       }}
     >
       <Box
@@ -693,9 +818,39 @@ export const DeckView = ({
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
           )}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        <Box
+          ref={controlsRef}
+          data-deck-controls={compact ? 'compact' : 'full'}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: wide ? 1 : 2,
+            flexWrap: 'nowrap',
+            flex: '1 1 100%',
+            minWidth: 0,
+            overflow: 'hidden',
+            // Room for the focus ring, which the clipping would cut.
+            p: '3px',
+            m: '-3px',
+            '& > *': { flexShrink: 0 },
+            ...(compact
+              ? {
+                  '& [data-component="text"]': {
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                    whiteSpace: 'nowrap',
+                  },
+                  '& [data-component="leadingVisual"]': { mr: 0 },
+                }
+              : {}),
+          }}
+        >
           {shows('thumbnails') && (
             <Button
+              title="Thumbnails"
               leadingVisual={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
               aria-expanded={thumbnailsOpen}
               aria-controls={thumbnailsOpen ? thumbnailsId : undefined}
@@ -706,6 +861,7 @@ export const DeckView = ({
           )}
           {shows('notes') && (
             <Button
+              title={notesShown ? 'Hide notes' : 'Notes'}
               leadingVisual={NoteIcon}
               aria-pressed={notesShown}
               onClick={() => setNotesShown(shown => !shown)}
@@ -714,7 +870,7 @@ export const DeckView = ({
             </Button>
           )}
           {shows('pdf') && printPath && (
-            <Button leadingVisual={DownloadIcon} onClick={onPdf}>
+            <Button title="Download PDF" leadingVisual={DownloadIcon} onClick={onPdf}>
               Download PDF
             </Button>
           )}
@@ -723,22 +879,24 @@ export const DeckView = ({
             (playing || paused ? (
               <>
                 <Button
+                  title={paused ? 'Resume' : 'Pause'}
                   leadingVisual={paused ? PlayIcon : PauseIcon}
                   onClick={paused ? playback.resume : playback.pause}
                 >
                   {paused ? 'Resume' : 'Pause'}
                 </Button>
-                <Button leadingVisual={SquareFillIcon} onClick={playback.stop}>
+                <Button title="Stop" leadingVisual={SquareFillIcon} onClick={playback.stop}>
                   Stop
                 </Button>
               </>
             ) : (
-              <Button leadingVisual={PlayIcon} onClick={onPlay} disabled={making}>
+              <Button title="Play" leadingVisual={PlayIcon} onClick={onPlay} disabled={making}>
                 Play
               </Button>
             ))}
           {shows('video') && narrator?.synthesize && (
             <Button
+              title={publisher?.label ?? 'Video'}
               leadingVisual={VideoIcon}
               onClick={onVideo}
               disabled={making || playing || paused}
@@ -748,6 +906,7 @@ export const DeckView = ({
           )}
           {(shows('present') || full) && (
             <Button
+              title={full ? 'Exit' : 'Present'}
               leadingVisual={full ? ScreenNormalIcon : ScreenFullIcon}
               onClick={toggleFullscreen}
             >
@@ -842,7 +1001,6 @@ export const DeckView = ({
                     maxWidth: 'calc(100% - 32px)',
                     maxHeight: 'calc(100% - 32px)',
                     overflowY: 'auto',
-                    ...scrollbarSx,
                     zIndex: 50,
                     textAlign: 'left',
                     bg: 'canvas.default',

@@ -65,6 +65,7 @@ slides:
 
   - id: metrics
     type: metrics
+    cornerRibbon: In numbers
     title: Numbers get room to breathe
     metrics:
       - value: "20+"
@@ -151,6 +152,9 @@ slides:
 
   - id: live
     type: component
+    cornerRibbon:
+      text: Live
+      tone: success
     title: And when a slide needs a real component
     subtitle: The spec names it, the host decides what the name means — so a YAML file can hold a live control without holding any code.
     component: LiveAppearance
@@ -174,6 +178,9 @@ slides:
 
   - id: pyodide
     type: component
+    cornerRibbon:
+      text: Python
+      tone: done
     title: And when the slide needs to run code
     subtitle: A Jupyter cell on a Pyodide kernel — Python running in this tab, with no server behind it.
     component: JupyterPyodideCell

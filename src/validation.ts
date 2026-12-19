@@ -121,6 +121,16 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
       issues.push({ where, message: 'A slide’s `notes` are text (a string).' });
     }
 
+    // The audiences a slide is for: a key, or a list of keys.
+    const showOn = (slide as { showOn?: unknown }).showOn;
+    if (
+      showOn !== undefined &&
+      typeof showOn !== 'string' &&
+      !(Array.isArray(showOn) && showOn.every(key => typeof key === 'string'))
+    ) {
+      issues.push({ where, message: 'A slide’s `showOn` is a key or a list of keys (text).' });
+    }
+
     for (const field of REQUIRED[slide.type] ?? []) {
       if (isEmpty((slide as unknown as Record<string, unknown>)[field])) {
         issues.push({

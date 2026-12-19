@@ -6,10 +6,55 @@
 
 # Changelog
 
-## Unreleased
+## 1.0.15
+
+### Changed
+
+- Scrollbars are styled by the page's scrollbar plugin alone (`ScrollbarPlugin`, in `decks serve`): the deck's own parts (thumbnails, speaker notes, the present menu, the slide menu) no longer carry primer-addons' scrollbar styles themselves, so switching the plugin off gives the browser's scrollbars back everywhere. A host that embeds `@datalayer/decks` styles scrollbars itself.
 
 ### Added
 
+- The agent's chat in `decks serve` chooses how it is shown from its header, signed in or not: full-height, floating, draggable, assistant, or docked as a sidebar panel beside the page, which makes room for it (`@datalayer/agent-runtimes` 1.13.58).
+- **New deck** starts from the starter deck or from a copy of an example: the dialog's *Start from* lists the page's examples, and a copy takes your title (and subtitle) and keeps the example's template. `decks.new` takes `{ example }` to open the dialog on one, and `decks.createDeck` (the agent's `decks_create_deck`) takes `example`, `title` and `subtitle` in place of a `spec`; an unknown example is refused.
+
+## 1.0.14
+
+### Added
+
+- `decks serve` gives its agent a code sandbox: a Jupyter kernel in the folder
+  it serves from, so the agent can read local files and compute
+  (`execute_code`). It needs `datalayer_reactor[sandbox]` 1.5.5.
+- Signed in to Datalayer, the page lists your spaces as a tree or a list, and
+  opens a deck of a space in the viewer.
+- A deck beside the list takes more of the width, and its toolbar holds on one
+  line.
+- The page wears primer-addons' discreet scrollbar on everything that
+  scrolls; the **Plugins** list switches it off.
+- The reference deck (`everyLayout`) shows every `layout`: `1-column`,
+  `3-columns`, `wide-right` and `centered` beside the three it had.
+  `SLIDE_LAYOUTS` lists them.
+
+### Changed
+
+- Needs `@datalayer/reactor` 1.5.5 and `@datalayer/primer-addons` 1.0.63.
+- Needs Python 3.11: the code sandbox does.
+
+## 1.0.13
+
+### Added
+
+- The example decks carry corner ribbons (`cornerRibbon`) on some slides;
+  `everyLayout` shows every tone.
+- `decks serve` opens a deck with the thumbnails closed, and wide enough for
+  its toolbar to hold on one line. For any host, `DeckView`'s `thumbnailsOpen`
+  and `wide`, or the same options of `configureDeckControls`. The browser
+  remembers the reader's choice, open or closed.
+- The Decks agent is in the interface: a chat beside the decks, on their own
+  commands, once you sign in to Datalayer. The **Plugins** list switches it
+  off and on. `decks serve --reactor-plugins`, which only named it, is gone.
+- The list and the page show the decks in two sections: **Store**, what
+  `decks ls` lists and any deck made in the browser and not saved yet, then
+  **Examples**, the decks the host or a plugin ships in its code.
 - `DeckEditor`: the editor of a deck as one component, usable with no
   backend. The deck is held by the host (`value`, `onChange`), by the editor
   (`defaultValue`) or by a store (`store`: `memoryDeckStore`,

@@ -10,6 +10,7 @@ import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
 import { Box, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
+import { readPageAgentSandbox } from '@datalayer/decks-plugin-ai-agents';
 import App, { type DecksHostConfig } from './App';
 import { LocalDeckEditorExample } from '../../src/examples/editor/LocalDeckEditorExample';
 import { DatalayerDeckEditorExample } from '../../src/examples/editor/DatalayerDeckEditorExample';
@@ -30,31 +31,32 @@ setReactorSharedModules({
 const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 
 /**
- * What the host was started with: which optional plugins to activate, and
- * where the inference service is. Asked of the server before the first
- * render, because the reactor is built once and its plugin list is part of
- * building it. A server that has no answer — an older one, or none at all in
+ * What the host was started with: where the inference service is. Asked of
+ * the server before the first render, because the reactor is built once, its
+ * plugins' configuration with it. A server that has no answer — an older one, or none at all in
  * a static preview — means the defaults, not a broken page.
  */
 async function hostConfig(): Promise<DecksHostConfig> {
+  let body: { ai_inference_url?: unknown; sandbox?: unknown };
   try {
-    const response = await fetch(`${BACKEND_URL}/config`, { headers: { Accept: 'application/json' } });
+    const response = await fetch(`${BACKEND_URL}/config`, {
+      headers: { Accept: 'application/json' },
+      // The page waits for this answer: not for one that never comes.
+      signal: AbortSignal.timeout(3000),
+    });
     if (!response.ok) {
       return {};
     }
-    const body = (await response.json()) as {
-      reactor_plugins?: unknown;
-      ai_inference_url?: unknown;
-    };
-    return {
-      reactorPlugins: Array.isArray(body.reactor_plugins)
-        ? body.reactor_plugins.filter((name): name is string => typeof name === 'string')
-        : [],
-      aiInferenceUrl: typeof body.ai_inference_url === 'string' ? body.ai_inference_url : undefined,
-    };
+    body = (await response.json()) as typeof body;
   } catch {
     return {};
   }
+  return {
+    aiInferenceUrl: typeof body.ai_inference_url === 'string' ? body.ai_inference_url : undefined,
+    // The agent's code sandbox: a host that describes one it cannot be read
+    // from fails here, said, rather than leaving the agent without it.
+    sandbox: readPageAgentSandbox(body.sandbox),
+  };
 }
 
 /**
@@ -79,7 +81,6 @@ async function main() {
   // This is the standalone Decks product, whose plugins are bundled above.
   // Generic extension discovery belongs to a generic Reactor host; doing it
   // here started every unrelated extension installed in the Python environment.
-  // What the server *names* among the bundled optional plugins is activated.
   // The two editor examples, each a page of its own: `?example=editor` (no
   // backend, the deck kept in this browser) and `?example=datalayer`
   // (Datalayer as the backend, through @datalayer/core).

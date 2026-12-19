@@ -136,6 +136,15 @@ export type SlideBase = {
    * opens a speaker window from an HTML file a bundled build does not serve.
    */
   notes?: string;
+  /**
+   * The audiences this slide is for: one key, or several (a list, or one
+   * string with commas). The slide is then shown only to a reader whose link
+   * names one of them (`?showOn=funding,test`), in the page, presenting and
+   * in the PDF, the deck's owner included (who edits every slide from
+   * `?showOn=*`). Absent, the slide is always shown. Not access control
+   * (see `showOn.ts`).
+   */
+  showOn?: string | string[];
   layout?: SlideLayout;
   /** Slide background, as Reveal understands it (colour, gradient or image). */
   background?: string;

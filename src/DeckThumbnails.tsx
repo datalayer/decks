@@ -27,43 +27,41 @@ import type { JSX, KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { IconButton, Text } from '@primer/react';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
-import { Box, scrollbarSx } from '@datalayer/primer-addons';
+import { Box } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
 import type { DeckSpec, SlideSpec } from './types';
 
-/** The local-storage key under which a closed sidebar is remembered. */
+/** The local-storage key under which the reader's choice is remembered: `open` or `closed`. */
 export const THUMBNAILS_KEY = 'dla-deck-thumbnails';
 
 /**
- * Whether the sidebar is open: open unless this browser closed it. Open when
- * storage cannot be read (a private window).
+ * Whether the sidebar is open: as this browser last chose, else as the host
+ * starts it (`initially`), which also holds when storage cannot be read (a
+ * private window).
  */
-export const readThumbnails = (): boolean => {
+export const readThumbnails = (initially = true): boolean => {
   try {
-    return window.localStorage.getItem(THUMBNAILS_KEY) !== 'closed';
+    const chosen = window.localStorage.getItem(THUMBNAILS_KEY);
+    return chosen === null ? initially : chosen === 'open';
   } catch {
-    return true;
+    return initially;
   }
 };
 
-/** Remember the sidebar closed, or forget that it was. */
+/** Remember the sidebar open or closed. */
 export const writeThumbnails = (open: boolean): void => {
   try {
-    if (open) {
-      window.localStorage.removeItem(THUMBNAILS_KEY);
-    } else {
-      window.localStorage.setItem(THUMBNAILS_KEY, 'closed');
-    }
+    window.localStorage.setItem(THUMBNAILS_KEY, open ? 'open' : 'closed');
   } catch {
     // Storage refused: the choice holds while the page is open.
   }
 };
 
 /** The sidebar's open state, kept in this browser. */
-export const useThumbnails = (): [boolean, (open: boolean) => void] => {
-  const [open, setOpen] = useState(readThumbnails);
+export const useThumbnails = (initially = true): [boolean, (open: boolean) => void] => {
+  const [open, setOpen] = useState(() => readThumbnails(initially));
   const choose = (next: boolean) => {
     writeThumbnails(next);
     setOpen(next);
@@ -299,7 +297,7 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThu
         aria-label="Thumbnails"
         data-deck-chrome=""
         data-prevent-swipe=""
-        sx={{ height: '100%', width: '100%', overflowY: 'auto', bg: 'canvas.default', ...scrollbarSx }}
+        sx={{ height: '100%', width: '100%', overflowY: 'auto', bg: 'canvas.default' }}
         ref={setNav}
       >
         {edit && (

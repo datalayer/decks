@@ -152,6 +152,35 @@ html.reveal-print .dla-deck {
 }
 
 /*
+ * Presenting, on the screen or filling the window: nothing shows through.
+ *
+ * A theme's background may be translucent (a host's glass theme gives one, so
+ * that the page's gradient shows behind an embedded deck). Laid over the page,
+ * that let the page itself be read through the slides. The deck is then
+ * painted opaque — `--dla-deck-backdrop` when the host names one, else the
+ * host theme's own opaque overlay colour (`--overlay-bgColor`, which
+ * primer-addons keeps opaque in every theme), else the colour scheme's canvas
+ * — with the theme's background over it.
+ */
+.dla-deck.dla-deck:fullscreen,
+.dla-deck.dla-deck[data-deck-filling] {
+  border: 0;
+  border-radius: 0;
+  background: var(--dla-deck-backdrop, var(--overlay-bgColor, Canvas));
+  isolation: isolate;
+}
+
+.dla-deck.dla-deck:fullscreen::before,
+.dla-deck.dla-deck[data-deck-filling]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--dla-deck-background);
+  pointer-events: none;
+}
+
+/*
  * An embedded deck does not hold the keyboard until it is clicked — Reveal
  * blurs it on purpose, so that arrow keys still scroll the page around it, and
  * marks the deck `focused` once it has been. Without something to see, a
