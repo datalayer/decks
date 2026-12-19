@@ -137,7 +137,12 @@ export const presentAskedOnAddress = (search?: string): boolean => {
 const useFullscreen = (
   frame: React.RefObject<HTMLElement | null>,
 ): [boolean, () => void] => {
-  const [full, setFull] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  // A link that asks to present (`?deckPresent=true`) presents as the deck
+  // arrives: a browser lets nothing fill the screen before the reader's first
+  // click or key, so until then the deck fills the window instead, with the
+  // presenting chrome, and takes the screen on that first gesture.
+  const [filling, setFilling] = useState<boolean>(presentAskedOnAddress);
   const deck = useCallback(
     () => frame.current?.querySelector('.dla-deck') as HTMLElement | null,
     [frame],
@@ -145,70 +150,92 @@ const useFullscreen = (
   useEffect(() => {
     // Listened for rather than assumed: Escape and the browser's own controls
     // leave fullscreen without going through the button.
-    const sync = () => setFull(document.fullscreenElement === deck());
+    const sync = () => {
+      const on = document.fullscreenElement === deck();
+      setFullscreen(on);
+      if (!on) {
+        // Leaving fullscreen leaves presenting, the window-filling kind too.
+        setFilling(false);
+      }
+    };
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
+  }, [deck]);
+  const enter = useCallback(() => {
+    const node = deck();
+    const asked = node?.requestFullscreen?.();
+    // An embedded deck ignores the keyboard until it has been clicked; Reveal
+    // takes focus on a `pointerdown` on the deck itself. Pressing a button
+    // beside the deck is not that, so a presenter would land in fullscreen
+    // with dead arrow keys. Tell Reveal what the click would have told it.
+    node?.dispatchEvent(new Event('pointerdown'));
+    return Promise.resolve(asked);
   }, [deck]);
   const toggle = useCallback(() => {
     if (document.fullscreenElement) {
       void document.exitFullscreen();
       return;
     }
-    const node = deck();
-    void node?.requestFullscreen?.();
-    // An embedded deck ignores the keyboard until it has been clicked; Reveal
-    // takes focus on a `pointerdown` on the deck itself. Pressing a button
-    // beside the deck is not that, so a presenter would land in fullscreen
-    // with dead arrow keys. Tell Reveal what the click would have told it.
-    node?.dispatchEvent(new Event('pointerdown'));
-  }, [deck]);
-  // A link that asks to present (`?deckPresent=true`): the deck goes fullscreen
-  // as it arrives where the browser lets a page do so unasked, and otherwise
-  // on the reader's first click or key, which is what a browser requires
-  // before it lets anything fill the screen.
-  useEffect(() => {
-    if (!presentAskedOnAddress()) {
+    if (filling) {
+      setFilling(false);
       return;
     }
-    let done = false;
-    const present = () => {
-      const node = deck();
-      if (done || !node || document.fullscreenElement) {
-        return Promise.resolve();
+    void enter().catch(() => undefined);
+  }, [enter, filling]);
+  // Filling the window: the deck element laid over the page, as fullscreen
+  // would lay it over the screen. Reveal measures it again on `resize`.
+  useEffect(() => {
+    if (!filling) {
+      return;
+    }
+    let node: HTMLElement | null = null;
+    let before = '';
+    let frameId = 0;
+    const lay = () => {
+      node = deck();
+      if (!node) {
+        frameId = window.requestAnimationFrame(lay);
+        return;
       }
-      const asked = node.requestFullscreen?.();
-      node.dispatchEvent(new Event('pointerdown'));
-      return Promise.resolve(asked).then(() => {
-        done = true;
+      before = node.getAttribute('style') ?? '';
+      Object.assign(node.style, {
+        position: 'fixed',
+        inset: '0',
+        width: '100vw',
+        height: '100vh',
+        zIndex: '2147483000',
       });
+      node.setAttribute('data-deck-filling', '');
+      window.dispatchEvent(new Event('resize'));
     };
+    lay();
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      if (node) {
+        node.setAttribute('style', before);
+        node.removeAttribute('data-deck-filling');
+        window.dispatchEvent(new Event('resize'));
+      }
+    };
+  }, [deck, filling]);
+  // The first click or key takes the screen; the gesture goes on to the deck.
+  useEffect(() => {
+    if (!filling || fullscreen) {
+      return;
+    }
     const onGesture = () => {
-      void present()
-        .then(release)
-        .catch(() => undefined);
-    };
-    const release = () => {
-      document.removeEventListener('pointerdown', onGesture, true);
-      document.removeEventListener('keydown', onGesture, true);
+      if (!document.fullscreenElement) {
+        void enter().catch(() => undefined);
+      }
     };
     document.addEventListener('pointerdown', onGesture, true);
     document.addEventListener('keydown', onGesture, true);
-    // Unasked: refused by most browsers, which is what the gesture is for.
-    const unasked = window.setTimeout(() => {
-      void present()
-        .then(() => {
-          if (done) {
-            release();
-          }
-        })
-        .catch(() => undefined);
-    }, 300);
     return () => {
-      window.clearTimeout(unasked);
-      release();
+      document.removeEventListener('pointerdown', onGesture, true);
+      document.removeEventListener('keydown', onGesture, true);
     };
-  }, [deck]);
-  return [full, toggle];
+  }, [enter, filling, fullscreen]);
+  return [fullscreen || filling, toggle];
 };
 
 /**
