@@ -9,6 +9,7 @@ import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { inline } from '../inline';
 import { Metrics, stepped } from './Blocks';
+import { StepIcon } from './StepIcon';
 import type {
   ChartSlideSpec,
   ComparisonSlideSpec,
@@ -113,6 +114,7 @@ export const FlowSlide = ({
         const key = `${position}-${item.title}`;
         return stepped(
           <li key={key} className={`dla-flow-item${item.current ? ' dla-flow-item--current' : ''}`}>
+            {item.icon && <StepIcon name={item.icon} />}
             <div className="dla-flow-marker">{item.label ?? position + 1}</div>
             <div className="dla-flow-title">{inline(item.title)}</div>
             {item.detail && <div className="dla-flow-detail">{inline(item.detail)}</div>}
@@ -297,6 +299,7 @@ export const ComparisonSlide = ({
           })}
         </tbody>
       </table>
+      {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
     </SlideFrame>
   );
 };
@@ -325,8 +328,9 @@ export const TimelineSlide = ({
         return stepped(
           <li
             key={key}
-            className={`dla-timeline-item${item.current ? ' dla-timeline-item--current' : ''}`}
+            className={`dla-timeline-item${item.current ? ' dla-timeline-item--current' : ''}${item.icon ? ' dla-timeline-item--icon' : ''}`}
           >
+            {item.icon && <StepIcon name={item.icon} />}
             <div className="dla-timeline-when">{item.when}</div>
             <div className="dla-timeline-title">{inline(item.title)}</div>
             {item.detail && <div className="dla-timeline-detail">{inline(item.detail)}</div>}

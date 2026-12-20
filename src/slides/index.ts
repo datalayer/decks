@@ -29,6 +29,7 @@ export * from './DataSlides';
 export * from './MediaSlides';
 export * from './MermaidSlide';
 export * from './OpenSlides';
+export * from './StepIcon';
 export * from './TextSlides';
 export * from './TitleSlides';
 

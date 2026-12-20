@@ -239,6 +239,8 @@ export type ColumnSpec = BlockSpec & {
 };
 
 export type TimelineItemSpec = {
+  /** An icon over the step, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** When — a year, a quarter, a step number. */
   when: string;
   title: string;
@@ -248,6 +250,8 @@ export type TimelineItemSpec = {
 };
 
 export type FlowItemSpec = {
+  /** An icon over the stage, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** A compact step marker such as "01", "LAND", or "CI". */
   label?: string;
   title: string;
@@ -257,6 +261,8 @@ export type FlowItemSpec = {
 };
 
 export type PointItemSpec = {
+  /** An icon over the point, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** What leads the point, set large: a number, or a word such as "LAND". Its position when unsaid; `''` draws none. */
   marker?: string;
   title: string;
@@ -448,6 +454,8 @@ export type ComparisonSlideSpec = SlideBase & {
   rows: ComparisonRowSpec[];
   /** Index of the column to highlight — ours, usually. */
   highlight?: number;
+  /** A line under the table: its scope, a caveat, the risk it leaves open. */
+  footnote?: string;
 };
 
 export type TimelineSlideSpec = SlideBase & {

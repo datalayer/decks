@@ -11,6 +11,7 @@
  * @module slides/OpenSlides
  */
 
+import { StepIcon } from './StepIcon';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { inline } from '../inline';
@@ -58,7 +59,10 @@ export const PointsSlide = ({
           .join(' ');
         return stepped(
           <li key={key} className={className} data-tone={item.tone}>
-            {item.marker !== '' && <div className="dla-point-marker">{item.marker ?? position + 1}</div>}
+            {item.icon && <StepIcon name={item.icon} size={36} />}
+            {item.marker !== '' && !(item.icon && item.marker === undefined) && (
+              <div className="dla-point-marker">{item.marker ?? position + 1}</div>
+            )}
             <div className="dla-point-title">{inline(item.title)}</div>
             {item.detail && <div className="dla-point-detail">{inline(item.detail)}</div>}
             {item.tag && <div className="dla-point-tag">{inline(item.tag)}</div>}

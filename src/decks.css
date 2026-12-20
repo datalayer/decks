@@ -283,6 +283,50 @@ html.reveal-print .dla-deck {
   font-weight: 650;
 }
 
+/*
+ * `++key word++` and `^^gain^^`: a word of the sentence in the accent, or in
+ * the success tone, on a light wash of it: the two or three words a reader
+ * keeps from a statement. The same construction as `==alert==`.
+ */
+.dla-deck mark.dla-key {
+  background: color-mix(in srgb, var(--dla-deck-accent) 14%, transparent);
+  color: var(--dla-deck-accent);
+  padding: 0.02em 0.25em;
+  border-radius: 0.3em;
+  font-weight: 650;
+}
+
+.dla-deck mark.dla-key--gain {
+  background: color-mix(in srgb, var(--dla-deck-success) 16%, transparent);
+  color: var(--dla-deck-success);
+}
+
+/*
+ * A step's icon (`icon` on a timeline step, a flow stage or a point): a
+ * round tile in a wash of the accent, the mark in the accent.
+ */
+.dla-deck .dla-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dla-deck-accent) 14%, var(--dla-deck-background));
+  color: var(--dla-deck-accent);
+  font-size: 28px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.dla-deck .dla-point .dla-step-icon {
+  width: 72px;
+  height: 72px;
+  background: color-mix(in srgb, var(--dla-point-color, var(--dla-deck-accent)) 14%, var(--dla-deck-background));
+  color: var(--dla-point-color, var(--dla-deck-accent));
+}
+
 /* --- The frame every slide is built in ------------------------------------ */
 
 .dla-deck .dla-slide {
