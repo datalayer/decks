@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeckList } from '../plugin/DeckList';
 import { DecksView } from '../plugin/DecksView';
 import { deckSections, familyHeading } from '../plugin/sections';
-import { resetDecksState } from '../plugin/store';
+import { configureDeckControls, getDecksState, resetDecksState } from '../plugin/store';
 import { clearDecks, registerDecks, type DeckEntry } from '../registry/catalog';
 import type { DeckSpec } from '../types';
 
@@ -137,5 +137,19 @@ describe('the page', () => {
       Store: ['D1', 'Draft', 'Hello'],
       Examples: ['Q2 review'],
     });
+  });
+
+  it('offers New deck only to who may edit the decks', () => {
+    registerDecks([review]);
+    const newDeck = (host: HTMLElement): boolean =>
+      Array.from(host.querySelectorAll('button')).some(button => button.textContent?.trim() === 'New deck');
+    const reader = mount(DecksView);
+    expect(newDeck(reader)).toBe(false);
+    expect(reader.textContent).toContain('Open one.');
+    const state = getDecksState();
+    act(() =>
+      configureDeckControls(state.controls, { editable: true, wide: state.wide, thumbnailsOpen: state.thumbnailsOpen }),
+    );
+    expect(newDeck(mount(DecksView))).toBe(true);
   });
 });

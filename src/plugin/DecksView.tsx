@@ -115,15 +115,22 @@ export const DecksView = (): JSX.Element => {
           }}
         >
           <Heading sx={{ fontSize: 4, fontWeight: 'bold', mb: 1 }}>Decks</Heading>
-          <Button variant="primary" leadingVisual={PlusIcon} onClick={() => beginNewDeck()}>
-            New deck
-          </Button>
+          {/* Starting a deck is for who may edit them (the host says: `editable`). */}
+          {editable && (
+            <Button variant="primary" leadingVisual={PlusIcon} onClick={() => beginNewDeck()}>
+              New deck
+            </Button>
+          )}
         </Box>
         <Text sx={{ color: 'fg.muted', display: 'block', mb: 3 }}>
           Presentations described as data.{' '}
           {entries.length > 0
-            ? 'Open one, or start a new one.'
-            : 'There is nothing to open yet; start a new one.'}
+            ? editable
+              ? 'Open one, or start a new one.'
+              : 'Open one.'
+            : editable
+              ? 'There is nothing to open yet; start a new one.'
+              : 'There is nothing to open yet.'}
         </Text>
         {entries.length > 0
           ? deckSections(entries).map((section) => (
