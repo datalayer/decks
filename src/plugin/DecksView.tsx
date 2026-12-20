@@ -133,7 +133,10 @@ export const DecksView = (): JSX.Element => {
               : 'There is nothing to open yet.'}
         </Text>
         {entries.length > 0
-          ? deckSections(entries).map((section) => (
+          ? deckSections(entries)
+              // An empty store is said only to who may start a deck in it.
+              .filter((section) => editable || section.count > 0)
+              .map((section) => (
               <Box
                 key={section.key}
                 as="section"

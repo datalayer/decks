@@ -146,10 +146,15 @@ describe('the page', () => {
     const reader = mount(DecksView);
     expect(newDeck(reader)).toBe(false);
     expect(reader.textContent).toContain('Open one.');
+    // The empty store is not shown to a reader, who cannot start a deck in it.
+    expect(reader.textContent).not.toContain('No deck in the store yet');
+    expect(Array.from(reader.querySelectorAll('h2')).map(h => h.textContent)).toEqual(['Decks', 'Examples']);
     const state = getDecksState();
     act(() =>
       configureDeckControls(state.controls, { editable: true, wide: state.wide, thumbnailsOpen: state.thumbnailsOpen }),
     );
-    expect(newDeck(mount(DecksView))).toBe(true);
+    const editor = mount(DecksView);
+    expect(newDeck(editor)).toBe(true);
+    expect(editor.textContent).toContain('No deck in the store yet: start a new one.');
   });
 });
