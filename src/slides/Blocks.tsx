@@ -137,6 +137,36 @@ let mermaidRenderSequence = 0;
  * markup that Reveal can scale and print. `strict` is important here because
  * diagram source may have arrived from a YAML file or an agent.
  */
+/**
+ * A CSS colour as Mermaid can read it: `#rrggbb`. Whatever the browser
+ * accepts (`color-mix()`, `oklch()`, a colour with alpha) is painted on a
+ * one-pixel canvas over `under`, and the pixel read back; a value the browser
+ * refuses, or no canvas, leaves the value as it is.
+ */
+export function solidColor(value: string, under: string): string {
+  if (/^#[0-9a-f]{6}$/i.test(value)) {
+    return value;
+  }
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const context = canvas?.getContext?.('2d', { willReadFrequently: true });
+  if (!canvas || !context) {
+    return value;
+  }
+  canvas.width = 1;
+  canvas.height = 1;
+  context.fillStyle = under;
+  context.fillRect(0, 0, 1, 1);
+  const before = context.fillStyle;
+  context.fillStyle = value;
+  if (context.fillStyle === before && value.trim() !== under.trim()) {
+    // Refused: the canvas kept its previous style.
+    return value;
+  }
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.Element => {
   const target = useRef<HTMLDivElement>(null);
   const reactId = useId();
@@ -156,19 +186,24 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
       const styles = getComputedStyle(element);
       const token = (name: string, fallback: string): string =>
         styles.getPropertyValue(name).trim() || fallback;
+      const background = solidColor(token('--dla-deck-background', '#ffffff'), '#ffffff');
+      // Mermaid parses hex, rgb and hsl only: a theme's `color-mix()` or `var()`
+      // is resolved by the browser to a solid colour first, over the background.
+      const colour = (name: string, fallback: string): string =>
+        solidColor(token(name, fallback), background);
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
         fontFamily: token('--dla-deck-font', 'system-ui, sans-serif'),
         themeVariables: {
-          background: token('--dla-deck-background', '#ffffff'),
-          primaryColor: token('--dla-deck-surface', '#f6f8fa'),
-          primaryTextColor: token('--dla-deck-foreground', '#1f2328'),
-          primaryBorderColor: token('--dla-deck-border', '#d0d7de'),
-          lineColor: token('--dla-deck-muted', '#59636e'),
-          secondaryColor: token('--dla-deck-accent-soft', '#ddf4ff'),
-          tertiaryColor: token('--dla-deck-background', '#ffffff'),
+          background,
+          primaryColor: colour('--dla-deck-surface', '#f6f8fa'),
+          primaryTextColor: colour('--dla-deck-foreground', '#1f2328'),
+          primaryBorderColor: colour('--dla-deck-border', '#d0d7de'),
+          lineColor: colour('--dla-deck-muted', '#59636e'),
+          secondaryColor: colour('--dla-deck-accent-soft', '#ddf4ff'),
+          tertiaryColor: background,
         },
       });
       // StrictMode may start the effect twice before the first render settles;
