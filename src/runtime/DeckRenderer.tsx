@@ -21,6 +21,7 @@ import { resolveTemplate, resolveTheme } from '../templates';
 import { validateDeck } from '../validation';
 import type { DeckFooterSpec, DeckSpec, DeckTemplate, DeckTheme } from '../types';
 import { SlideRenderer } from './SlideRenderer';
+import type { SpecPath } from '../textEdit';
 
 // Reveal's stylesheet, imported the ordinary way: it lives in reveal's own
 // package, whose policy keeps it.
@@ -170,6 +171,12 @@ type DeckRendererProps = {
    * it changes afterwards, so the URL can drive the deck as well as follow it.
    */
   slide?: number;
+  /**
+   * The slides' texts are editable in place: a hover marks each, a
+   * double-click edits it, and the edit is handed here with its path in the
+   * spec (`setTextAt` makes the deck it asks for). Absent, the deck is read only.
+   */
+  onEditText?: (path: SpecPath, text: string) => void;
 };
 
 /** The deck's theme as the CSS variables its stylesheet reads. */
@@ -345,6 +352,7 @@ export const DeckRenderer = ({
   mode = 'embedded',
   onPdfReady,
   slide,
+  onEditText,
 }: DeckRendererProps): JSX.Element => {
   useDeckStylesheet();
   const printing = mode === 'print';
@@ -397,6 +405,8 @@ export const DeckRenderer = ({
       index={position + 1}
       total={total}
       watermark={spec.deck?.watermark}
+      // A printed page is not edited.
+      onEditText={printing ? undefined : onEditText}
     />
   ));
 

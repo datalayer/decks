@@ -8,6 +8,7 @@ import { SlideSummary } from './SlideSummary';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { Column, stepped } from './Blocks';
+import type { SpecPath } from '../textEdit';
 import type {
   ColumnSpec,
   ColumnsSlideSpec,
@@ -26,6 +27,14 @@ export const columnsOf = (slide: ColumnsSlideSpec): ColumnSpec[] => {
     return slide.columns;
   }
   return [slide.left, slide.right].filter(Boolean) as ColumnSpec[];
+};
+
+/** Where each of `columnsOf`'s columns sits in the slide: `['columns', 0]`, or `['left']` and `['right']`. */
+export const columnPathsOf = (slide: ColumnsSlideSpec): SpecPath[] => {
+  if (slide.columns?.length) {
+    return slide.columns.map((_, position) => ['columns', position]);
+  }
+  return (['left', 'right'] as const).filter(side => Boolean(slide[side])).map(side => [side]);
 };
 
 /**
@@ -73,6 +82,7 @@ export const ColumnsSlide = ({
   total,
 }: SlideComponentProps<ColumnsSlideSpec>): JSX.Element => {
   const columns = columnsOf(slide);
+  const paths = columnPathsOf(slide);
   return (
     <SlideFrame
       theme={theme}
@@ -88,7 +98,7 @@ export const ColumnsSlide = ({
         {columns.map((column, position) => {
           const key = `${position}-${column.heading ?? column.type}`;
           return stepped(
-            <Column key={key} column={column} />,
+            <Column key={key} column={column} at={paths[position]} />,
             slide.fragments,
             key,
           );

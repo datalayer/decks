@@ -30,6 +30,8 @@ export * from './drawing';
 export * from './appearance';
 export * from './slideLayouts';
 export * from './slideOps';
+export * from './textEdit';
+export * from './EditableText';
 export * from './editor';
 export * from './printStash';
 export * from './DeckPlayback';

@@ -161,6 +161,7 @@ import { DeckEditor, localStorageDeckStore, quarterlyReview } from '@datalayer/d
 | `aboveDeck`, `actions` | content above the deck, and more actions at the end of the editor's bar |
 | `onNotice` | told what to say (a save done, a save refused); the editor says it in its bar when absent |
 | `onStateChange` | `{ dirty, saving, pane, slides, canUndo, canRedo }`, for a header that shows it |
+| `editText` | the slides' texts are edited in place on the Slides tab (see below); never when `readOnly` |
 | `ref` | `{ save({ fromText? }), spec(), undo(), redo(), showPane(pane) }` |
 
 Keys: Ctrl/⌘+S saves; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) undo and redo
@@ -170,6 +171,27 @@ slide, Ctrl/⌘+D copies it and Delete removes it.
 The slide operations are functions too (`insertSlideAt`, `duplicateSlideAt`,
 `removeSlideAt`, `moveSlide`, `newSlide(type)`), each answering the deck as
 it becomes and the slide to show.
+
+### Editing the texts in place
+
+With `editText` (on `DeckEditor`, or on `DeckView` beside `onSpecChange`),
+every text the spec gives as a plain string is edited on the slide itself:
+titles, subtitles and meta lines, statements and attributions, quotes,
+bullets, the titles, details, labels and statuses of points, rows, flows,
+timelines and grids, column headings and text blocks, metrics, captions,
+summaries and footnotes. A hover marks the text (a dashed outline in the
+deck's accent, "Double-click to edit"); a double-click edits it as plain text,
+its marks (`**bold**`, `++key++`…) written out. Enter, or a click away, keeps
+the edit; Escape drops it; a text emptied stays as it was. Nothing moves and
+no box changes size, and the deck's keys (arrows, shortcuts) are the text's
+while it is edited. What a registered `component` draws is the component's
+and is not edited.
+
+Each edit is one change of the deck: `setTextAt(spec, path, text)`, with the
+text's path in the spec (`['slides', 1, 'items', 0]`,
+`['slides', 2, 'left', 'heading']`), handed to `onChange` (`onSpecChange`):
+undone like any other, the deck marked unsaved until Save. A reader's deck,
+or one bundled with the host, is never edited: `editText` is off by default.
 
 ### With Datalayer as the backend
 

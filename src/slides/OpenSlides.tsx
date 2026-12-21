@@ -14,7 +14,7 @@
 import { StepIcon } from './StepIcon';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
-import { inline } from '../inline';
+import { EditableText } from '../EditableText';
 import { stepped } from './Blocks';
 import { SlideSummary } from './SlideSummary';
 import type { PointsSlideSpec, RowsSlideSpec, SlideComponentProps } from '../types';
@@ -63,9 +63,9 @@ export const PointsSlide = ({
             {item.marker !== '' && !(item.icon && item.marker === undefined) && (
               <div className="dla-point-marker">{item.marker ?? position + 1}</div>
             )}
-            <div className="dla-point-title">{inline(item.title)}</div>
-            {item.detail && <div className="dla-point-detail">{inline(item.detail)}</div>}
-            {item.tag && <div className="dla-point-tag">{inline(item.tag)}</div>}
+            <div className="dla-point-title"><EditableText at={['items', position, 'title']} text={item.title} /></div>
+            {item.detail && <div className="dla-point-detail"><EditableText at={['items', position, 'detail']} text={item.detail} /></div>}
+            {item.tag && <div className="dla-point-tag"><EditableText at={['items', position, 'tag']} text={item.tag} /></div>}
           </li>,
           slide.fragments,
           key,
@@ -73,10 +73,10 @@ export const PointsSlide = ({
       })}
     </ol>
     <SlideSummary summary={slide.summary} />
-    {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+    {slide.footnote && <p className="dla-open-footnote"><EditableText at="footnote" text={slide.footnote} /></p>}
     {slide.partners && slide.partners.logos.length > 0 && (
       <div className="dla-open-partners">
-        {slide.partners.label && <span className="dla-open-partners-label">{inline(slide.partners.label)}</span>}
+        {slide.partners.label && <span className="dla-open-partners-label"><EditableText at={['partners', 'label']} text={slide.partners.label} /></span>}
         {slide.partners.logos.map(logo => {
           const mark = logo.src ? <img src={logo.src} alt={logo.name} /> : <span>{logo.name}</span>;
           return logo.href ? (
@@ -131,14 +131,14 @@ export const RowsSlide = ({
           const key = `${position}-${item.title}`;
           return stepped(
             <li key={key} className={`dla-row${item.current ? ' dla-row--current' : ''}`}>
-              {labelled && <div className="dla-row-label">{item.label ? inline(item.label) : null}</div>}
+              {labelled && <div className="dla-row-label">{item.label ? <EditableText at={['items', position, 'label']} text={item.label} /> : null}</div>}
               <div className="dla-row-main">
-                <span className="dla-row-title">{inline(item.title)}</span>
-                {item.detail && <span className="dla-row-detail">{inline(item.detail)}</span>}
+                <span className="dla-row-title"><EditableText at={['items', position, 'title']} text={item.title} /></span>
+                {item.detail && <span className="dla-row-detail"><EditableText at={['items', position, 'detail']} text={item.detail} /></span>}
               </div>
               {statused && (
                 <div className={`dla-row-status${item.tone ? ` dla-row-status--${item.tone}` : ''}`} data-tone={item.tone}>
-                  {item.status ? inline(item.status) : null}
+                  {item.status ? <EditableText at={['items', position, 'status']} text={item.status} /> : null}
                 </div>
               )}
             </li>,
@@ -148,7 +148,7 @@ export const RowsSlide = ({
         })}
       </ul>
       <SlideSummary summary={slide.summary} />
-      {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+      {slide.footnote && <p className="dla-open-footnote"><EditableText at="footnote" text={slide.footnote} /></p>}
     </SlideFrame>
   );
 };

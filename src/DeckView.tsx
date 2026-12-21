@@ -36,6 +36,7 @@ import {
 } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
+import { setTextAt, type SpecPath } from './textEdit';
 import { DeckThemeScope, useDecksHost, useDecksNarrator, useDecksTheme, type DecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
 import {
@@ -300,6 +301,15 @@ export type DeckViewProps = {
    * host's `DecksHost.videoPublisher`, if it gave one.
    */
   videoPublisher?: DeckVideoPublisher;
+  /**
+   * The slides' texts are editable in place, for the deck's owner (with
+   * `onSpecChange`): hovering a text marks it, a double-click edits it as
+   * plain text, Enter or leaving it hands the changed deck to `onSpecChange`
+   * and Escape drops the edit. What a registered component draws stays as it
+   * is. Off by default: a reader's deck, or one bundled with the host, is
+   * never edited.
+   */
+  editText?: boolean;
 };
 
 /**
@@ -358,6 +368,7 @@ export const DeckView = ({
   slide,
   onSlideChange,
   videoPublisher,
+  editText = false,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -452,6 +463,13 @@ export const DeckView = ({
   const shown: DeckSpec = tried
     ? { ...spec, slides: spec.slides.map((each, position) => (position === tried.index ? tried.slide : each)) }
     : spec;
+  // A text edited in place: the deck with it, to the owner's `onSpecChange`.
+  // Not while a layout is tried, the slide on screen not being the deck's.
+  const editTextAt = useCallback(
+    (path: SpecPath, text: string) => onSpecChange?.(setTextAt(spec, path, text)),
+    [onSpecChange, spec],
+  );
+  const onEditText = editText && onSpecChange && !tried ? editTextAt : undefined;
 
   // Drawing on the slide: per slide, while the deck is open (the user, 30 November 2026).
   const drawing = useDeckDrawing();
@@ -982,6 +1000,7 @@ export const DeckView = ({
               // Held on the slide being tried while a layout is previewed.
               slide={tried ? tried.index + 1 : slide}
               onSlideChange={changed}
+              onEditText={onEditText}
             />
             {/* Presenting: the open panel over the deck's right edge, in the
                 deck's theme, its keys and swipes its own. */}

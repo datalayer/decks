@@ -7,6 +7,7 @@
 import { SlideSummary } from './SlideSummary';
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
+import { EditableText } from '../EditableText';
 import { inline } from '../inline';
 import { Metrics, stepped } from './Blocks';
 import { StepIcon } from './StepIcon';
@@ -42,18 +43,18 @@ export const FeatureShowcaseSlide = ({
     <div className="dla-feature-showcase">
       <div className="dla-feature-core">
         <div className="dla-feature-core-kicker">One shared substrate</div>
-        <div className="dla-feature-core-title">{inline(slide.coreTitle)}</div>
+        <div className="dla-feature-core-title"><EditableText at="coreTitle" text={slide.coreTitle} /></div>
         {slide.coreDetail && (
-          <div className="dla-feature-core-detail">{inline(slide.coreDetail)}</div>
+          <div className="dla-feature-core-detail"><EditableText at="coreDetail" text={slide.coreDetail} /></div>
         )}
       </div>
       {slide.features.map((feature, position) => {
         const className = `dla-feature-card dla-feature-card--${position + 1}`;
         const body = (
           <>
-            <div className="dla-feature-status">{inline(feature.status)}</div>
-            <div className="dla-feature-title">{inline(feature.title)}</div>
-            {feature.detail && <div className="dla-feature-detail">{inline(feature.detail)}</div>}
+            <div className="dla-feature-status"><EditableText at={['features', position, 'status']} text={feature.status} /></div>
+            <div className="dla-feature-title"><EditableText at={['features', position, 'title']} text={feature.title} /></div>
+            {feature.detail && <div className="dla-feature-detail"><EditableText at={['features', position, 'detail']} text={feature.detail} /></div>}
           </>
         );
         return stepped(
@@ -73,8 +74,12 @@ export const FeatureShowcaseSlide = ({
       {slide.channels?.length ? (
         <div className="dla-feature-channels">
           <span>Reachable from</span>
-          {slide.channels.map((channel) => (
-            <strong key={channel}>{channel}</strong>
+          {slide.channels.map((channel, position) => (
+            <strong key={channel}>
+              <EditableText at={['channels', position]} text={channel}>
+                {channel}
+              </EditableText>
+            </strong>
           ))}
         </div>
       ) : null}
@@ -115,9 +120,17 @@ export const FlowSlide = ({
         return stepped(
           <li key={key} className={`dla-flow-item${item.current ? ' dla-flow-item--current' : ''}`}>
             {item.icon && <StepIcon name={item.icon} />}
-            <div className="dla-flow-marker">{item.label ?? position + 1}</div>
-            <div className="dla-flow-title">{inline(item.title)}</div>
-            {item.detail && <div className="dla-flow-detail">{inline(item.detail)}</div>}
+            <div className="dla-flow-marker">
+              {item.label !== undefined ? (
+                <EditableText at={['items', position, 'label']} text={item.label}>
+                  {item.label}
+                </EditableText>
+              ) : (
+                position + 1
+              )}
+            </div>
+            <div className="dla-flow-title"><EditableText at={['items', position, 'title']} text={item.title} /></div>
+            {item.detail && <div className="dla-flow-detail"><EditableText at={['items', position, 'detail']} text={item.detail} /></div>}
           </li>,
           slide.fragments,
           key,
@@ -177,9 +190,9 @@ export const GridSlide = ({
           const body = (
             <>
               {item.icon && <span className="dla-grid-icon">{item.icon}</span>}
-              {item.kicker && <span className="dla-grid-kicker">{inline(item.kicker)}</span>}
-              <span className="dla-grid-title">{inline(item.title)}</span>
-              {item.body && <span className="dla-grid-body">{inline(item.body)}</span>}
+              {item.kicker && <span className="dla-grid-kicker"><EditableText at={['items', position, 'kicker']} text={item.kicker} /></span>}
+              <span className="dla-grid-title"><EditableText at={['items', position, 'title']} text={item.title} /></span>
+              {item.body && <span className="dla-grid-body"><EditableText at={['items', position, 'body']} text={item.body} /></span>}
             </>
           );
           const className = [
@@ -206,7 +219,7 @@ export const GridSlide = ({
         })}
       </ul>
       <SlideSummary summary={slide.summary} />
-      {slide.footnote && <p className="dla-grid-footnote">{inline(slide.footnote)}</p>}
+      {slide.footnote && <p className="dla-grid-footnote"><EditableText at="footnote" text={slide.footnote} /></p>}
     </SlideFrame>
   );
 };
@@ -267,7 +280,7 @@ export const ComparisonSlide = ({
             <th />
             {slide.columns.map((column, position) => (
               <th key={`${position}-${column}`} className={highlighted(position)}>
-                {inline(column)}
+                <EditableText at={['columns', position]} text={column} />
               </th>
             ))}
           </tr>
@@ -277,7 +290,7 @@ export const ComparisonSlide = ({
             const key = `${position}-${row.label}`;
             return stepped(
               <tr key={key}>
-                <th scope="row">{inline(row.label)}</th>
+                <th scope="row"><EditableText at={['rows', position, 'label']} text={row.label} /></th>
                 {slide.columns.map((column, cell) => {
                   const value = row.values[cell];
                   return (
@@ -286,8 +299,10 @@ export const ComparisonSlide = ({
                         <span className={value ? 'dla-comparison-yes' : 'dla-comparison-no'}>
                           {value ? '✓' : '—'}
                         </span>
+                      ) : value === undefined ? (
+                        inline('—')
                       ) : (
-                        inline(value ?? '—')
+                        <EditableText at={['rows', position, 'values', cell]} text={value} />
                       )}
                     </td>
                   );
@@ -299,7 +314,7 @@ export const ComparisonSlide = ({
           })}
         </tbody>
       </table>
-      {slide.footnote && <p className="dla-open-footnote">{inline(slide.footnote)}</p>}
+      {slide.footnote && <p className="dla-open-footnote"><EditableText at="footnote" text={slide.footnote} /></p>}
     </SlideFrame>
   );
 };
@@ -331,9 +346,13 @@ export const TimelineSlide = ({
             className={`dla-timeline-item${item.current ? ' dla-timeline-item--current' : ''}${item.icon ? ' dla-timeline-item--icon' : ''}`}
           >
             {item.icon && <StepIcon name={item.icon} />}
-            <div className="dla-timeline-when">{item.when}</div>
-            <div className="dla-timeline-title">{inline(item.title)}</div>
-            {item.detail && <div className="dla-timeline-detail">{inline(item.detail)}</div>}
+            <div className="dla-timeline-when">
+              <EditableText at={['items', position, 'when']} text={item.when}>
+                {item.when}
+              </EditableText>
+            </div>
+            <div className="dla-timeline-title"><EditableText at={['items', position, 'title']} text={item.title} /></div>
+            {item.detail && <div className="dla-timeline-detail"><EditableText at={['items', position, 'detail']} text={item.detail} /></div>}
           </li>,
           slide.fragments,
           key,
@@ -378,7 +397,7 @@ export const ChartSlide = ({
           const width = Math.max(0, Math.min(1, series.value / max)) * 100;
           return stepped(
             <div className="dla-chart-row" key={key}>
-              <div className="dla-chart-label">{inline(series.label)}</div>
+              <div className="dla-chart-label"><EditableText at={['series', position, 'label']} text={series.label} /></div>
               <div className="dla-chart-track">
                 <div
                   className="dla-chart-bar"
@@ -398,7 +417,7 @@ export const ChartSlide = ({
           );
         })}
       </div>
-      {slide.caption && <div className="dla-chart-caption">{inline(slide.caption)}</div>}
+      {slide.caption && <div className="dla-chart-caption"><EditableText at="caption" text={slide.caption} /></div>}
     </SlideFrame>
   );
 };

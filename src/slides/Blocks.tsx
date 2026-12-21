@@ -9,7 +9,9 @@ import type { JSX, ReactElement } from 'react';
 import { Code, Fragment } from '@revealjs/react';
 import { DownloadIcon, StarIcon } from '@primer/octicons-react';
 import { deckComponent } from '../registry/components';
-import { inline, paragraphs } from '../inline';
+import { EditableText, TextEditScope } from '../EditableText';
+import type { SpecPath } from '../textEdit';
+import { paragraphs } from '../inline';
 import type { BlockSpec, BulletIcon, ColumnSpec, MetricIcon, MetricSpec } from '../types';
 
 const MARKS: Record<Exclude<BulletIcon, 'none'>, string> = {
@@ -57,7 +59,7 @@ export const Bullets = ({
               {MARKS[icon]}
             </span>
           )}
-          <span>{inline(item)}</span>
+          <span><EditableText at={['items', position]} text={item} /></span>
         </li>,
         fragments,
         key,
@@ -91,11 +93,13 @@ export const Metrics = ({ metrics, fragments }: MetricsProps): JSX.Element => (
                 {METRIC_ICONS[metric.icon]}
               </span>
             )}
-            {metric.value}
+            <EditableText at={['metrics', position, 'value']} text={metric.value}>
+              {metric.value}
+            </EditableText>
           </div>
-          <div className="dla-metric-label">{inline(metric.label)}</div>
+          <div className="dla-metric-label"><EditableText at={['metrics', position, 'label']} text={metric.label} /></div>
           {metric.detail && (
-            <div className="dla-metric-detail">{inline(metric.detail)}</div>
+            <div className="dla-metric-detail"><EditableText at={['metrics', position, 'detail']} text={metric.detail} /></div>
           )}
         </div>,
         fragments,
@@ -122,7 +126,7 @@ export const CodeBlock = ({
     <Code language={language} lineNumbers={lineNumbers} trim>
       {code}
     </Code>
-    {caption && <div className="dla-code-caption">{inline(caption)}</div>}
+    {caption && <div className="dla-code-caption"><EditableText at="caption" text={caption} /></div>}
   </div>
 );
 
@@ -241,7 +245,7 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
       {error && (
         <div className="dla-slide-error">Mermaid could not render this diagram: {error}</div>
       )}
-      {caption && <figcaption>{inline(caption)}</figcaption>}
+      {caption && <figcaption><EditableText at="caption" text={caption} /></figcaption>}
     </figure>
   );
 };
@@ -281,7 +285,11 @@ export const Block = ({
 }): JSX.Element => {
   switch (block.type) {
     case 'text':
-      return <>{paragraphs(block.content)}</>;
+      return (
+        <EditableText at="content" text={block.content} multiline block>
+          {paragraphs(block.content)}
+        </EditableText>
+      );
     case 'bullets':
       return <Bullets items={block.items} icon={block.icon} fragments={fragments} />;
     case 'metrics':
@@ -301,7 +309,7 @@ export const Block = ({
       return (
         <figure className={`dla-figure${block.fit === 'cover' ? ' dla-figure--cover' : ''}`}>
           <img src={block.src} alt={block.alt ?? ''} />
-          {block.caption && <figcaption>{inline(block.caption)}</figcaption>}
+          {block.caption && <figcaption><EditableText at="caption" text={block.caption} /></figcaption>}
         </figure>
       );
     case 'component':
@@ -310,7 +318,9 @@ export const Block = ({
       return (
         <div className="dla-stack">
           {block.blocks.map((inner, position) => (
-            <Block key={`${position}-${inner.type}`} block={inner} fragments={fragments} />
+            <TextEditScope key={`${position}-${inner.type}`} at={['blocks', position]}>
+              <Block block={inner} fragments={fragments} />
+            </TextEditScope>
           ))}
         </div>
       );
@@ -332,13 +342,18 @@ export const Column = ({
   column,
   className,
   fragments,
+  at,
 }: {
   column: ColumnSpec;
   className?: string;
   fragments?: boolean;
+  /** Where the column sits in its slide (`['columns', 1]`, `['left']`), for its texts to be edited in place. */
+  at?: SpecPath;
 }): JSX.Element => (
   <div className={className ? `dla-column ${className}` : 'dla-column'}>
-    {column.heading && <div className="dla-column-heading">{inline(column.heading)}</div>}
-    <Block block={column} fragments={fragments} />
+    <TextEditScope at={at ?? []}>
+      {column.heading && <div className="dla-column-heading"><EditableText at="heading" text={column.heading} /></div>}
+      <Block block={column} fragments={fragments} />
+    </TextEditScope>
   </div>
 );

@@ -135,6 +135,13 @@ export type DeckEditorProps = {
   /** Told what to say to the person. Absent, the editor says it in its bar. */
   onNotice?: (notice: DeckEditorNotice) => void;
   onStateChange?: (state: DeckEditorState) => void;
+  /**
+   * The slides' texts are edited in place on the *Slides* tab (`DeckView`'s
+   * `editText`): a double-click on a text, Enter or a click away to keep it.
+   * Each edit is a change of the deck like any other: undone, marked
+   * unsaved, saved by Save. Never when `readOnly`.
+   */
+  editText?: boolean;
 };
 
 /** How long edits made in a row count as one step of undo: typing in a field is one step. */
@@ -221,6 +228,7 @@ const HeldDeckEditor = ({
   actions,
   onNotice,
   onStateChange,
+  editText = false,
   handle,
 }: HeldDeckEditorProps): JSX.Element => {
   // The deck: the host's when it holds it, the editor's otherwise.
@@ -562,6 +570,7 @@ const HeldDeckEditor = ({
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}
+            editText={editText && !readOnly}
           />
         </Box>
       ) : (

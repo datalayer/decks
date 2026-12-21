@@ -6,7 +6,7 @@
 
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
-import { inline } from '../inline';
+import { EditableText } from '../EditableText';
 import { deckComponent } from '../registry/components';
 import { Bullets, CodeBlock, stepped } from './Blocks';
 import type {
@@ -65,7 +65,7 @@ export const ArtifactSlide = ({
               Unknown component <code>{visual.component}</code>.
             </div>
           )}
-          {visual.caption && <figcaption>{inline(visual.caption)}</figcaption>}
+          {visual.caption && <figcaption><EditableText at={['visual', 'caption']} text={visual.caption} /></figcaption>}
         </figure>
         {slide.items?.length ? (
           <div className="dla-artifact-callouts">
@@ -115,7 +115,7 @@ export const ImageSlide = ({
     >
       <figure className={classes.join(' ')}>
         <img src={slide.src} alt={slide.alt ?? slide.title ?? ''} />
-        {slide.caption && <figcaption>{inline(slide.caption)}</figcaption>}
+        {slide.caption && <figcaption><EditableText at="caption" text={slide.caption} /></figcaption>}
       </figure>
     </SlideFrame>
   );

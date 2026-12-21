@@ -6,6 +6,7 @@
 
 import { Fragment, type JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
+import { EditableText } from '../EditableText';
 import { inline } from '../inline';
 import { Bullets } from './Blocks';
 import type {
@@ -41,16 +42,18 @@ export const StatementSlide = ({
   >
     <div>
       <p className="dla-statement">
-        {/* A newline in the spec is a line of its own on the slide. */}
-        {slide.statement.split('\n').map((line, position) => (
-          <Fragment key={`${position}-${line.slice(0, 24)}`}>
-            {position > 0 && <br />}
-            {inline(line.trim())}
-          </Fragment>
-        ))}
+        <EditableText at="statement" text={slide.statement} multiline>
+          {/* A newline in the spec is a line of its own on the slide. */}
+          {slide.statement.split('\n').map((line, position) => (
+            <Fragment key={`${position}-${line.slice(0, 24)}`}>
+              {position > 0 && <br />}
+              {inline(line.trim())}
+            </Fragment>
+          ))}
+        </EditableText>
       </p>
       {slide.attribution && (
-        <p className="dla-statement-attribution">{inline(slide.attribution)}</p>
+        <p className="dla-statement-attribution"><EditableText at="attribution" text={slide.attribution} /></p>
       )}
     </div>
   </SlideFrame>
@@ -98,11 +101,11 @@ export const QuoteSlide = ({
     variant="quote"
   >
     <figure style={{ margin: 0 }}>
-      <blockquote className="dla-quote">{inline(slide.quote)}</blockquote>
+      <blockquote className="dla-quote"><EditableText at="quote" text={slide.quote} /></blockquote>
       {slide.author && (
         <figcaption>
-          <div className="dla-quote-author">{inline(slide.author)}</div>
-          {slide.role && <div className="dla-quote-role">{inline(slide.role)}</div>}
+          <div className="dla-quote-author"><EditableText at="author" text={slide.author} /></div>
+          {slide.role && <div className="dla-quote-role"><EditableText at="role" text={slide.role} /></div>}
         </figcaption>
       )}
     </figure>
