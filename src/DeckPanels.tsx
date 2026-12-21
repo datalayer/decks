@@ -22,7 +22,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
-import { XIcon } from '@primer/octicons-react';
+import { PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
 import {
   DECK_COLOR_MODES,
   deckThemeOptions,
@@ -691,6 +691,139 @@ const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slid
   );
 };
 
+/** What each list of a slide is called in the panel. */
+const LIST_LABELS: Record<string, string> = {
+  items: 'Points',
+  series: 'Bars',
+  metrics: 'Metrics',
+  channels: 'Channels',
+  columns: 'Columns',
+  rows: 'Rows',
+  points: 'Points',
+  steps: 'Steps',
+  logos: 'Logos',
+  cells: 'Cells',
+};
+
+type Row = Record<string, string | number | boolean>;
+
+/** A list the panel can edit: plain texts, or rows of plain values. */
+type EditableList =
+  | { key: string; kind: 'texts'; values: string[] }
+  | { key: string; kind: 'rows'; values: Row[]; columns: string[] };
+
+const isPlain = (value: unknown) => ['string', 'number', 'boolean'].includes(typeof value);
+
+/**
+ * The lists of a slide the panel edits: a list of texts (points), or of rows
+ * whose values are all plain (a chart's bars, label and value). A list of
+ * richer things (a column of blocks) is edited in the specification.
+ */
+export const slideLists = (slide: SlideSpec): EditableList[] => {
+  const lists: EditableList[] = [];
+  for (const [key, value] of Object.entries(slide as unknown as Record<string, unknown>)) {
+    if (!Array.isArray(value) || key === 'showOn') {
+      continue;
+    }
+    if (value.every(each => typeof each === 'string')) {
+      lists.push({ key, kind: 'texts', values: value as string[] });
+    } else if (
+      value.length > 0 &&
+      value.every(each => each && typeof each === 'object' && !Array.isArray(each) && Object.values(each).every(isPlain))
+    ) {
+      const columns: string[] = [];
+      for (const row of value as Row[]) {
+        Object.keys(row).forEach(column => columns.includes(column) || columns.push(column));
+      }
+      lists.push({ key, kind: 'rows', values: value as Row[], columns });
+    }
+  }
+  return lists;
+};
+
+/** A row's cell as typed: a number stays a number when it reads as one. */
+const cellValue = (before: unknown, text: string): string | number =>
+  typeof before === 'number' && text.trim() !== '' && !Number.isNaN(Number(text)) ? Number(text) : text;
+
+const ListField = ({
+  slide,
+  list,
+  onChange,
+}: {
+  slide: SlideSpec;
+  list: EditableList;
+  onChange: (slide: SlideSpec) => void;
+}): JSX.Element => {
+  const label = LIST_LABELS[list.key] ?? labelOf(list.key);
+  const write = (values: unknown[]) => onChange({ ...slide, [list.key]: values } as SlideSpec);
+  if (list.kind === 'texts') {
+    return (
+      <FormControl>
+        <FormControl.Label>{label}</FormControl.Label>
+        <Textarea
+          block
+          rows={Math.max(4, list.values.length + 1)}
+          resize="vertical"
+          value={list.values.join('\n')}
+          onChange={event => write(event.target.value.split('\n'))}
+          data-slide-field={list.key}
+        />
+        <FormControl.Caption>One per line.</FormControl.Caption>
+      </FormControl>
+    );
+  }
+  return (
+    <Box as="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }} data-slide-field={list.key}>
+      <Text as="legend" sx={{ fontWeight: 'bold', fontSize: 1, mb: 1 }}>
+        {label}
+      </Text>
+      {list.values.map((row, position) => (
+        <Box key={position} sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }} data-slide-row={position}>
+          {list.columns.map(column => (
+            <FormControl key={column} sx={{ flex: 1, minWidth: 0 }}>
+              <FormControl.Label visuallyHidden={position > 0}>{labelOf(column)}</FormControl.Label>
+              <TextInput
+                block
+                size="small"
+                value={row[column] === undefined ? '' : String(row[column])}
+                onChange={event =>
+                  write(
+                    list.values.map((each, at) =>
+                      at === position ? { ...each, [column]: cellValue(each[column], event.target.value) } : each,
+                    ),
+                  )
+                }
+                data-slide-cell={`${list.key}.${position}.${column}`}
+              />
+            </FormControl>
+          ))}
+          <IconButton
+            icon={TrashIcon}
+            size="small"
+            variant="invisible"
+            aria-label={`Remove row ${position + 1} of ${label}`}
+            data-slide-remove={`${list.key}.${position}`}
+            onClick={() => write(list.values.filter((_, at) => at !== position))}
+          />
+        </Box>
+      ))}
+      <Box>
+        <Button
+          size="small"
+          leadingVisual={PlusIcon}
+          onClick={() => {
+            const last = list.values[list.values.length - 1] ?? {};
+            write([...list.values, Object.fromEntries(list.columns.map(column => [column, typeof last[column] === 'number' ? 0 : '']))]);
+          }}
+          data-slide-add={list.key}
+        >
+          Add a row
+        </Button>
+      </Box>
+    </Box>
+  );
+};
+
 type SlidePanelProps = {
   id: string;
   slide: SlideSpec | undefined;
@@ -717,7 +850,6 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
   }
   const held = slide as unknown as Record<string, unknown>;
   const required = new Set(REQUIRED[slide.type] ?? []);
-  const items = Array.isArray(held.items) && held.items.every(item => typeof item === 'string') ? (held.items as string[]) : undefined;
   return (
     <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
@@ -745,20 +877,9 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
           </FormControl>
         );
       })}
-      {items && (
-        <FormControl>
-          <FormControl.Label>Points</FormControl.Label>
-          <Textarea
-            block
-            rows={Math.max(4, items.length + 1)}
-            resize="vertical"
-            value={items.join('\n')}
-            onChange={event => onChange({ ...slide, items: event.target.value.split('\n') } as SlideSpec)}
-            data-slide-field="items"
-          />
-          <FormControl.Caption>One point per line.</FormControl.Caption>
-        </FormControl>
-      )}
+      {slideLists(slide).map(list => (
+        <ListField key={list.key} slide={slide} list={list} onChange={onChange} />
+      ))}
       <FormControl>
         <FormControl.Label>Speaker notes</FormControl.Label>
         <Textarea

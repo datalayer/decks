@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeckThumbnails } from '../DeckThumbnails';
 import { DeckView } from '../DeckView';
-import { NewSlidePanel, SlidePanel, slideFromSpec, slideTextFields } from '../DeckPanels';
+import { NewSlidePanel, SlidePanel, slideFromSpec, slideLists, slideTextFields } from '../DeckPanels';
 import {
   NEW_SLIDE_LAYOUTS,
   duplicateSlideAt,
@@ -350,6 +350,38 @@ describe('the panels', () => {
     type(host.querySelector('[data-slide-field="contact"]') as HTMLInputElement, 'hello@example.com');
     expect(changes[0]).toMatchObject({ contact: 'hello@example.com', title: 'Your turn' });
     expect(slideTextFields({ type: 'bullets', items: [], kicker: 'Now' } as unknown as SlideSpec)).toEqual(['title', 'subtitle', 'kicker']);
+  });
+
+  it('edits a chart’s bars as rows: label and value, added and removed', () => {
+    const changes: SlideSpec[] = [];
+    const chart = {
+      type: 'chart',
+      title: 'A chart',
+      series: [
+        { label: 'Your story', value: 70 },
+        { label: 'Your evidence', value: 25 },
+      ],
+    } as unknown as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: chart, number: 6, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    expect(host.textContent).toContain('Bars');
+    const value = host.querySelector('[data-slide-cell="series.1.value"]') as HTMLInputElement;
+    expect(value.value).toBe('25');
+    type(value, '30');
+    expect((changes[0] as any).series[1]).toEqual({ label: 'Your evidence', value: 30 });
+    type(host.querySelector('[data-slide-cell="series.0.label"]') as HTMLInputElement, 'Story');
+    expect((changes[1] as any).series[0].label).toBe('Story');
+    act(() => (host.querySelector('[data-slide-add="series"]') as HTMLButtonElement).click());
+    expect((changes[2] as any).series).toHaveLength(3);
+    expect((changes[2] as any).series[2]).toEqual({ label: '', value: 0 });
+    act(() => (host.querySelector('[data-slide-remove="series.0"]') as HTMLButtonElement).click());
+    expect((changes[3] as any).series).toEqual([{ label: 'Your evidence', value: 25 }]);
+  });
+
+  it('edits metrics as rows of value, label and detail', () => {
+    const metrics = { type: 'metrics', title: 'Numbers', metrics: [{ value: '3', label: 'minutes', detail: 'a good length' }, { value: '9', label: 'slides' }] } as unknown as SlideSpec;
+    expect(slideLists(metrics)).toEqual([{ key: 'metrics', kind: 'rows', values: (metrics as any).metrics, columns: ['value', 'label', 'detail'] }]);
   });
 
   it('refuses a specification that names no layout', () => {
