@@ -19,6 +19,7 @@ import { Box, Card } from '@datalayer/primer-addons';
 import { PlusIcon } from '@primer/octicons-react';
 import { useContributions } from '@datalayer/reactor/react';
 import { DeckAccess } from '../DeckAccess';
+import { DEFAULT_DECK_ICON, DeckIcon } from '../DeckIcon';
 import { DeckView } from '../DeckView';
 import {
   deckAccessKey,
@@ -48,7 +49,7 @@ const useContributedDecks = (): void => {
   }, [contributed]);
 };
 
-/** One deck as a card: its collection, title, subtitle and size; a press opens it. */
+/** One deck as a card: its icon and collection, emoji and title, subtitle and size; a press opens it. */
 const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
   const id = deckId(entry);
   return (
@@ -74,10 +75,19 @@ const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
       minWidth={0}
       overflow="hidden"
     >
-      <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-        {entry.collection ?? '\u00a0'}
+      {/* The deck's Octicon over its collection; its emoji before its title. */}
+      <Box display="flex" alignItems="center" gap={2} sx={{ color: 'fg.muted' }}>
+        <DeckIcon icon={entry.spec.deck.icon ?? DEFAULT_DECK_ICON} size={20} />
+        <Text sx={{ fontSize: 0 }}>{entry.collection ?? '\u00a0'}</Text>
+      </Box>
+      <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>
+        {entry.spec.deck.emoji ? (
+          <Text as="span" aria-hidden="true" data-deck-card-emoji="" sx={{ mr: 1 }}>
+            {entry.spec.deck.emoji}
+          </Text>
+        ) : null}
+        {entry.spec.deck.title}
       </Text>
-      <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>{entry.spec.deck.title}</Text>
       {entry.spec.deck.subtitle ? (
         <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{entry.spec.deck.subtitle}</Text>
       ) : null}

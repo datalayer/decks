@@ -40,7 +40,7 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`. Leave it out when copying an example."
+            "description": "The deck specification: `{deck: {title, subtitle?, template?, emoji?, icon?}, slides: [...]}` (`emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`). Leave it out when copying an example."
           },
           "example": {
             "type": "string",
@@ -80,7 +80,7 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`."
+            "description": "The deck specification: `{deck: {title, subtitle?, template?, emoji?, icon?}, slides: [...]}` (`emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`)."
           },
           "collection": {
             "type": "string"

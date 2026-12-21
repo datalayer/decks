@@ -605,6 +605,17 @@ export type SlideSpec =
 export type DeckMeta = {
   title: string;
   subtitle?: string;
+  /**
+   * One emoji for the deck, drawn beside its title where decks are listed:
+   * `🚀`, `💊`. A single emoji, not words.
+   */
+  emoji?: string;
+  /**
+   * The deck's icon, by its Octicon name from `STEP_ICONS` (`rocket`,
+   * `shield-check`, `stack`…), drawn by `DeckIcon` on its card and in the
+   * list of decks.
+   */
+  icon?: string;
   /** The name of a template in `deckTemplates`. */
   template: string;
   transition?: TransitionStyle;

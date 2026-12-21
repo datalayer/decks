@@ -22,9 +22,9 @@ import { ActionList, ActionMenu, Box, IconButton, Text } from '@primer/react';
 import {
   KebabHorizontalIcon,
   PencilIcon,
-  ProjectRoadmapIcon,
   TrashIcon,
 } from '@primer/octicons-react';
+import { DEFAULT_DECK_ICON, DeckIcon } from '../DeckIcon';
 import { deckId, type DeckEntry } from '../registry/catalog';
 import {
   beginDelete,
@@ -125,7 +125,8 @@ const DeckRow = ({ entry, selected }: { entry: DeckEntry; selected: boolean }): 
         }}
       >
         <Box sx={{ display: 'flex', color: 'fg.muted', flex: '0 0 auto' }}>
-          <ProjectRoadmapIcon />
+          {/* The deck's Octicon, as on its card: the roadmap when it names none. */}
+          <DeckIcon icon={entry.spec.deck.icon ?? DEFAULT_DECK_ICON} />
         </Box>
         <Box
           sx={{

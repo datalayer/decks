@@ -5,7 +5,7 @@
  */
 
 import { hasDeckComponent } from './registry/components';
-import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, columnsOf } from './slides';
+import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, STEP_ICONS, GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, columnsOf } from './slides';
 import { deckTemplates } from './templates';
 import type { BlockSpec, ColumnsSlideSpec, DeckSpec, SlideSpec } from './types';
 
@@ -78,6 +78,18 @@ const isEmpty = (value: unknown): boolean =>
   (Array.isArray(value) && value.length === 0);
 
 /**
+ * Whether a value is one emoji: a pictograph or a flag, with what joins and
+ * dresses it (a skin tone, a zero-width joiner), short, and no letters,
+ * digits or spaces around it.
+ */
+const isOneEmoji = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= 16 &&
+  /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value) &&
+  !/[\p{L}\p{N}\s]/u.test(value);
+
+/**
  * Everything wrong with a spec, rather than the first thing.
  *
  * A list, because the caller shows all of them at once: finding one problem
@@ -96,6 +108,17 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
         `Unknown template "${spec.deck.template}". Known: ` +
         `${Object.keys(deckTemplates).join(', ')}.`,
     });
+  }
+  const icon = (spec.deck as { icon?: unknown } | undefined)?.icon;
+  if (icon !== undefined && (typeof icon !== 'string' || !STEP_ICONS[icon])) {
+    issues.push({
+      where: 'deck',
+      message: `Unknown deck \`icon\` "${String(icon)}". Known: ${Object.keys(STEP_ICONS).join(', ')}.`,
+    });
+  }
+  const emoji = (spec.deck as { emoji?: unknown } | undefined)?.emoji;
+  if (emoji !== undefined && !isOneEmoji(emoji)) {
+    issues.push({ where: 'deck', message: 'A deck’s `emoji` is one emoji (`🚀`), not words.' });
   }
   if (!spec.slides?.length) {
     issues.push({ where: 'slides', message: 'A deck needs at least one slide.' });

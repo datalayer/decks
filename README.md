@@ -393,6 +393,23 @@ muted tone, when unsaid), `accent`, `success`, `warning` or `danger`.
     variant: accent
 ```
 
+### Emoji and icon
+
+A deck may name one emoji and one Octicon. The list of decks draws the icon
+beside each deck's name, and its card draws the icon over its family and the
+emoji before its title. `DeckIcon` draws the same mark in a host's own pages.
+
+```yaml
+deck:
+  title: Seed round
+  template: datalayer
+  emoji: 🚀                        # one emoji, no words
+  icon: rocket                     # an Octicon name from STEP_ICONS: stack, shield-check, telescope…
+```
+
+A deck that names no icon is drawn with `project-roadmap`. `validateDeck`
+refuses an icon that is not in `STEP_ICONS` and an emoji that holds words.
+
 ### Watermark
 
 A deck or a slide may carry a diagonal watermark in its background, behind what

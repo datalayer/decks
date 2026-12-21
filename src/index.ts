@@ -39,6 +39,7 @@ export * from './narration';
 export * from './video';
 export * from './DeckPrintView';
 export * from './DeckAccess';
+export * from './DeckIcon';
 export * from './deckThemeOverride';
 export * from './host';
 export * from './registry/catalog';
