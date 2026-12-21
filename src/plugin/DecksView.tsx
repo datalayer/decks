@@ -104,7 +104,7 @@ export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
-  const { slide, controls, editable, wide, thumbnailsOpen } = useDecksState();
+  const { slide, controls, editable, editText, wide, thumbnailsOpen } = useDecksState();
 
   if (!open) {
     return (
@@ -205,6 +205,9 @@ export const DecksView = (): JSX.Element => {
         // the catalog's copy — saved by the backend when there is one, by the
         // host otherwise (Decker's Save).
         onSpecChange={editable ? spec => void replaceDeck(id, { spec }) : undefined}
+        // Its texts edited in place on a double-click, when the deck is the
+        // reader's to change and the host asks for it (`configureDeckControls`).
+        editText={editable && editText === true}
         printPath={deckPrintPath(open)}
         slide={slide}
         onSlideChange={goToSlide}

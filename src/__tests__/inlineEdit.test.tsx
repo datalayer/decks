@@ -293,3 +293,24 @@ describe('the editor with editText', () => {
     expect(host.querySelector('[data-deck-editable]')).toBeNull();
   });
 });
+
+describe('the Decks view (decks serve)', () => {
+  it('edits texts in place only when the host asks, on a deck the reader may change', async () => {
+    const { readFileSync } = await import('fs');
+    const { join } = await import('path');
+    const view = readFileSync(join(__dirname, '..', 'plugin', 'DecksView.tsx'), 'utf8');
+    expect(view).toMatch(/editText=\{editable && editText === true\}/);
+    const app = readFileSync(join(__dirname, '..', '..', 'app', 'src', 'App.tsx'), 'utf8');
+    expect(app).toMatch(/configureDeckControls\(DECK_CONTROLS, \{ editable: true, editText: true/);
+  });
+
+  it('keeps the host\'s choice in the state', async () => {
+    const { configureDeckControls, resetDecksState, getDecksState } = await import('../plugin/store');
+    resetDecksState();
+    configureDeckControls(['notes'], { editable: true });
+    expect(getDecksState().editText).toBeUndefined();
+    configureDeckControls(['notes'], { editable: true, editText: true });
+    expect(getDecksState().editText).toBe(true);
+    resetDecksState();
+  });
+});

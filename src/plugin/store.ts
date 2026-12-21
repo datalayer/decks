@@ -90,6 +90,13 @@ export type DecksState = {
    * in their browser and the deck is not changed.
    */
   editable: boolean;
+  /**
+   * Whether the open deck's texts are edited in place on a double-click
+   * (`DeckView`'s `editText`), saved like any other change. Only when the
+   * deck is `editable` and the host asks: a catalog of bundled decks, whose
+   * copy lasts until the page reloads, leaves it off.
+   */
+  editText?: boolean;
   /** Whether the host's page frames the open deck (`DeckView`'s `wide`). */
   wide?: boolean;
   /** Whether the thumbnails start open (`DeckView`'s `thumbnailsOpen`); they do when unsaid. */
@@ -207,10 +214,11 @@ export const configureDecksManagement = (allowed: boolean): void => {
  */
 export const configureDeckControls = (
   controls: readonly DeckControl[],
-  options: Pick<DecksState, 'editable' | 'wide' | 'thumbnailsOpen'>,
+  options: Pick<DecksState, 'editable' | 'editText' | 'wide' | 'thumbnailsOpen'>,
 ): void => {
   if (
     state.editable === options.editable &&
+    state.editText === options.editText &&
     state.wide === options.wide &&
     state.thumbnailsOpen === options.thumbnailsOpen &&
     state.controls.length === controls.length &&
@@ -221,6 +229,7 @@ export const configureDeckControls = (
   set({
     controls: [...controls],
     editable: options.editable,
+    editText: options.editText,
     wide: options.wide,
     thumbnailsOpen: options.thumbnailsOpen,
   });

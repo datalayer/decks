@@ -280,7 +280,7 @@ function Shell({ config }: { config: DecksHostConfig }) {
   // Layout among them, saved back to the store; Play with the browser's voice.
   // The slide first: wide enough for the toolbar on one line, the thumbnails a click away.
   useEffect(
-    () => configureDeckControls(DECK_CONTROLS, { editable: true, wide: true, thumbnailsOpen: false }),
+    () => configureDeckControls(DECK_CONTROLS, { editable: true, editText: true, wide: true, thumbnailsOpen: false }),
     [],
   );
   const narrator = useMemo(browserNarrator, []);
