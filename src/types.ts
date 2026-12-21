@@ -362,7 +362,7 @@ export type SectionSlideSpec = SlideBase & { type: 'section'; title: string };
 
 export type StatementSlideSpec = SlideBase & {
   type: 'statement';
-  /** The one sentence the slide exists to make. */
+  /** The one sentence the slide exists to make; a newline starts a line of its own. */
   statement: string;
   attribution?: string;
 };

@@ -4,7 +4,7 @@
  * Datalayer License
  */
 
-import type { JSX } from 'react';
+import { Fragment, type JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { inline } from '../inline';
 import { Bullets } from './Blocks';
@@ -40,7 +40,15 @@ export const StatementSlide = ({
     variant="statement"
   >
     <div>
-      <p className="dla-statement">{inline(slide.statement)}</p>
+      <p className="dla-statement">
+        {/* A newline in the spec is a line of its own on the slide. */}
+        {slide.statement.split('\n').map((line, position) => (
+          <Fragment key={`${position}-${line.slice(0, 24)}`}>
+            {position > 0 && <br />}
+            {inline(line.trim())}
+          </Fragment>
+        ))}
+      </p>
       {slide.attribution && (
         <p className="dla-statement-attribution">{inline(slide.attribution)}</p>
       )}
