@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeckThumbnails } from '../DeckThumbnails';
 import { DeckView } from '../DeckView';
-import { NewSlidePanel, SlidePanel } from '../DeckPanels';
+import { NewSlidePanel, SlidePanel, slideFromSpec } from '../DeckPanels';
 import {
   NEW_SLIDE_LAYOUTS,
   duplicateSlideAt,
@@ -298,7 +298,7 @@ describe('the panels', () => {
       }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'items', 'notes']);
+    expect(fields).toEqual(['title', 'subtitle', 'items', 'notes', 'spec']);
     // Every field has a label.
     host.querySelectorAll<HTMLElement>('[data-slide-field]').forEach(field => {
       expect(host.querySelector(`label[for="${field.id}"]`)).not.toBeNull();
@@ -318,8 +318,29 @@ describe('the panels', () => {
       createElement(SlidePanel, { id: 'e', slide: quote, number: 1, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'author', 'quote', 'notes']);
+    expect(fields).toEqual(['title', 'subtitle', 'author', 'quote', 'notes', 'spec']);
     type(host.querySelector('[data-slide-field="notes"]') as HTMLTextAreaElement, '');
     expect('notes' in changes[0]).toBe(false);
+  });
+
+  it('shows the whole slide as its specification, and edits it', () => {
+    const changes: SlideSpec[] = [];
+    const chart = { type: 'chart', title: 'Revenue by region', chart: { kind: 'bar', data: [{ label: 'South', value: 50 }] }, notes: 'n' } as unknown as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: chart, number: 3, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    const field = host.querySelector('[data-slide-field="spec"]') as HTMLTextAreaElement;
+    expect(JSON.parse(field.value)).toEqual(chart);
+    type(field, '{ "type": "chart", ');
+    expect(changes).toHaveLength(0);
+    expect(host.textContent).toContain('Not JSON yet');
+    type(field, JSON.stringify({ ...chart, title: 'By region' }));
+    expect(changes[0]).toMatchObject({ title: 'By region', chart: { kind: 'bar' } });
+  });
+
+  it('refuses a specification that names no layout', () => {
+    expect(slideFromSpec('{"title":"x"}')).toHaveProperty('problem');
+    expect(slideFromSpec('[]')).toHaveProperty('problem');
+    expect(slideFromSpec('{"type":"title","title":"x"}')).toEqual({ slide: { type: 'title', title: 'x' } });
   });
 });

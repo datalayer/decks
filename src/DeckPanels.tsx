@@ -553,6 +553,76 @@ const withField = (slide: SlideSpec, key: string, value: string, required: boole
   return next as SlideSpec;
 };
 
+/** The slide read from its specification as typed, or why it cannot be. */
+export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: string } => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return { problem: `Not JSON yet: ${(error as Error).message}` };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { problem: 'A slide is an object: { "type": …, … }.' };
+  }
+  const type = (parsed as Record<string, unknown>).type;
+  if (typeof type !== 'string' || !(type in SLIDE_LAYOUT_LABELS)) {
+    return { problem: `"type" names a layout: ${Object.keys(SLIDE_LAYOUT_LABELS).join(', ')}.` };
+  }
+  return { slide: parsed as SlideSpec };
+};
+
+/**
+ * The whole slide, as its specification: everything a layout holds (columns,
+ * metrics, a chart's data…), edited as JSON. Each keystroke that reads as a
+ * slide shows on it at once; one that does not yet is kept here, with why.
+ */
+const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: SlideSpec) => void }): JSX.Element => {
+  const written = JSON.stringify(slide, null, 2);
+  const [draft, setDraft] = useState(written);
+  const [problem, setProblem] = useState<string>();
+  // What the slide says now, when it was changed elsewhere (a field above,
+  // a text edited on the slide): the draft follows unless it is mid-typo.
+  const last = useRef(written);
+  useEffect(() => {
+    if (written !== last.current) {
+      last.current = written;
+      setDraft(written);
+      setProblem(undefined);
+    }
+  }, [written]);
+  return (
+    <FormControl>
+      <FormControl.Label>Specification</FormControl.Label>
+      <Textarea
+        block
+        rows={Math.min(24, Math.max(8, draft.split('\n').length))}
+        resize="vertical"
+        value={draft}
+        onChange={event => {
+          const text = event.target.value;
+          setDraft(text);
+          const read = slideFromSpec(text);
+          if ('problem' in read) {
+            setProblem(read.problem);
+            return;
+          }
+          setProblem(undefined);
+          last.current = JSON.stringify(read.slide, null, 2);
+          onChange(read.slide);
+        }}
+        data-slide-field="spec"
+        spellCheck={false}
+        sx={{ fontFamily: 'mono', fontSize: 0 }}
+      />
+      {problem ? (
+        <FormControl.Validation variant="error">{problem}</FormControl.Validation>
+      ) : (
+        <FormControl.Caption>The whole slide, as JSON: what the fields above leave out is edited here.</FormControl.Caption>
+      )}
+    </FormControl>
+  );
+};
+
 type SlidePanelProps = {
   id: string;
   slide: SlideSpec | undefined;
@@ -566,8 +636,8 @@ type SlidePanelProps = {
 /**
  * What the current slide says, as fields: its title and subtitle, the lines
  * its layout has (a statement, a quote, a caption…), its points one per line
- * when they are plain text, and its speaker notes. What a layout holds beyond
- * text (columns, metrics, a table) is edited in the specification.
+ * when they are plain text, its speaker notes, and below them the whole slide
+ * as its specification (columns, metrics, a chart's data…), edited as JSON.
  */
 export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelProps): JSX.Element => {
   if (!slide) {
@@ -638,6 +708,7 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
         />
         <FormControl.Caption>Shown by Notes, read aloud by Play, never printed.</FormControl.Caption>
       </FormControl>
+      <SlideSpecField slide={slide} onChange={onChange} />
     </DeckSidePanel>
   );
 };
