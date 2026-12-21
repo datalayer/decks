@@ -23,7 +23,7 @@ import {
   DownloadIcon,
   NoteIcon,
   PaintbrushIcon,
-  PencilIcon,
+  FileCodeIcon,
   ProjectTemplateIcon,
   PauseIcon,
   PlayIcon,
@@ -671,7 +671,7 @@ export const DeckView = ({
       ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
       : []),
     ...(offers('edit')
-      ? [{ id: 'edit', group: 'panels', label: 'Edit slide', icon: PencilIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
+      ? [{ id: 'edit', group: 'panels', label: 'Edit slide', icon: FileCodeIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
       : []),
     { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
   ];
@@ -935,7 +935,7 @@ export const DeckView = ({
           {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
           {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
-          {offers('edit') && panelButton('slide', 'Edit slide', PencilIcon)}
+          {offers('edit') && panelButton('slide', 'Edit slide', FileCodeIcon)}
         </Box>
       </Box>
 

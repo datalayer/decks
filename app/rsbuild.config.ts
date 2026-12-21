@@ -13,8 +13,8 @@
  * one `pip install .` later, the command serves both halves from one origin.
  *
  * `__DECKS_BACKEND_URL__` is empty in a production build — the Python host
- * serves this bundle from the same origin as the API — and points at the
- * default port in development, where Rsbuild is here and uvicorn is there.
+ * serves this bundle from the same origin as the API — and in development
+ * too, where Rsbuild forwards the host's routes to uvicorn (`server.proxy`).
  */
 
 import { defineConfig, rspack } from '@rsbuild/core';
@@ -64,14 +64,19 @@ const prettierEstree = (): string => {
   throw new Error(`prettier 3 is not installed: run npm install in ${import.meta.dirname}`);
 };
 
+/** Where `decks serve` listens while this app is served in development. */
+const DEV_SERVER = process.env.DECKS_DEV_SERVER ?? 'http://127.0.0.1:8797';
+
 export default defineConfig({
   plugins: [pluginReact(), pluginStyledComponents({ displayName: true, fileName: false })],
   source: {
     entry: { index: './src/main.tsx' },
     define: {
       __DECKS_BACKEND_URL__: JSON.stringify(
-        process.env.DECKS_BACKEND_URL ??
-          (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:8797'),
+        // Same origin in development too: the dev server forwards the host's
+        // routes (`server.proxy` below), so `/config` and the sandbox's
+        // relative `/sandbox` reach `decks serve` without CORS.
+        process.env.DECKS_BACKEND_URL ?? '',
       ),
       // The inference service the AI plugin reaches when the server names
       // none: fixed at build time, as Vite's `VITE_DATALAYER_AI_INFERENCE_URL`
@@ -203,7 +208,23 @@ export default defineConfig({
       ),
     },
   },
-  server: { port: 5190 },
+  server: {
+    port: 5190,
+    /*
+     * The host's routes, forwarded to `decks serve` on :8797 (or
+     * $DECKS_DEV_SERVER): the configuration, the agent's code sandbox and the
+     * decks API. A browser opening a deck's address gets this dev server's
+     * page, not the host's built one.
+     */
+    proxy: {
+      '/config': DEV_SERVER,
+      '/sandbox': DEV_SERVER,
+      '/decks': {
+        target: DEV_SERVER,
+        bypass: req => (req.headers.accept?.includes('text/html') ? '/index.html' : undefined),
+      },
+    },
+  },
   output: {
     distPath: { root: '../share/datalayer/reactor/apps/decks' },
     cleanDistPath: true,

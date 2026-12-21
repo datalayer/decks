@@ -344,3 +344,13 @@ describe('the panels', () => {
     expect(slideFromSpec('{"type":"title","title":"x"}')).toEqual({ slide: { type: 'title', title: 'x' } });
   });
 });
+
+describe('the Edit slide button', () => {
+  it('has an icon of its own, not the drawing pencil', async () => {
+    const { readFileSync } = await import('fs');
+    const { join } = await import('path');
+    const view = readFileSync(join(__dirname, '..', 'DeckView.tsx'), 'utf8');
+    expect(view).not.toContain('PencilIcon');
+    expect(view).toContain("panelButton('slide', 'Edit slide', FileCodeIcon)");
+  });
+});
