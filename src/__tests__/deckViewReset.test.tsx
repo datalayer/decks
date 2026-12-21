@@ -159,3 +159,21 @@ describe('a line drawn across a change of slide', () => {
     expect(drawingLayer(host).querySelectorAll('path')).toHaveLength(1);
   });
 });
+
+describe('the deck title', () => {
+  it('shows the deck’s emoji before its title, as its leading visual (the user, 21 December 2026)', () => {
+    const { host } = view({ spec: { ...spec(), deck: { ...spec().deck, emoji: '🏛️', icon: 'law' } } });
+    const heading = host.querySelector('h2') as HTMLElement;
+    const mark = heading.firstElementChild as HTMLElement;
+    expect(mark.getAttribute('data-deck-emoji')).toBe('🏛️');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(heading.textContent).toBe('🏛️Deck');
+  });
+
+  it('shows the title alone when the deck names no emoji', () => {
+    const { host } = view({ spec: spec() });
+    const heading = host.querySelector('h2') as HTMLElement;
+    expect(heading.querySelector('[data-deck-emoji]')).toBeNull();
+    expect(heading.textContent).toBe('Deck');
+  });
+});

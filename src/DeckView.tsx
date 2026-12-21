@@ -36,6 +36,7 @@ import {
 } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
+import { DeckIcon } from './DeckIcon';
 import { setTextAt, type SpecPath } from './textEdit';
 import { DeckThemeScope, useDecksHost, useDecksNarrator, useDecksTheme, type DecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
@@ -829,8 +830,13 @@ export const DeckView = ({
         }}
       >
         <Box>
-          <Heading as="h2" sx={{ fontSize: 4, fontWeight: 'bold', mb: 1 }}>
-            {spec.deck.title}
+          <Heading
+            as="h2"
+            sx={{ fontSize: 4, fontWeight: 'bold', mb: 1, display: 'flex', alignItems: 'center', gap: 2 }}
+          >
+            {/* The deck's emoji, its leading visual, before its title. */}
+            {spec.deck.emoji ? <DeckIcon emoji={spec.deck.emoji} size={28} /> : null}
+            <span>{spec.deck.title}</span>
           </Heading>
           {spec.deck.subtitle && (
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
