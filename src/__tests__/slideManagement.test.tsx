@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeckThumbnails } from '../DeckThumbnails';
 import { DeckView } from '../DeckView';
-import { NewSlidePanel, SlidePanel, slideFromSpec } from '../DeckPanels';
+import { NewSlidePanel, SlidePanel, slideFromSpec, slideTextFields } from '../DeckPanels';
 import {
   NEW_SLIDE_LAYOUTS,
   duplicateSlideAt,
@@ -318,7 +318,7 @@ describe('the panels', () => {
       createElement(SlidePanel, { id: 'e', slide: quote, number: 1, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'author', 'quote', 'notes', 'spec']);
+    expect(fields).toEqual(['title', 'subtitle', 'quote', 'author', 'role', 'notes', 'spec']);
     type(host.querySelector('[data-slide-field="notes"]') as HTMLTextAreaElement, '');
     expect('notes' in changes[0]).toBe(false);
   });
@@ -336,6 +336,20 @@ describe('the panels', () => {
     expect(host.textContent).toContain('Not JSON yet');
     type(field, JSON.stringify({ ...chart, title: 'By region' }));
     expect(changes[0]).toMatchObject({ title: 'By region', chart: { kind: 'bar' } });
+  });
+
+  it('shows every text field of the layout, said yet or not', () => {
+    const changes: SlideSpec[] = [];
+    const closing = { type: 'closing', title: 'Your turn', cta: 'Replace these slides with your story', notes: 'n' } as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: closing, number: 10, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
+    expect(fields).toEqual(['title', 'subtitle', 'cta', 'ctaHref', 'contact', 'notes', 'spec']);
+    expect((host.querySelector('[data-slide-field="title"]') as HTMLInputElement).value).toBe('Your turn');
+    type(host.querySelector('[data-slide-field="contact"]') as HTMLInputElement, 'hello@example.com');
+    expect(changes[0]).toMatchObject({ contact: 'hello@example.com', title: 'Your turn' });
+    expect(slideTextFields({ type: 'bullets', items: [], kicker: 'Now' } as unknown as SlideSpec)).toEqual(['title', 'subtitle', 'kicker']);
   });
 
   it('refuses a specification that names no layout', () => {

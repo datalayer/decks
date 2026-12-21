@@ -519,28 +519,96 @@ export const NewSlidePanel = ({ id, after, onChoose, onClose }: NewSlidePanelPro
 
 // --- Edit slide -------------------------------------------------------------
 
-/** The one-line fields of a slide the panel edits, by key, in the order shown. */
-const LINE_FIELDS: [key: string, label: string][] = [
-  ['title', 'Title'],
-  ['subtitle', 'Subtitle'],
-  ['meta', 'Line under the title'],
-  ['author', 'Who said it'],
-  ['attribution', 'Attribution'],
-  ['cta', 'Call to action'],
-  ['caption', 'Caption'],
-  ['alt', 'Picture description'],
-];
+/** What each text field of a slide is called in the panel. */
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Title',
+  subtitle: 'Subtitle',
+  meta: 'Line under the title',
+  visual: 'Visual',
+  statement: 'Statement',
+  attribution: 'Attribution',
+  src: 'Picture address',
+  alt: 'Picture description',
+  caption: 'Caption',
+  quote: 'Quote',
+  author: 'Who said it',
+  role: 'Their role',
+  footnote: 'Footnote',
+  coreTitle: 'Core title',
+  coreDetail: 'Core detail',
+  code: 'Code',
+  language: 'Language',
+  diagram: 'Diagram',
+  component: 'Component',
+  cta: 'Call to action',
+  ctaHref: 'Call to action link',
+  contact: 'Contact',
+  href: 'Link',
+};
 
-/** Its fields of several lines. */
-const TEXT_FIELDS: [key: string, label: string][] = [
-  ['statement', 'Statement'],
-  ['quote', 'Quote'],
-  ['code', 'Code'],
-  ['diagram', 'Diagram'],
-];
+/** The fields of several lines. */
+const MULTILINE = new Set(['statement', 'quote', 'code', 'diagram']);
 
-/** The fields every slide has, whether it says them yet or not. */
-const ALWAYS = new Set(['title', 'subtitle']);
+/**
+ * The text fields each layout has beyond a title and a subtitle, shown
+ * whether the slide says them yet or not (a closing slide's contact, a
+ * quote's author), so every one is there to fill in.
+ */
+const LAYOUT_FIELDS: Partial<Record<SlideType, string[]>> = {
+  title: ['meta', 'visual'],
+  statement: ['statement', 'attribution'],
+  image: ['src', 'alt', 'caption'],
+  screenshot: ['src', 'alt', 'caption'],
+  quote: ['quote', 'author', 'role'],
+  comparison: ['footnote'],
+  points: ['footnote'],
+  rows: ['footnote'],
+  grid: ['footnote'],
+  'feature-showcase': ['coreTitle', 'coreDetail'],
+  chart: ['caption'],
+  code: ['language', 'code', 'caption'],
+  mermaid: ['diagram', 'caption'],
+  component: ['component'],
+  closing: ['cta', 'ctaHref', 'contact'],
+};
+
+/** What the panel's own sections hold, or the specification alone. */
+const NOT_A_FIELD = new Set(['type', 'id', 'notes', 'items', 'showOn', 'background', 'backgroundImage', 'backdrop', 'layout']);
+
+/** A field the panel has no name for: its key, in words. */
+const labelOf = (key: string): string =>
+  FIELD_LABELS[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, first => first.toUpperCase());
+
+/**
+ * The text fields of a slide, in the order shown: title and subtitle, its
+ * layout's own, then any other text it holds.
+ */
+export const slideTextFields = (slide: SlideSpec): string[] => {
+  const held = slide as unknown as Record<string, unknown>;
+  const fields = ['title', 'subtitle', ...(LAYOUT_FIELDS[slide.type] ?? [])];
+  for (const [key, value] of Object.entries(held)) {
+    if (typeof value === 'string' && !NOT_A_FIELD.has(key) && !fields.includes(key)) {
+      fields.push(key);
+    }
+  }
+  return fields;
+};
+
+/** The fields a slide of its layout cannot do without. */
+const REQUIRED: Partial<Record<SlideType, string[]>> = {
+  title: ['title'],
+  section: ['title'],
+  statement: ['statement'],
+  artifact: ['title'],
+  image: ['src'],
+  screenshot: ['src'],
+  quote: ['quote'],
+  'feature-showcase': ['title', 'coreTitle'],
+  code: ['code'],
+  mermaid: ['diagram'],
+  component: ['component'],
+  closing: ['title'],
+};
 
 /** The slide with a string field set, or dropped when emptied and optional. */
 const withField = (slide: SlideSpec, key: string, value: string, required: boolean): SlideSpec => {
@@ -648,40 +716,35 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
     );
   }
   const held = slide as unknown as Record<string, unknown>;
-  const has = (key: string) => typeof held[key] === 'string';
-  const lines = LINE_FIELDS.filter(([key]) => ALWAYS.has(key) || has(key));
-  const texts = TEXT_FIELDS.filter(([key]) => has(key));
+  const required = new Set(REQUIRED[slide.type] ?? []);
   const items = Array.isArray(held.items) && held.items.every(item => typeof item === 'string') ? (held.items as string[]) : undefined;
   return (
     <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
         Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]}: what you type shows on the slide at once.
       </Text>
-      {lines.map(([key, label]) => (
-        <FormControl key={key}>
-          <FormControl.Label>{label}</FormControl.Label>
-          <TextInput
-            block
-            value={(held[key] as string | undefined) ?? ''}
-            onChange={event => onChange(withField(slide, key, event.target.value, !ALWAYS.has(key)))}
-            data-slide-field={key}
-          />
-        </FormControl>
-      ))}
-      {texts.map(([key, label]) => (
-        <FormControl key={key}>
-          <FormControl.Label>{label}</FormControl.Label>
-          <Textarea
-            block
-            rows={4}
-            resize="vertical"
-            value={held[key] as string}
-            onChange={event => onChange(withField(slide, key, event.target.value, true))}
-            data-slide-field={key}
-            sx={key === 'code' || key === 'diagram' ? { fontFamily: 'mono' } : undefined}
-          />
-        </FormControl>
-      ))}
+      {slideTextFields(slide).map(key => {
+        const value = typeof held[key] === 'string' ? (held[key] as string) : '';
+        const change = (text: string) => onChange(withField(slide, key, text, required.has(key)));
+        return (
+          <FormControl key={key} required={required.has(key)}>
+            <FormControl.Label>{labelOf(key)}</FormControl.Label>
+            {MULTILINE.has(key) ? (
+              <Textarea
+                block
+                rows={4}
+                resize="vertical"
+                value={value}
+                onChange={event => change(event.target.value)}
+                data-slide-field={key}
+                sx={key === 'code' || key === 'diagram' ? { fontFamily: 'mono' } : undefined}
+              />
+            ) : (
+              <TextInput block value={value} onChange={event => change(event.target.value)} data-slide-field={key} />
+            )}
+          </FormControl>
+        );
+      })}
       {items && (
         <FormControl>
           <FormControl.Label>Points</FormControl.Label>
