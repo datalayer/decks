@@ -125,13 +125,15 @@ describe('the list and the cards', () => {
     expect(icons).toHaveLength(2);
   });
 
-  it('shows each deck’s Octicon on its card, and its emoji before its title', () => {
+  it('shows each deck’s category as a label on its card, no Octicon, and its emoji before its title', () => {
     const host = mount(DecksView);
     const pitch = host.querySelector('[role="button"][aria-label="Pitch"]');
-    expect(pitch?.querySelector('[data-deck-icon="rocket"] svg')).not.toBeNull();
+    expect(pitch?.querySelector('[data-deck-card-category]')?.textContent).toBe('funding');
+    expect(pitch?.querySelector('[data-deck-icon]')).toBeNull();
     expect(pitch?.querySelector('[data-deck-card-emoji]')?.textContent).toBe('🚀');
     const plain = host.querySelector('[role="button"][aria-label="Plain"]');
-    expect(plain?.querySelector(`[data-deck-icon="${DEFAULT_DECK_ICON}"]`)).not.toBeNull();
+    expect(plain?.querySelector('[data-deck-card-category]')?.textContent).toBe('leads');
+    expect(plain?.querySelector('[data-deck-icon]')).toBeNull();
     expect(plain?.querySelector('[data-deck-card-emoji]')).toBeNull();
   });
 });

@@ -14,12 +14,11 @@
 
 import type { JSX, KeyboardEvent } from 'react';
 import { useEffect } from 'react';
-import { Button, Heading, Text } from '@primer/react';
+import { Button, Heading, Label, Text } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { PlusIcon } from '@primer/octicons-react';
 import { useContributions } from '@datalayer/reactor/react';
 import { DeckAccess } from '../DeckAccess';
-import { DEFAULT_DECK_ICON, DeckIcon } from '../DeckIcon';
 import { DeckView } from '../DeckView';
 import {
   deckAccessKey,
@@ -49,7 +48,7 @@ const useContributedDecks = (): void => {
   }, [contributed]);
 };
 
-/** One deck as a card: its icon and collection, emoji and title, subtitle and size; a press opens it. */
+/** One deck as a card: its category as a label, emoji and title, subtitle and size; a press opens it. */
 const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
   const id = deckId(entry);
   return (
@@ -75,11 +74,14 @@ const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
       minWidth={0}
       overflow="hidden"
     >
-      {/* The deck's Octicon over its collection; its emoji before its title. */}
-      <Box display="flex" alignItems="center" gap={2} sx={{ color: 'fg.muted' }}>
-        <DeckIcon icon={entry.spec.deck.icon ?? DEFAULT_DECK_ICON} size={20} />
-        <Text sx={{ fontSize: 0 }}>{entry.collection ?? '\u00a0'}</Text>
-      </Box>
+      {/* Its category (its collection, "funding") as a label; its emoji before its title. */}
+      {entry.collection ? (
+        <Box display="flex">
+          <Label variant="secondary" size="small" data-deck-card-category="">
+            {entry.collection}
+          </Label>
+        </Box>
+      ) : null}
       <Text sx={{ fontSize: 2, fontWeight: 'semibold' }}>
         {entry.spec.deck.emoji ? (
           <Text as="span" aria-hidden="true" data-deck-card-emoji="" sx={{ mr: 1 }}>
