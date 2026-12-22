@@ -28,6 +28,8 @@ export const DECKS_AGENT: PageAgentSpec = {
 - \`section\`: title
 - \`statement\`: statement, attribution?
 - \`bullets\`: title, items (strings; \`**bold**\` and \`\` \`code\` \`\` allowed), fragments?
+  \`numbered\` is the same, each point led by its number (steps in order); \`bullets-auto\` and \`numbered-auto\`
+  spread the points over the slide's height (a short list that should fill the slide).
 - \`two-columns\`: title, left, right; \`three-columns\`: title, columns.
   A column is \`{type: 'text', heading?, content}\` or \`{type: 'bullets', heading?, items}\`
 - \`metrics\`: title, metrics: [{value, label, detail?}]

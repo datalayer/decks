@@ -17,7 +17,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DeckThumbnails } from '../DeckThumbnails';
 import { DeckView } from '../DeckView';
-import { NewSlidePanel, SlidePanel, slideFromSpec, slideLists, slideTextFields } from '../DeckPanels';
+import { BLOCK_TYPE_LABELS, NewSlidePanel, SlidePanel, slideFromSpec, slideLists, slideTextFields, switchBlock } from '../DeckPanels';
+import { SLIDE_LAYOUT_LABELS } from '../slideLayouts';
 import {
   NEW_SLIDE_LAYOUTS,
   duplicateSlideAt,
@@ -299,7 +300,7 @@ describe('the panels', () => {
       }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'items', 'notes', 'spec']);
+    expect(fields).toEqual(['type', 'title', 'subtitle', 'items', 'notes', 'spec']);
     // Every field has a label.
     host.querySelectorAll<HTMLElement>('[data-slide-field]').forEach(field => {
       expect(host.querySelector(`label[for="${field.id}"]`)).not.toBeNull();
@@ -319,9 +320,84 @@ describe('the panels', () => {
       createElement(SlidePanel, { id: 'e', slide: quote, number: 1, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'quote', 'author', 'role', 'notes', 'spec']);
+    expect(fields).toEqual(['type', 'title', 'subtitle', 'quote', 'author', 'role', 'notes', 'spec']);
     type(host.querySelector('[data-slide-field="notes"]') as HTMLTextAreaElement, '');
     expect('notes' in changes[0]).toBe(false);
+  });
+
+  it('opens on the slide’s layout in a dropdown of every layout, and another one changes the slide at once', () => {
+    const changes: SlideSpec[] = [];
+    const bullets = { type: 'bullets', title: 'Plan', items: ['One', 'Two'], notes: 'n' } as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: bullets, number: 2, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    const layout = host.querySelector('select[data-slide-field="type"]') as HTMLSelectElement;
+    expect(layout.value).toBe('bullets');
+    expect(Array.from(layout.options).map(option => option.value)).toEqual([...SLIDE_TYPES]);
+    expect(Array.from(layout.options).map(option => option.textContent)).toContain(SLIDE_LAYOUT_LABELS['numbered-auto']);
+    act(() => {
+      layout.value = 'numbered';
+      layout.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(changes[0]).toMatchObject({ type: 'numbered', title: 'Plan', items: ['One', 'Two'], notes: 'n' });
+  });
+
+  it('says what a layout change lost, and puts the slide back', () => {
+    const changes: SlideSpec[] = [];
+    const image = { type: 'image', title: 'The room', src: 'https://example.com/room.png', notes: 'n' } as SlideSpec;
+    let shown: SlideSpec = image;
+    const Host = () => {
+      const [slide, setSlide] = useState<SlideSpec>(image);
+      shown = slide;
+      return createElement(SlidePanel, {
+        id: 'e',
+        slide,
+        number: 1,
+        onChange: (next: SlideSpec) => {
+          changes.push(next);
+          setSlide(next);
+        },
+        onClose: () => undefined,
+      });
+    };
+    const host = mount(createElement(Host));
+    const layout = host.querySelector('select[data-slide-field="type"]') as HTMLSelectElement;
+    act(() => {
+      layout.value = 'quote';
+      layout.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(shown.type).toBe('quote');
+    expect(host.querySelector('[data-slide-layout-lost]')?.textContent).toContain('did not come along');
+    act(() => (host.querySelector('[data-slide-layout-back]') as HTMLButtonElement).click());
+    expect(shown).toEqual(image);
+    expect(host.querySelector('[data-slide-layout-lost]')).toBeNull();
+  });
+
+  it('offers a block’s type from a dropdown, and carries what the block said to its new kind', () => {
+    const changes: SlideSpec[] = [];
+    const two = {
+      type: 'two-columns',
+      title: 'Before and after',
+      columns: [
+        { type: 'text', title: 'Before', content: 'Private chats' },
+        { type: 'text', title: 'After', content: 'One live session' },
+      ],
+      notes: 'n',
+    } as unknown as SlideSpec;
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: two, number: 2, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    const kind = host.querySelector('select[data-slide-cell="columns.1.type"]') as HTMLSelectElement;
+    expect(kind.value).toBe('text');
+    expect(Array.from(kind.options).map(option => option.textContent)).toEqual(Object.values(BLOCK_TYPE_LABELS));
+    expect(host.querySelector('input[data-slide-cell="columns.1.type"]')).toBeNull();
+    act(() => {
+      kind.value = 'bullets';
+      kind.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect((changes[0] as unknown as { columns: unknown[] }).columns[1]).toEqual({ type: 'bullets', items: ['One live session'], title: 'After' });
+    expect(switchBlock({ type: 'code', code: 'print(1)', caption: 'Hello' }, 'text')).toEqual({ type: 'text', content: 'print(1)' });
+    expect(switchBlock({ type: 'text', content: 'Revenue' }, 'metrics')).toEqual({ type: 'metrics', metrics: [{ value: '—', label: 'Revenue' }] });
   });
 
   it('shows the whole slide as its specification, and edits it', () => {
@@ -347,7 +423,7 @@ describe('the panels', () => {
       createElement(SlidePanel, { id: 'e', slide: closing, number: 10, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
     );
     const fields = Array.from(host.querySelectorAll('[data-slide-field]')).map(each => each.getAttribute('data-slide-field'));
-    expect(fields).toEqual(['title', 'subtitle', 'cta', 'ctaHref', 'contact', 'notes', 'spec']);
+    expect(fields).toEqual(['type', 'title', 'subtitle', 'cta', 'ctaHref', 'contact', 'notes', 'spec']);
     expect((host.querySelector('[data-slide-field="title"]') as HTMLInputElement).value).toBe('Your turn');
     type(host.querySelector('[data-slide-field="contact"]') as HTMLInputElement, 'hello@example.com');
     expect(changes[0]).toMatchObject({ contact: 'hello@example.com', title: 'Your turn' });

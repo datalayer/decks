@@ -31,11 +31,11 @@ import {
   type DeckAppearanceSource,
 } from './appearance';
 import { deckTemplates } from './templates';
-import { SLIDE_LAYOUT_LABELS, slideLayoutChoices, switchSlide } from './slideLayouts';
+import { SLIDE_LAYOUT_LABELS, slideLayoutChoices, slideLayouts, switchSlide } from './slideLayouts';
 import { NEW_SLIDE_LAYOUTS } from './slideOps';
 import { validateDeckSpec } from './validation';
 import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
-import type { DeckSpec, SlideSpec, SlideType } from './types';
+import type { BlockSpec, DeckSpec, SlideSpec, SlideType } from './types';
 
 /** A panel `DeckView` opens beside the deck. */
 export type DeckPanel = 'appearance' | 'template' | 'layout' | 'new-slide' | 'slide';
@@ -862,6 +862,59 @@ export const slideLists = (slide: SlideSpec): EditableList[] => {
   return lists;
 };
 
+/** Every kind of block a column or a stack holds, as the type field's dropdown offers them. */
+export const BLOCK_TYPE_LABELS: Record<BlockSpec['type'], string> = {
+  text: 'Text',
+  bullets: 'Bullets',
+  image: 'Image',
+  code: 'Code',
+  mermaid: 'Diagram',
+  metrics: 'Metrics',
+  component: 'Component',
+  stack: 'Stack',
+};
+
+const BLOCK_TYPES = Object.keys(BLOCK_TYPE_LABELS) as BlockSpec['type'][];
+
+/** The fields that belong to a block's kind: a row keeps its others (a column's title) through a change of type. */
+const BLOCK_FIELDS = new Set([
+  'content', 'items', 'icon', 'src', 'alt', 'caption', 'fit', 'code', 'language', 'lineNumbers', 'diagram', 'metrics', 'component', 'props', 'blocks',
+]);
+
+/**
+ * A block made another kind, what it said carried over: its text, code,
+ * diagram, picture address or component name becomes the new kind's own
+ * (a bullet, a metric's label…); what the new kind needs and the old had
+ * not gets a placeholder to write over.
+ */
+export const switchBlock = (block: Record<string, unknown>, to: BlockSpec['type']): Record<string, unknown> => {
+  const said = ['content', 'code', 'diagram', 'caption', 'src', 'component']
+    .map(key => block[key])
+    .find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? '';
+  const kept = Object.fromEntries(Object.entries(block).filter(([key]) => key !== 'type' && !BLOCK_FIELDS.has(key)));
+  const own = ((): Record<string, unknown> => {
+    switch (to) {
+      case 'text':
+        return { content: said || '…' };
+      case 'bullets':
+        return { items: [said || '…'] };
+      case 'image':
+        return { src: typeof block.src === 'string' ? block.src : '', ...(said && said !== block.src ? { alt: said } : {}) };
+      case 'code':
+        return { code: said || '…' };
+      case 'mermaid':
+        return { diagram: typeof block.diagram === 'string' ? block.diagram : 'flowchart LR\n  A --> B' };
+      case 'metrics':
+        return { metrics: [{ value: '—', label: said || '…' }] };
+      case 'component':
+        return { component: typeof block.component === 'string' ? block.component : '' };
+      case 'stack':
+        return { blocks: [{ type: 'text', content: said || '…' }] };
+    }
+  })();
+  return { type: to, ...own, ...kept };
+};
+
 /** A row's cell as typed: a number stays a number when it reads as one. */
 const cellValue = (before: unknown, text: string): string | number =>
   typeof before === 'number' && text.trim() !== '' && !Number.isNaN(Number(text)) ? Number(text) : text;
@@ -903,6 +956,28 @@ const ListField = ({
           {list.columns.map(column => (
             <FormControl key={column} sx={{ flex: 1, minWidth: 0 }}>
               <FormControl.Label visuallyHidden={position > 0}>{labelOf(column)}</FormControl.Label>
+              {column === 'type' && BLOCK_TYPES.includes(row.type as BlockSpec['type']) ? (
+                // A block's type is one of a closed set: a dropdown of them, never free text.
+                <Select
+                  block
+                  size="small"
+                  value={String(row.type)}
+                  onChange={event =>
+                    write(
+                      list.values.map((each, at) =>
+                        at === position ? switchBlock(each, event.target.value as BlockSpec['type']) : each,
+                      ),
+                    )
+                  }
+                  data-slide-cell={`${list.key}.${position}.${column}`}
+                >
+                  {BLOCK_TYPES.map(type => (
+                    <Select.Option key={type} value={type}>
+                      {BLOCK_TYPE_LABELS[type]}
+                    </Select.Option>
+                  ))}
+                </Select>
+              ) : (
               <TextInput
                 block
                 size="small"
@@ -916,6 +991,7 @@ const ListField = ({
                 }
                 data-slide-cell={`${list.key}.${position}.${column}`}
               />
+              )}
             </FormControl>
           ))}
           <IconButton
@@ -962,6 +1038,8 @@ type SlidePanelProps = {
  * as its specification (columns, metrics, a chart's data…), edited as JSON.
  */
 export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelProps): JSX.Element => {
+  // What the last change of layout from the dropdown could not carry over, until the slide changes again.
+  const [switched, setSwitched] = useState<{ from: SlideSpec; slide: SlideSpec; lost: string }>();
   if (!slide) {
     return (
       <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
@@ -976,6 +1054,46 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
         Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]} · live editing
       </Text>
+      {/* The slide's layout, the current one chosen: another one shows on the slide at once. */}
+      <FormControl>
+        <FormControl.Label>Layout</FormControl.Label>
+        <Select
+          block
+          value={slide.type}
+          onChange={event => {
+            const to = event.target.value as SlideType;
+            if (to === slide.type) {
+              return;
+            }
+            const next = switchSlide(slide, to);
+            setSwitched(next.lost ? { from: slide, slide: next.slide, lost: next.lost } : undefined);
+            onChange(next.slide);
+          }}
+          data-slide-field="type"
+        >
+          {slideLayouts().map(({ type, label }) => (
+            <Select.Option key={type} value={type}>
+              {label}
+            </Select.Option>
+          ))}
+        </Select>
+        {switched && switched.slide === slide && (
+          <Flash variant="warning" sx={{ fontSize: 1, mt: 1 }} data-slide-layout-lost="">
+            <Text as="p" sx={{ m: 0 }}>Some of it did not come along: {switched.lost}</Text>
+            <Button
+              size="small"
+              sx={{ mt: 2 }}
+              onClick={() => {
+                setSwitched(undefined);
+                onChange(switched.from);
+              }}
+              data-slide-layout-back=""
+            >
+              Put it back
+            </Button>
+          </Flash>
+        )}
+      </FormControl>
       {slideTextFields(slide).map(key => {
         const value = typeof held[key] === 'string' ? (held[key] as string) : '';
         const change = (text: string) => onChange(withField(slide, key, text, required.has(key)));
