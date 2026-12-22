@@ -70,11 +70,23 @@ def _columns_of(slide: dict[str, Any]) -> list[Any]:
     return [side for side in (slide.get("left"), slide.get("right")) if side]
 
 
+def shape_issue(data: Any) -> DeckIssue | None:
+    """What makes a value no deck at all — not a mapping with a ``deck`` and a list of ``slides`` — or ``None``.
+
+    The least a store keeps: what the slides say is the interface's to judge,
+    and a deck being written may be unfinished.
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("deck"), dict) or not isinstance(data.get("slides"), list):
+        return DeckIssue("deck", 'A deck is `{ "deck": { "title": … }, "slides": [ … ] }`.')
+    return None
+
+
 def validate_deck(data: Any) -> list[DeckIssue]:
     """Everything wrong with a deck, rather than the first thing; ``[]`` when it is sound."""
     rules = deck_rules()
-    if not isinstance(data, dict) or not isinstance(data.get("deck"), dict) or not isinstance(data.get("slides"), list):
-        return [DeckIssue("deck", 'A deck is `{ "deck": { "title": … }, "slides": [ … ] }`.')]
+    shape = shape_issue(data)
+    if shape is not None:
+        return [shape]
 
     malformed = [
         DeckIssue(f"slides[{index}]", "A slide is an object with a `type`.")

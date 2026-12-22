@@ -21,7 +21,9 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
     client = TestClient(app)
     created = client.post(
         "/decks",
-        json={"collection": "t", "slug": "one", "spec": {"deck": {"title": "One"}, "slides": []}},
+        params={"collection": "t", "slug": "one"},
+        content="deck:\n  title: One\nslides: []\n",
+        headers={"content-type": "application/yaml"},
     )
     assert created.status_code == 201
     assert (tmp_path / "t" / "one.yaml").is_file()

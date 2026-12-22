@@ -50,6 +50,8 @@ from typing import Any, Iterator
 
 import yaml
 
+from .validation import shape_issue
+
 #: Where decks are kept when nothing says otherwise.
 DEFAULT_DECKS_DIR = Path(os.environ.get("DATALAYER_DECKS_DIR", "~/.datalayer/decks")).expanduser()
 
@@ -153,6 +155,29 @@ def directory_lock(directory: Path, timeout: float = LOCK_TIMEOUT) -> Iterator[N
 def dump_deck(spec: dict[str, Any]) -> str:
     """A deck as the store writes it: YAML, its keys in their order, its text as written."""
     return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=1000)
+
+
+class InvalidDeck(ValueError):
+    """Text that is not a deck: not YAML, or not a ``deck`` with a list of ``slides``. The message says why."""
+
+
+def load_deck(raw: bytes | str) -> dict[str, Any]:
+    """A deck sent as YAML, read and checked to be a deck; ``InvalidDeck`` says why not."""
+    try:
+        text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+    except UnicodeDecodeError as error:
+        raise InvalidDeck(f"A deck is UTF-8 text: {error}.") from error
+    try:
+        spec = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        mark = getattr(error, "problem_mark", None)
+        where = f" (line {mark.line + 1}, column {mark.column + 1})" if mark is not None else ""
+        problem = getattr(error, "problem", None) or str(error)
+        raise InvalidDeck(f"Not YAML{where}: {problem}.") from error
+    issue = shape_issue(spec)
+    if issue is not None:
+        raise InvalidDeck(issue.message)
+    return spec
 
 
 def _address_of(directory: Path, path: Path) -> tuple[str, str] | None:

@@ -24,6 +24,7 @@
 
 import starterDeck from './starterDeck.json';
 import { useSyncExternalStore } from 'react';
+import { stringify as stringifyYaml } from 'yaml';
 import type { OpenArtifactRequest } from '@datalayer/reactor';
 import {
   deckById,
@@ -414,16 +415,25 @@ const assertSpec = (spec: unknown): DeckSpec => {
   return candidate;
 };
 
+/** What a deck is sent to the decks server as: YAML, the way it is stored. */
+export const DECK_CONTENT_TYPE = 'application/yaml';
+
+/** A deck's address as the write routes take it: `?collection=…&slug=…`. */
+const addressQuery = (collection: string | undefined, slug: string): string =>
+  `?${new URLSearchParams({ collection: collection ?? '', slug })}`;
+
 /**
  * Save through the API when the plugin was given one; report, never throw.
  *
- * The catalog is already updated by the time this runs, so a backend that is
- * down costs a message in the list rather than the deck on screen.
+ * A deck is sent as YAML (`Content-Type: application/yaml`), its address in
+ * the query; a delete sends nothing. The catalog is already updated by the
+ * time this runs, so a backend that is down costs a message in the list
+ * rather than the deck on screen.
  */
 const persist = async (
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
-  body: unknown,
+  spec: DeckSpec | undefined,
   failure: string,
 ): Promise<void> => {
   const base = state.backendUrl;
@@ -434,8 +444,8 @@ const persist = async (
   try {
     const response = await fetch(`${base}${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: spec === undefined ? undefined : { 'content-type': DECK_CONTENT_TYPE },
+      body: spec === undefined ? undefined : stringifyYaml(spec),
     });
     if (!response.ok) {
       throw new Error(await refusalOf(response));
@@ -503,8 +513,8 @@ export const addDeck = async (
   }
   await persist(
     'POST',
-    '/decks',
-    { collection: entry.collection ?? '', slug, spec },
+    `/decks${addressQuery(entry.collection, slug)}`,
+    spec,
     'The deck is open but was not saved',
   );
   return { entry, issues: validateDeck(spec) };
@@ -551,8 +561,8 @@ export const replaceDeck = async (
   } else {
     await persist(
       'PUT',
-      `/decks/${id}`,
-      { collection: entry.collection ?? '', slug: entry.slug, spec },
+      `/decks/${id}${addressQuery(entry.collection, entry.slug)}`,
+      spec,
       'The change is on screen but was not saved',
     );
   }

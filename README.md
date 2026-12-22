@@ -66,6 +66,29 @@ header wears. The button at the header's left edge hides the sidebar, so an
 open deck takes the whole width; the browser remembers the choice. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
 decks are stored (`~/.datalayer/decks` otherwise).
 
+### The decks API
+
+A deck travels as YAML, the way it is kept:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /decks` | — | the decks, as JSON records (`id`, `collection`, `slug`, `spec`) |
+| `GET /decks/{id}` | — | one record, as JSON; 404 when there is none |
+| `POST /decks?collection=…&slug=…` | the spec, as YAML | 201, the record |
+| `PUT /decks/{id}[?collection=…&slug=…]` | the spec, as YAML | the record; a `collection` or `slug` other than the deck's own moves it |
+| `DELETE /decks/{id}` | — | 204 |
+
+A write is sent with `Content-Type: application/yaml` (`application/x-yaml`
+and `text/yaml` are taken too); any other type — JSON included — is refused
+with 415, and YAML that is not a deck (a `deck` mapping and a list of
+`slides`) with 400 saying why. What the slides say is the interface's to
+judge: a deck being written may be unfinished.
+
+```bash
+curl -X POST 'http://127.0.0.1:8797/decks?collection=talks&slug=q2' \
+  -H 'Content-Type: application/yaml' --data-binary @q2.yaml
+```
+
 ### How decks are kept
 
 Each deck is one YAML file: `<collection>/<slug>.yaml`, or `<slug>.yaml`. A

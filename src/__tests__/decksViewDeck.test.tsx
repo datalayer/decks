@@ -12,6 +12,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { DecksView } from '../plugin/DecksView';
 import { configureDeckControls, configureDecksBackend, openDeck, replaceDeck, resetDecksState } from '../plugin/store';
 import { DECK_CONTROLS } from '../deckControls';
@@ -147,9 +148,10 @@ describe('Save, beside the open deck’s title', () => {
     });
     expect(save(host)?.textContent).toBe('Saved');
     const [url, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
-    expect(url).toBe('http://backend/decks/tests/first');
+    expect(url).toBe('http://backend/decks/tests/first?collection=tests&slug=first');
     expect(init.method).toBe('PUT');
-    expect(JSON.parse(init.body as string).spec.deck.title).toBe('First, again');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/yaml');
+    expect(parseYaml(init.body as string).deck.title).toBe('First, again');
   });
 
   it('is not shown with no server to save to, nor to a reader', async () => {
