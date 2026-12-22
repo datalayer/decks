@@ -35,7 +35,7 @@ export type DeckIssue = {
  * component is registered — and for the specs that arrive as plain data rather
  * than as a checked literal.
  */
-const REQUIRED: Partial<Record<SlideSpec['type'], string[]>> = {
+export const REQUIRED: Partial<Record<SlideSpec['type'], string[]>> = {
   title: ['title'],
   section: ['title'],
   statement: ['statement'],

@@ -2,7 +2,7 @@
 #
 # Datalayer License
 
-"""Where decks live on disk: one JSON file per deck, in one directory.
+"""Where decks live on disk: one YAML file per deck, in one directory.
 
 A deck is data, so its storage is the plainest thing that holds data: a file
 named after the deck, in a directory the operator can back up, version and
@@ -10,24 +10,162 @@ read with ``cat``. No database, because a presentation does not need one and
 a dependency it does not need is one more thing to install before the first
 slide is on screen.
 
-Addresses follow the frontend's: a deck of a family is ``family/slug.json``,
-a standalone one ``slug.json``. The id the API speaks is the address without
+Addresses follow the frontend's: a deck of a family is ``family/slug.yaml``,
+a standalone one ``slug.yaml``. The id the API speaks is the address without
 the extension.
+
+YAML, because a deck is written and read by people as much as by programs:
+the same format the CLI loads (``datalayer decks server talk.yaml``) and the
+interface exports. A deck stored as JSON by an earlier version is not read
+here; ``datalayer decks repair`` turns it into YAML (``repair.py``).
+
+Writes are serialised: every write takes the store's lock (``.decks.lock`` in
+its directory, an OS file lock, so two processes on one folder wait for each
+other too). The wait is bounded (`LOCK_TIMEOUT`), so nothing can wait forever
+on a lock: a write that cannot have it fails with `StoreBusy`. The lock is
+reentrant within a thread, so a write made while holding it (a rename's put
+then delete, a repair) does not lock itself out. Reads take no lock: a deck is
+written beside and renamed over, so a reader never sees half of one.
+
+Saving keeps backups: before a deck is replaced, the version being replaced
+is copied to ``.backups/<collection or ->/<slug>/<UTC time>.yaml`` when its
+last backup is a minute old or more (`BACKUP_EVERY`), and before a deck is
+deleted it is always copied there. The newest `BACKUP_KEEP` of a deck are
+kept. ``.``-names are never deck addresses, so neither the lock nor the
+backups can be taken for a deck.
 """
 
 from __future__ import annotations
 
-import json
 import os
+import shutil
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+import yaml
 
 #: Where decks are kept when nothing says otherwise.
 DEFAULT_DECKS_DIR = Path(os.environ.get("DATALAYER_DECKS_DIR", "~/.datalayer/decks")).expanduser()
 
 _SEGMENT = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+
+
+#: The extension a stored deck has.
+DECK_SUFFIX = ".yaml"
+
+#: The store's lock file, in its directory.
+LOCK_NAME = ".decks.lock"
+#: How long a write waits for the lock before it gives up (seconds).
+LOCK_TIMEOUT = 10.0
+#: Where backups go, in the store's directory; never a deck address.
+BACKUP_DIR = ".backups"
+#: The least time between two backups of one deck (seconds).
+BACKUP_EVERY = 60.0
+#: How many backups of one deck are kept, the newest.
+BACKUP_KEEP = 200
+
+
+class StoreBusy(TimeoutError):
+    """The store's lock was not had in time: another write holds it."""
+
+
+try:  # POSIX
+    import fcntl
+
+    def _try_lock(handle: Any) -> bool:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            return False
+
+    def _unlock(handle: Any) -> None:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+except ImportError:  # Windows
+    import msvcrt
+
+    def _try_lock(handle: Any) -> bool:
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+
+    def _unlock(handle: Any) -> None:
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+#: Per lock file: the thread holding it, how deep, and the open handle.
+_HELD: dict[Path, tuple[int, int, Any]] = {}
+_HELD_GUARD = threading.Lock()
+
+
+@contextmanager
+def directory_lock(directory: Path, timeout: float = LOCK_TIMEOUT) -> Iterator[None]:
+    """The lock of a folder of decks: exclusive, reentrant in a thread, bounded wait."""
+    directory.mkdir(parents=True, exist_ok=True)
+    path = (directory / LOCK_NAME).resolve()
+    me = threading.get_ident()
+    with _HELD_GUARD:
+        held = _HELD.get(path)
+        if held is not None and held[0] == me:
+            _HELD[path] = (me, held[1] + 1, held[2])
+            reentered = True
+        else:
+            reentered = False
+    if reentered:
+        try:
+            yield
+        finally:
+            with _HELD_GUARD:
+                owner, depth, handle = _HELD[path]
+                _HELD[path] = (owner, depth - 1, handle)
+        return
+    handle = open(path, "a+")  # noqa: SIM115 - held until released below
+    deadline = time.monotonic() + timeout
+    while not _try_lock(handle):
+        if time.monotonic() >= deadline:
+            handle.close()
+            raise StoreBusy(f"The decks in {directory} are being written by another process; try again.")
+        time.sleep(0.02)
+    with _HELD_GUARD:
+        _HELD[path] = (me, 1, handle)
+    try:
+        yield
+    finally:
+        with _HELD_GUARD:
+            del _HELD[path]
+        try:
+            _unlock(handle)
+        finally:
+            handle.close()
+
+
+def dump_deck(spec: dict[str, Any]) -> str:
+    """A deck as the store writes it: YAML, its keys in their order, its text as written."""
+    return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=1000)
+
+
+def _address_of(directory: Path, path: Path) -> tuple[str, str] | None:
+    """``(collection, slug)`` of a file in the store, ``None`` deeper than an address can say."""
+    parts = path.relative_to(directory).with_suffix("").parts
+    if len(parts) > 2:
+        return None
+    return (parts[0], parts[1]) if len(parts) == 2 else ("", parts[0])
+
+
+def _in_hidden_folder(directory: Path, path: Path) -> bool:
+    """Under a ``.``-folder of the store (its backups): not a deck."""
+    return any(part.startswith(".") for part in path.relative_to(directory).parts[:-1])
 
 
 class DeckNotFound(KeyError):
@@ -80,22 +218,26 @@ class DeckStore:
 
     def _path(self, identifier: str) -> Path:
         collection, slug = split_id(identifier)
-        return self.directory / collection / f"{slug}.json" if collection else self.directory / f"{slug}.json"
+        name = f"{slug}{DECK_SUFFIX}"
+        return self.directory / collection / name if collection else self.directory / name
 
     def list(self) -> list[DeckRecord]:
         if not self.directory.is_dir():
             return []
         records: list[DeckRecord] = []
-        for path in sorted(self.directory.rglob("*.json")):
-            relative = path.relative_to(self.directory).with_suffix("")
-            parts = relative.parts
-            if len(parts) > 2:
+        for path in sorted(self.directory.rglob(f"*{DECK_SUFFIX}")):
+            if _in_hidden_folder(self.directory, path):
+                continue  # the backups, never decks
+            address = _address_of(self.directory, path)
+            if address is None:
                 continue  # deeper than an address can say; not ours
-            collection, slug = (parts[0], parts[1]) if len(parts) == 2 else ("", parts[0])
+            collection, slug = address
             try:
-                spec = json.loads(path.read_text())
-            except json.JSONDecodeError:
-                continue  # a half-written file is not a deck yet
+                spec = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except yaml.YAMLError:
+                continue  # not readable as a deck: `datalayer decks repair` says why
+            if not isinstance(spec, dict):
+                continue
             records.append(DeckRecord(deck_id(collection, slug), collection, slug, spec))
         return records
 
@@ -104,21 +246,66 @@ class DeckStore:
         if not path.is_file():
             raise DeckNotFound(identifier)
         collection, slug = split_id(identifier)
-        return DeckRecord(deck_id(collection, slug), collection, slug, json.loads(path.read_text()))
+        return DeckRecord(deck_id(collection, slug), collection, slug, yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        """The store's write lock, for several writes that are one change (a rename)."""
+        with directory_lock(self.directory):
+            yield
+
+    def _backup_folder(self, identifier: str) -> Path:
+        collection, slug = split_id(identifier)
+        return self.directory / BACKUP_DIR / (collection or "-") / slug
+
+    def backups(self, identifier: str) -> list[Path]:
+        """A deck's backups, oldest first."""
+        folder = self._backup_folder(identifier)
+        return sorted(folder.glob(f"*{DECK_SUFFIX}")) if folder.is_dir() else []
+
+    def _backup(self, identifier: str, path: Path, *, always: bool) -> None:
+        """Copy the deck about to be replaced or deleted, at most once a minute unless `always`."""
+        if not path.is_file():
+            return
+        existing = self.backups(identifier)
+        if not always and existing and time.time() - existing[-1].stat().st_mtime < BACKUP_EVERY:
+            return
+        folder = self._backup_folder(identifier)
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        shutil.copy2(path, folder / f"{stamp}{DECK_SUFFIX}")
+        # copy2 keeps the deck's time; the backup's own time says when it was taken.
+        os.utime(folder / f"{stamp}{DECK_SUFFIX}")
+        for old in self.backups(identifier)[:-BACKUP_KEEP]:
+            old.unlink()
 
     def put(self, collection: str, slug: str, spec: dict[str, Any]) -> DeckRecord:
         identifier = deck_id(collection, slug)
         path = self._path(identifier)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Written beside and renamed over: a reader listing the directory never
-        # sees half a deck, and a crash mid-write leaves the old one intact.
-        temporary = path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n")
-        temporary.replace(path)
+        with self.locked():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._backup(identifier, path, always=False)
+            # Written beside and renamed over: a reader listing the directory never
+            # sees half a deck, and a crash mid-write leaves the old one intact.
+            temporary = path.with_suffix(f"{DECK_SUFFIX}.tmp")
+            temporary.write_text(dump_deck(spec), encoding="utf-8")
+            temporary.replace(path)
         return DeckRecord(identifier, collection, slug, spec)
 
     def delete(self, identifier: str) -> None:
         path = self._path(identifier)
-        if not path.is_file():
-            raise DeckNotFound(identifier)
-        path.unlink()
+        with self.locked():
+            if not path.is_file():
+                raise DeckNotFound(identifier)
+            self._backup(identifier, path, always=True)
+            path.unlink()
+
+    def json_decks(self) -> list[Path]:
+        """Decks an earlier version stored as JSON: ``datalayer decks repair`` makes them YAML."""
+        if not self.directory.is_dir():
+            return []
+        return [
+            path
+            for path in sorted(self.directory.rglob("*.json"))
+            if not _in_hidden_folder(self.directory, path) and _address_of(self.directory, path) is not None
+        ]

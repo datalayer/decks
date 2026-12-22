@@ -33,6 +33,7 @@ export * from './slideOps';
 export * from './textEdit';
 export * from './EditableText';
 export * from './editor';
+export * from './DeckSaveFailure';
 export * from './printStash';
 export * from './DeckPlayback';
 export * from './narration';

@@ -438,12 +438,35 @@ const persist = async (
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      throw new Error(await refusalOf(response));
     }
     set({ error: undefined, saving: 'saved' });
   } catch (error) {
-    set({ error: `${failure}: ${String(error)}`, saving: 'failed' });
+    set({ error: `${failure}: ${saveFailureOf(error)}`, saving: 'failed' });
   }
+};
+
+/** What the decks server said when it refused a write: its `detail`, else its status. */
+export const refusalOf = async (response: Response): Promise<string> => {
+  let detail = '';
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    detail = typeof body?.detail === 'string' ? body.detail : '';
+  } catch {
+    // Not JSON: the status says it.
+  }
+  if (response.status === 503) {
+    return detail || 'the decks server is busy with another write; try again.';
+  }
+  return detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`;
+};
+
+/** A save's failure in words: the server's refusal, or that it could not be reached. */
+export const saveFailureOf = (error: unknown): string => {
+  if (error instanceof TypeError) {
+    return 'the decks server cannot be reached.';
+  }
+  return error instanceof Error ? error.message : String(error);
 };
 
 /**

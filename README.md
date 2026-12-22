@@ -36,6 +36,7 @@ datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf
 datalayer decks collage my-deck.yaml  # every slide on one page: my-deck-collage.png and .pdf
 datalayer decks pptx my-deck.yaml  # one picture a slide, with its notes: my-deck.pptx
 datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.yaml
+datalayer decks repair             # JSON decks made YAML, every deck checked
 ```
 
 `pdf` serves the deck on a free local port, opens its print view in headless
@@ -56,13 +57,51 @@ chromium` for `pptx`).
 Installing the package adds a `decks` group to the Datalayer CLI — `server`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
 group; `decks` is the same group on its own. `server` runs the decks
-API (`/decks`, JSON specs on disk) and the interface built from
+API (`/decks`, YAML specs on disk) and the interface built from
 [`app/`](app/) from one origin. The interface is a Reactor shell: the decks
 plugin in the sidebar and main slots, the plugins manager, the command
 palette, and — at the header's right edge — the appearance menu of
 `@datalayer/primer-addons`, the color mode and theme chooser the Datalayer
 header wears. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
 decks are stored (`~/.datalayer/decks` otherwise).
+
+### How decks are kept
+
+Each deck is one YAML file: `<collection>/<slug>.yaml`, or `<slug>.yaml`. A
+save is written beside the deck and renamed over it, so a reader never sees
+half a deck and a crash leaves the old one whole.
+
+- **One write at a time.** Every save, rename and delete takes the folder's
+  lock (`.decks.lock`, an OS file lock, so two processes on one folder wait
+  for each other). A write waits at most 10 seconds for it, and so can never
+  hang: past that the save fails, and the interface says so (the server
+  answers 503 with *try again*).
+- **Backups.** Before a deck is replaced, the version being replaced is
+  copied to `.backups/<collection or ->/<slug>/<UTC time>.yaml`, at most once
+  a minute per deck; before a deck is deleted it is always copied there. The
+  newest 200 backups of a deck are kept. To bring one back, copy it over the
+  deck's file.
+- **A save that fails** slides a panel in, with the reason and *Try again*;
+  the change stays on screen.
+
+### `datalayer decks repair`
+
+Decks saved by an earlier version are JSON, and are not listed until they are
+repaired (`server` says how many there are). `repair [FOLDER]` (the store's
+folder by default) does two passes, leaving `.backups` alone:
+
+1. Each JSON deck is converted to YAML beside it, read back to prove it is the
+   same deck, and only then is the JSON removed. A JSON file that cannot be
+   read stops the repair at once with the file, the line, the column and the
+   error; what was converted before it stays converted, nothing after it is
+   touched. A JSON deck whose `.yaml` twin already holds another deck stops it
+   too.
+2. Every YAML deck is parsed (a malformed one is reported with its line and
+   column) and checked the way the interface checks a deck: its slide types,
+   template, icon, emoji, required fields and limits. Every issue of every
+   file is printed.
+
+It exits 0 when every deck is sound, 1 otherwise.
 
 A YAML file passed to `server` is loaded into a temporary store and opened at
 its deck URL, so trying a file does not alter the user's normal deck catalog.

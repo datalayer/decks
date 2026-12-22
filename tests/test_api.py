@@ -25,7 +25,7 @@ def test_a_deck_round_trips(tmp_path: Path) -> None:
     created = api.post("/decks", json={"collection": "talks", "slug": "hello", "spec": SPEC})
     assert created.status_code == 201
     assert created.json()["id"] == "talks/hello"
-    assert (tmp_path / "talks" / "hello.json").is_file()
+    assert (tmp_path / "talks" / "hello.yaml").is_file()
 
     assert [d["id"] for d in api.get("/decks").json()] == ["talks/hello"]
     assert api.get("/decks/talks/hello").json()["spec"] == SPEC
@@ -41,7 +41,7 @@ def test_a_deck_round_trips(tmp_path: Path) -> None:
 def test_a_standalone_deck_has_a_flat_address(tmp_path: Path) -> None:
     api = client(tmp_path)
     api.post("/decks", json={"slug": "investors", "spec": SPEC})
-    assert (tmp_path / "investors.json").is_file()
+    assert (tmp_path / "investors.yaml").is_file()
     assert api.get("/decks/investors").json()["collection"] == ""
 
 
@@ -50,7 +50,7 @@ def test_ids_cannot_leave_the_directory(tmp_path: Path) -> None:
     assert api.get("/decks/../etc/passwd").status_code in (400, 404)
     assert api.post("/decks", json={"slug": "../escape", "spec": SPEC}).status_code == 400
     assert api.post("/decks", json={"collection": "a/b", "slug": "x", "spec": SPEC}).status_code == 400
-    assert not (tmp_path.parent / "escape.json").exists()
+    assert not (tmp_path.parent / "escape.yaml").exists()
 
 
 def test_the_reactor_lists_the_decks_plugin(tmp_path: Path) -> None:
@@ -67,8 +67,8 @@ def test_a_put_to_another_address_moves_the_deck(tmp_path: Path) -> None:
         json={"collection": "archive", "slug": "new", "spec": {"deck": {"title": "T, renamed"}, "slides": []}},
     )
     assert moved.status_code == 200 and moved.json()["id"] == "archive/new"
-    assert not (tmp_path / "talks" / "old.json").exists()
-    assert (tmp_path / "archive" / "new.json").is_file()
+    assert not (tmp_path / "talks" / "old.yaml").exists()
+    assert (tmp_path / "archive" / "new.yaml").is_file()
     assert client.get("/decks/talks/old").status_code == 404
     assert [d["id"] for d in client.get("/decks").json()] == ["archive/new"]
 

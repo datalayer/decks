@@ -276,11 +276,13 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
         spec = _spec_of(arguments)
         collection = _text_of(arguments.get("collection")) or existing.collection
         slug = _text_of(arguments.get("slug")) or existing.slug
-        record = store.put(collection, slug, spec)
         # A new address is a move, not a copy: the deck was at one id and is
         # now at another, and leaving the old one behind would list twice.
-        if record.id != existing.id:
-            store.delete(existing.id)
+        # One change under one lock.
+        with store.locked():
+            record = store.put(collection, slug, spec)
+            if record.id != existing.id:
+                store.delete(existing.id)
         return deck_written(record)
 
     def update_slide(argument: Any = None) -> dict[str, Any]:

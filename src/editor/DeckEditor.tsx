@@ -32,6 +32,7 @@
  * @module editor/DeckEditor
  */
 
+import { DeckSaveFailure } from '../DeckSaveFailure';
 import type { ComponentType, JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Button, Flash, IconButton, SegmentedControl, Spinner, Text, Textarea } from '@primer/react';
@@ -550,6 +551,13 @@ const HeldDeckEditor = ({
           >
             {notice?.message}
           </Text>
+        )}
+        {/* A save that failed, said in a panel too, with a way to try again. */}
+        {!onNotice && (
+          <DeckSaveFailure
+            error={notice?.variant === 'error' ? notice.message : undefined}
+            onRetry={() => void save().catch(() => undefined)}
+          />
         )}
         {saveButton}
         {actions}

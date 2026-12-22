@@ -17,6 +17,7 @@ same group.
     datalayer decks pptx talk.yaml   # one picture a slide, with its notes: talk.pptx
     datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.yaml
     datalayer decks ls             # what the store holds
+    datalayer decks repair         # JSON decks made YAML, every deck checked
     datalayer decks show <id>
     datalayer decks delete <id>
 """
@@ -208,6 +209,13 @@ def server(
         # Before the host listens: a sandbox that cannot start ends the command.
         with _serving_sandbox(host) as sandbox:
             application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox)
+            unrepaired = DeckStore(selected_dir).json_decks()
+            if unrepaired:
+                typer.secho(
+                    f"{len(unrepaired)} deck(s) stored as JSON are not listed: `datalayer decks repair` makes them YAML.",
+                    fg=typer.colors.YELLOW,
+                    err=True,
+                )
             typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
             if open_browser and ui:
                 # Best effort, and only once the server is about to listen. A headless
@@ -488,6 +496,50 @@ def list_decks(
         slides = len(record.spec.get("slides", []))
         table.add_row(record.id, str(slides), title, str(store._path(record.id)))
     Console().print(table)
+
+
+@app.command()
+def repair(
+    folder: Optional[Path] = typer.Argument(
+        None, help="The folder of decks (else --decks-dir, else $DATALAYER_DECKS_DIR, else ~/.datalayer/decks)."
+    ),
+    decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
+) -> None:
+    """Make every deck of a folder YAML, and check each one.
+
+    Each JSON deck is converted to YAML (read back to prove it is the same
+    deck) and its JSON removed. A JSON file that cannot be read stops the
+    repair, with where and why. Then every YAML deck is parsed and checked as
+    the interface checks a deck, and each issue is printed.
+    """
+    from datalayer_decks.repair import repair as run_repair
+
+    directory = (folder or _store(decks_dir).directory).expanduser()
+    if not directory.is_dir():
+        typer.secho(f"{directory} is not a folder.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Repairing the decks in {directory}")
+    report = run_repair(directory, say=typer.echo)
+    if report.stopped is not None:
+        typer.secho(f"Stopped at {report.stopped.path}:", fg=typer.colors.RED, err=True)
+        for line in report.stopped.issues:
+            typer.secho(f"  {line}", fg=typer.colors.RED, err=True)
+        typer.secho(
+            f"{len(report.converted)} deck(s) converted before it; nothing after it was touched. "
+            "Fix that file (or move it away), then repair again.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    for problem in report.problems:
+        typer.secho(f"{problem.path.relative_to(directory)}:", fg=typer.colors.RED, err=True)
+        for line in problem.issues:
+            typer.secho(f"  {line}", err=True)
+    sound = len(report.checked) - len(report.problems)
+    summary = f"{len(report.converted)} converted from JSON, {len(report.checked)} checked, {sound} sound"
+    if report.problems:
+        typer.secho(f"{summary}, {len(report.problems)} with issues.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.secho(f"{summary}.", fg=typer.colors.GREEN)
 
 
 def _with_title(value: Any, title: str) -> Any:

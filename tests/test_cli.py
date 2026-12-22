@@ -58,7 +58,7 @@ def test_list_show_delete(tmp_path: Path) -> None:
     assert listed.exit_code == 0, listed.output
     row = next(line for line in listed.output.splitlines() if "talks/hello" in line)
     assert row.split()[:3] == ["talks/hello", "1", "Hello"]
-    assert "Location" in listed.output and str(tmp_path / "talks" / "hello.json") in row
+    assert "Location" in listed.output and str(tmp_path / "talks" / "hello.yaml") in row
     as_json = runner.invoke(app, ["ls", "--decks-dir", str(tmp_path), "--json"])
     assert json.loads(as_json.output)[0]["id"] == "talks/hello"
     shown = runner.invoke(app, ["show", "talks/hello", "--decks-dir", str(tmp_path)])
@@ -176,7 +176,7 @@ def test_collage_fills_the_smallest_square_unless_told() -> None:
 def test_new_stores_the_starter_deck_new_deck_makes(tmp_path: Path) -> None:
     made = runner.invoke(app, ["new", "talks/q3-review", "--decks-dir", str(tmp_path)])
     assert made.exit_code == 0, made.output
-    assert str(tmp_path / "talks" / "q3-review.json") in made.output.replace("\n", "")
+    assert str(tmp_path / "talks" / "q3-review.yaml") in made.output.replace("\n", "")
     spec = DeckStore(tmp_path).get("talks/q3-review").spec
     assert spec["deck"]["title"] == "Q3 review"
     # The deck New deck makes in the interface: its tour, the title said, notes on every slide.

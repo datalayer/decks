@@ -16,6 +16,7 @@ import type { JSX, KeyboardEvent } from 'react';
 import { useEffect } from 'react';
 import { Button, Heading, Label, Text } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
+import { DeckSaveFailure } from '../DeckSaveFailure';
 import { CheckIcon, PlusIcon } from '@primer/octicons-react';
 import { useContributions } from '@datalayer/reactor/react';
 import { DeckAccess } from '../DeckAccess';
@@ -128,7 +129,7 @@ export const DeckSave = ({ saving, error }: { saving?: 'saving' | 'saved' | 'fai
       >
         {saving === 'saving' ? 'Saving…' : failed ? 'Save' : 'Saved'}
       </Button>
-      {failed && error ? <Text sx={{ color: 'danger.fg', fontSize: 0 }}>{error}</Text> : null}
+      <DeckSaveFailure error={failed ? error : undefined} onRetry={() => void saveOpenDeck()} />
     </Box>
   );
 };

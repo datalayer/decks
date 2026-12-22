@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .storage import DeckNotFound, DeckStore, InvalidDeckId
+from .storage import DeckNotFound, DeckStore, InvalidDeckId, StoreBusy
 
 
 class DeckPayload(BaseModel):
@@ -71,6 +71,8 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
             return store.get(identifier).to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 
@@ -80,6 +82,8 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
             return store.put(payload.collection, payload.slug, payload.spec).to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
 
     @router.put("/{identifier:path}")
     def replace_deck(identifier: str, payload: DeckPayload) -> dict[str, Any]:
@@ -90,13 +94,17 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
         failure on the way leaves the deck where it was rather than nowhere.
         """
         try:
-            store.get(identifier)
-            record = store.put(payload.collection, payload.slug, payload.spec)
-            if record.id != identifier:
-                store.delete(identifier)
+            # One change under one lock: no other write lands between the two.
+            with store.locked():
+                store.get(identifier)
+                record = store.put(payload.collection, payload.slug, payload.spec)
+                if record.id != identifier:
+                    store.delete(identifier)
             return record.to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 
@@ -106,6 +114,8 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
             store.delete(identifier)
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 
