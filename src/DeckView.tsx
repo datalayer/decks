@@ -376,9 +376,10 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 /** A floating panel's width, as its column's beside the deck. */
 const PANEL_WIDTH = 320;
 type PanelPlace = { x: number; y: number };
-const PANEL_FLOAT_KEY = 'dla-decks-panel-float';
+// Floating is the default since 1.0.28: a new key, so a docked choice made before starts afloat.
+const PANEL_FLOAT_KEY = 'dla-decks-panel-floating';
 
-/** Whether the panel floated, and where, the last time (this browser). */
+/** Whether the panel floated, and where, the last time (this browser); afloat until docked. */
 const readPanelFloat = (): { floating: boolean; at?: PanelPlace } => {
   try {
     const saved = JSON.parse(window.localStorage.getItem(PANEL_FLOAT_KEY) ?? 'null');
@@ -390,9 +391,9 @@ const readPanelFloat = (): { floating: boolean; at?: PanelPlace } => {
       return { floating: saved.floating, at };
     }
   } catch {
-    // No storage (a private window, a test): docked.
+    // No storage (a private window): afloat, as by default.
   }
-  return { floating: false };
+  return { floating: true };
 };
 
 const writePanelFloat = (value: { floating: boolean; at?: PanelPlace }): void => {

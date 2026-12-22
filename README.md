@@ -284,9 +284,11 @@ Both modes run in the example app: `make dev-app`, then `?example=editor`
 
 `DeckView` draws the deck's title and up to fourteen controls, in this order:
 **Thumbnails**, **Notes**, **Export**, **Import**, **Play**, **Video**, **Present**, **Draw**, five that
-open a side panel beside the deck (under it on a narrow screen):
-**Appearance**, **Deck**, **Template**, **Layout** and **Edit slide**, and **Add slide** and
-**Remove slide** (`slides`). One prop says which:
+open a side panel, **Appearance**, **Deck**, **Template**, **Layout** and
+**Edit slide**, and **Add slide** and **Remove slide** (`slides`). The panel floats over the
+page by default, dragged by its header, so the slide keeps the whole width; its pin
+docks it beside the deck (under it on a narrow screen), and this browser keeps the
+choice (`localStorage`, key `dla-decks-panel-floating`). One prop says which controls show:
 
 ```tsx
 <DeckView spec={spec} controls={['thumbnails', 'notes', 'export', 'present', 'appearance']} />
