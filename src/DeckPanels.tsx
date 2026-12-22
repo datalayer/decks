@@ -18,11 +18,11 @@
  * @module DeckPanels
  */
 
-import type { JSX, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import type { JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
-import { PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
+import { GrabberIcon, PinIcon, PinSlashIcon, PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   DECK_COLOR_MODES,
@@ -43,6 +43,22 @@ export type DeckPanel = 'appearance' | 'deck' | 'template' | 'layout' | 'new-sli
 /** The id of a panel's region, for its button's `aria-controls`. */
 export const deckPanelId = (base: string, panel: DeckPanel): string => `${base}-${panel}`;
 
+/**
+ * Whether the open panel floats over the page, and how it is moved: given by
+ * `DeckView` while it holds the panel beside the deck. Floating, the slide
+ * takes the whole width and the panel is dragged by its header; docked, it
+ * keeps its column. Absent (presenting, the panel already over the deck), the
+ * panel has no such control.
+ */
+export type DeckPanelFloat = {
+  floating: boolean;
+  onToggle: () => void;
+  /** A press on the header of a floating panel: the drag starts there. */
+  onDragStart: (event: PointerEvent<HTMLElement>) => void;
+};
+
+export const DeckPanelFloatContext = createContext<DeckPanelFloat | undefined>(undefined);
+
 type SidePanelProps = {
   id: string;
   title: string;
@@ -54,6 +70,15 @@ type SidePanelProps = {
 export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps): JSX.Element => {
   const headingId = useId();
   const frame = useRef<HTMLElement | null>(null);
+  const float = useContext(DeckPanelFloatContext);
+  const floating = Boolean(float?.floating);
+  // The header moves a floating panel, but not from its buttons.
+  const onHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (!floating || event.button !== 0 || (event.target as HTMLElement).closest('button')) {
+      return;
+    }
+    float?.onDragStart(event);
+  };
   useEffect(() => {
     // Into the panel on open, so a keyboard user is where they asked to be.
     frame.current?.focus();
@@ -78,16 +103,47 @@ export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps):
       data-deck-chrome=""
       border
       shadow="none"
+      data-deck-panel-floating={floating ? '' : undefined}
+      border
+      shadow={floating ? 'large' : 'none'}
       p={3}
       gap={3}
       minWidth={0}
       sx={{ outline: 'none' }}
     >
-      <Box display="flex" alignItems="center" justifyContent="space-between" gap={2}>
-        <Text as="h3" id={headingId} sx={{ fontSize: 2, fontWeight: 'bold', m: 0 }}>
-          {title}
-        </Text>
-        <IconButton icon={XIcon} aria-label={`Close ${title}`} variant="invisible" size="small" onClick={onClose} />
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={2}
+        onPointerDown={onHeaderPointerDown}
+        data-deck-panel-handle={floating ? '' : undefined}
+        sx={floating ? { cursor: 'move', userSelect: 'none', touchAction: 'none' } : undefined}
+      >
+        <Box display="flex" alignItems="center" gap={1} minWidth={0}>
+          {floating ? (
+            <Box as="span" color="fg.muted" display="inline-flex" aria-hidden="true">
+              <GrabberIcon size={16} />
+            </Box>
+          ) : null}
+          <Text as="h3" id={headingId} sx={{ fontSize: 2, fontWeight: 'bold', m: 0 }}>
+            {title}
+          </Text>
+        </Box>
+        <Box display="flex" alignItems="center" gap={1}>
+          {float ? (
+            <IconButton
+              icon={floating ? PinIcon : PinSlashIcon}
+              aria-label={floating ? `Dock ${title} beside the slide` : `Float ${title} over the slide`}
+              aria-pressed={floating}
+              data-deck-panel-float=""
+              variant="invisible"
+              size="small"
+              onClick={float.onToggle}
+            />
+          ) : null}
+          <IconButton icon={XIcon} aria-label={`Close ${title}`} variant="invisible" size="small" onClick={onClose} />
+        </Box>
       </Box>
       {children}
     </Card>

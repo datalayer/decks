@@ -12,7 +12,7 @@
  * @module DeckView
  */
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
@@ -66,8 +66,10 @@ import {
   NewSlidePanel,
   SlidePanel,
   TemplatePanel,
+  DeckPanelFloatContext,
   deckPanelId,
   type DeckPanel,
+  type DeckPanelFloat,
 } from './DeckPanels';
 import { DeckSettingsPanel } from './DeckSettingsPanel';
 import {
@@ -371,6 +373,43 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
   }, [variant, colorMode]);
 };
 
+/** A floating panel's width, as its column's beside the deck. */
+const PANEL_WIDTH = 320;
+type PanelPlace = { x: number; y: number };
+const PANEL_FLOAT_KEY = 'dla-decks-panel-float';
+
+/** Whether the panel floated, and where, the last time (this browser). */
+const readPanelFloat = (): { floating: boolean; at?: PanelPlace } => {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(PANEL_FLOAT_KEY) ?? 'null');
+    if (saved && typeof saved.floating === 'boolean') {
+      const at =
+        saved.at && Number.isFinite(saved.at.x) && Number.isFinite(saved.at.y)
+          ? keptInView(saved.at, PANEL_WIDTH)
+          : undefined;
+      return { floating: saved.floating, at };
+    }
+  } catch {
+    // No storage (a private window, a test): docked.
+  }
+  return { floating: false };
+};
+
+const writePanelFloat = (value: { floating: boolean; at?: PanelPlace }): void => {
+  try {
+    window.localStorage.setItem(PANEL_FLOAT_KEY, JSON.stringify(value));
+  } catch {
+    // Not remembered; it still floats.
+  }
+};
+
+/** A place that keeps the panel's header on screen. */
+export const keptInView = (at: PanelPlace, width: number): PanelPlace => {
+  const maxX = Math.max(0, (typeof window === 'undefined' ? width : window.innerWidth) - Math.min(width, 120));
+  const maxY = Math.max(0, (typeof window === 'undefined' ? 48 : window.innerHeight) - 48);
+  return { x: Math.min(Math.max(at.x, 0), maxX), y: Math.min(Math.max(at.y, 0), maxY) };
+};
+
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
  * deck: its name and its buttons — Thumbnails, Notes, Export and Import,
@@ -436,6 +475,47 @@ export const DeckView = ({
     opener.current = button;
     setPanel(open => (open === next ? undefined : next));
   };
+  // The panel floats over the page or keeps its column beside the deck: floating,
+  // the slide takes the whole width and the panel is dragged by its header
+  // (the user, 22 December 2026). The choice and the place are remembered.
+  const [floating, setFloating] = useState<boolean>(() => readPanelFloat().floating);
+  const [floatAt, setFloatAt] = useState<PanelPlace | undefined>(() => readPanelFloat().at);
+  const floatFrame = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    writePanelFloat({ floating, at: floatAt });
+  }, [floating, floatAt]);
+  const startFloatDrag = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const frame = floatFrame.current;
+    if (!frame) {
+      return;
+    }
+    event.preventDefault();
+    const box = frame.getBoundingClientRect();
+    const dx = event.clientX - box.left;
+    const dy = event.clientY - box.top;
+    const move = (e: PointerEvent) => setFloatAt(keptInView({ x: e.clientX - dx, y: e.clientY - dy }, box.width));
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }, []);
+  // A window made smaller keeps a floating panel in sight.
+  useEffect(() => {
+    if (!floating) {
+      return;
+    }
+    const onResize = () => setFloatAt(at => (at ? keptInView(at, PANEL_WIDTH) : at));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [floating]);
+  const panelFloat = useMemo<DeckPanelFloat>(
+    () => ({ floating, onToggle: () => setFloating(was => !was), onDragStart: startFloatDrag }),
+    [floating, startFloatDrag],
+  );
   // The Thumbnails sidebar, on the left and apart from the side panels.
   const thumbnailsId = `${panelBase}-thumbnails`;
   const [pageThumbnailsOpen, setPageThumbnailsOpen] = useThumbnails(thumbnailsInitially);
@@ -572,7 +652,7 @@ export const DeckView = ({
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => api.current?.layout());
     return () => window.cancelAnimationFrame(frameId);
-  }, [panel, thumbnailsShown]);
+  }, [panel, thumbnailsShown, floating]);
 
   const chooseAppearance = (choice: DeckAppearance) => {
     if (onSpecChange) {
@@ -1209,10 +1289,35 @@ export const DeckView = ({
             )}
           </DeckThemeScope>
         </Box>
-        {panel && !full && (
+        {panel && !full && !floating && (
           <Box flex="0 0 320px" width={['100%', '100%', 320]} maxWidth="100%">
-            {panelContent}
+            <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>
           </Box>
+        )}
+        {/* Floating: over the page where it was dragged, the deck alone in
+            its row. Fixed in place in the tree (not portalled), so it keeps
+            the theme the page's wrapper sets. */}
+        {panel && !full && floating && (
+            <Box
+              ref={floatFrame}
+              className="dla-deck-floating-panel"
+              data-deck-chrome=""
+              sx={{
+                position: 'fixed',
+                left: floatAt?.x ?? 'auto',
+                top: floatAt?.y ?? 96,
+                right: floatAt ? 'auto' : 24,
+                width: PANEL_WIDTH,
+                maxWidth: 'calc(100vw - 16px)',
+                maxHeight: 'calc(100vh - 16px)',
+                overflowY: 'auto',
+                zIndex: 100,
+                borderRadius: 2,
+                bg: 'canvas.default',
+              }}
+            >
+              <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>
+            </Box>
         )}
       </Box>
       {draws && (
