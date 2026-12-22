@@ -574,6 +574,7 @@ export { DECKS_COMMANDS, DECKS_DATA_COMMANDS } from './commands';
 export { DECKS_AGENT_TOOLS } from './agentTools';
 export * from './answers';
 export { DeckList } from './DeckList';
+export * from './AppSidebar';
 export { DecksView } from './DecksView';
 export { NewDeckDialog } from './NewDeckDialog';
 export { DeckDialogs, RenameDeckDialog, DeleteDeckDialog } from './DeckDialogs';

@@ -62,7 +62,8 @@ API (`/decks`, YAML specs on disk) and the interface built from
 plugin in the sidebar and main slots, the plugins manager, the command
 palette, and — at the header's right edge — the appearance menu of
 `@datalayer/primer-addons`, the color mode and theme chooser the Datalayer
-header wears. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
+header wears. The button at the header's left edge hides the sidebar, so an
+open deck takes the whole width; the browser remembers the choice. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
 decks are stored (`~/.datalayer/decks` otherwise).
 
 ### How decks are kept

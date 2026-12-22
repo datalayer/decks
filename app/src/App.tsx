@@ -63,6 +63,7 @@ import {
   resolveSlide,
 } from '@datalayer/decks';
 import {
+  AppSidebarToggle,
   DecksPlugin,
   closeDeck,
   configureDeckControls,
@@ -71,6 +72,7 @@ import {
   openDeck,
   useDeckEntries,
   useDecksState,
+  useAppSidebar,
   useOpenDeck,
 } from '@datalayer/decks/plugin';
 import { exampleDecks } from '../../examples';
@@ -284,6 +286,8 @@ function Shell({ config }: { config: DecksHostConfig }) {
     [],
   );
   const narrator = useMemo(browserNarrator, []);
+  // The left sidebar, hidden from the header so a deck takes the whole width.
+  const [sidebarOpen, setSidebarOpen] = useAppSidebar();
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
   return (
     <DecksHostProvider host={host}>
@@ -301,6 +305,7 @@ function Shell({ config }: { config: DecksHostConfig }) {
           bg: 'canvas.subtle',
         }}
       >
+        <AppSidebarToggle open={sidebarOpen} onToggle={setSidebarOpen} controls="decks-sidebar" />
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Decks</Box>
         <Box sx={{ flex: 1 }} />
         <HomeButton />
@@ -318,7 +323,10 @@ function Shell({ config }: { config: DecksHostConfig }) {
       >
         <Box
           as="aside"
+          id="decks-sidebar"
+          hidden={!sidebarOpen}
           sx={{
+            display: sidebarOpen ? undefined : 'none',
             flex: ['0 0 auto', '0 0 auto', '0 0 280px'],
             // A flex item's minimum is its content's width unless told
             // otherwise, and the plugins list truncates against *this* width:
