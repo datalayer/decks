@@ -6,6 +6,28 @@
 
 # Changelog
 
+## 1.0.16
+
+### Added
+
+- The deck's toolbar adds and removes slides for its owner (`slides` control, in `OWNER_DECK_CONTROLS`): a split button whose plus adds a slide after the current one in its layout, whose menu lists every layout to add one in, and a minus that removes the current slide (refused on the last one). `addSlideAfter` and `layoutAfter` join the slide operations.
+- The deck's emoji is drawn before its title, its leading visual (`DeckIcon`); a deck carries an emoji and an Octicon (`DeckMeta` `emoji`, `icon`), validated.
+- Edit slide: every text field of the slide's layout, its lists one item per line, and the whole slide as its specification (JSON), the slide redrawn on each keystroke; it has an icon of its own (file-code).
+- A deck's texts are edited in place: hover marks each, a double-click edits it as plain text (a host turns it on with `configureDeckControls`).
+- A slide may be for some audiences only (`showOn`), and a link opens a deck presenting (`?deckPresent=true`).
+- Slides take an icon over a timeline step, a flow stage or a point (an Octicon from a closed set, or an emoji); a newline in a statement starts a line of its own.
+- `decks server` says when it starts Jupyter for the agent's code sandbox: `Starting Jupyter in <folder>…`, an animated character beside it on a terminal until Jupyter answers (one plain line in a pipe or CI); Jupyter that does not answer within 60 seconds stops the command with the reason.
+
+### Changed
+
+- `decks serve` is renamed `decks server` (`datalayer decks server [DECK]`, same options); `serve` is no longer a command, with no alias. The Makefile target is `make server`.
+
+### Fixed
+
+- Mermaid gets solid hex colours, a theme's `color-mix()` resolved over the deck's background.
+- Presenting is opaque (the host theme's overlay colour) and a presenting link stays steady on the first click.
+- The decks list offers New deck, and shows an empty Store, only to who may edit.
+
 ## 1.0.15
 
 ### Changed
@@ -14,7 +36,6 @@
 
 ### Added
 
-- The deck's toolbar adds and removes slides for its owner (`slides` control, in `OWNER_DECK_CONTROLS`): a split button whose plus adds a slide after the current one in its layout, whose menu lists every layout to add one in, and a minus that removes the current slide (refused on the last one). `addSlideAfter` and `layoutAfter` join the slide operations.
 - The agent's chat in `decks serve` chooses how it is shown from its header, signed in or not: full-height, floating, draggable, assistant, or docked as a sidebar panel beside the page, which makes room for it (`@datalayer/agent-runtimes` 1.13.58).
 - **New deck** starts from the starter deck or from a copy of an example: the dialog's *Start from* lists the page's examples, and a copy takes your title (and subtitle) and keeps the example's template. `decks.new` takes `{ example }` to open the dialog on one, and `decks.createDeck` (the agent's `decks_create_deck`) takes `example`, `title` and `subtitle` in place of a `spec`; an unknown example is refused.
 

@@ -135,7 +135,7 @@ slides:
     diagram: |
       sequenceDiagram
         participant Author
-        participant CLI as datalayer decks serve
+        participant CLI as datalayer decks server
         participant Deck as Deck renderer
         Author->>CLI: welcome.yaml
         CLI->>Deck: validated specification
@@ -147,7 +147,7 @@ slides:
     title: The command is deliberately small
     language: bash
     code: |
-      datalayer decks serve my-deck.yaml
+      datalayer decks server my-deck.yaml
     caption: The CLI imports the YAML into an isolated temporary catalog and opens it directly.
 
   - id: live

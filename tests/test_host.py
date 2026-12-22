@@ -55,7 +55,7 @@ def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> 
 
 
 def test_the_agents_code_sandbox_is_described_and_served(tmp_path: Path) -> None:
-    """``serve`` hands the host a started sandbox: ``/config`` says it, ``/sandbox`` runs it."""
+    """``server`` hands the host a started sandbox: ``/config`` says it, ``/sandbox`` runs it."""
     from types import SimpleNamespace
 
     from reactor.sandbox import LocalCodeSandbox

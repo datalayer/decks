@@ -64,7 +64,7 @@ export type DecksAiAgentsPluginConfig = {
   instructions?: string;
   /**
    * The code sandbox the host serves, for an agent whose spec computes in one
-   * (`sandboxVariant`): `decks serve` runs a Jupyter kernel in the folder it
+   * (`sandboxVariant`): `decks server` runs a Jupyter kernel in the folder it
    * was started in, and the agent's `execute_code` runs there.
    */
   sandbox?: PageAgentSandbox;

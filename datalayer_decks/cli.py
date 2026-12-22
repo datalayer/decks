@@ -10,8 +10,8 @@ and the ``datalayer`` command gains a ``decks`` group — nobody has to know
 which package a feature ships in. On its own, ``decks`` runs the
 same group.
 
-    datalayer decks serve          # the API and the interface, one origin
-    datalayer decks serve talk.yaml  # load and open one YAML deck
+    datalayer decks server          # the API and the interface, one origin
+    datalayer decks server talk.yaml  # load and open one YAML deck
     datalayer decks pdf talk.yaml    # the deck's print view saved as talk.pdf
     datalayer decks collage talk.yaml  # every slide on one page: talk-collage.png and .pdf
     datalayer decks ls             # what the store holds
@@ -30,9 +30,9 @@ import tempfile
 import threading
 import time
 import webbrowser
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Iterator, Optional
 from urllib.parse import urlencode
 
 import typer
@@ -41,6 +41,9 @@ from reactor import PluginManifest
 
 from .__version__ import __version__
 from .storage import DeckNotFound, DeckStore, InvalidDeckId, split_id
+
+if TYPE_CHECKING:
+    from rich.console import Console
 
 app = typer.Typer(
     name="decks",
@@ -78,8 +81,68 @@ def _file_slug(path: Path) -> str:
     return (slug or "deck")[:64]
 
 
+#: The animated character that runs beside the line while Jupyter starts.
+WAITING_SPINNER = "runner"
+
+
+def starting_jupyter_message(folder: Path) -> str:
+    """The line shown while Jupyter starts, naming the folder its kernel runs in."""
+    return f"Starting Jupyter in {folder}…"
+
+
+@contextmanager
+def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> Iterator[None]:
+    """Show that Jupyter is starting until the block ends.
+
+    On a terminal, an animated character runs beside the line, which is
+    cleared once Jupyter answers (or fails); elsewhere (a pipe, a log, CI)
+    the line is printed once, plain.
+    """
+    from rich.console import Console
+
+    console = console or Console(stderr=True)
+    message = starting_jupyter_message(folder)
+    if not console.is_terminal:
+        console.print(message, highlight=False, markup=False, soft_wrap=True)
+        yield
+        return
+    with console.status(message, spinner=WAITING_SPINNER):
+        yield
+
+
+@contextmanager
+def _serving_sandbox(host: str) -> Iterator[Any]:
+    """The agent's code sandbox for as long as the command serves, its start waited for.
+
+    ``reactor.sandbox.serving_sandbox`` with :func:`waiting_for_jupyter`
+    around the start only: the sandbox's ready line is printed once the
+    waiting line is cleared, since a line printed while the animation runs
+    is erased with it. Jupyter that does not answer within reactor's
+    ``STARTUP_TIMEOUT`` ends the command with the reason (exit code 1), as
+    does an interface refused a sandbox (then without the waiting line).
+    """
+    from reactor.sandbox import SANDBOX_TOOLS, SandboxUnavailable, is_loopback, start_local_sandbox
+
+    folder = Path.cwd().resolve()
+    try:
+        with waiting_for_jupyter(folder) if is_loopback(host) else nullcontext():
+            sandbox = start_local_sandbox(folder, host=host)
+    except SandboxUnavailable as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from error
+    typer.secho(
+        f"The agent's code sandbox: a Jupyter kernel in {sandbox.root} (tools: {', '.join(SANDBOX_TOOLS)})",
+        fg=typer.colors.GREEN,
+        err=True,
+    )
+    try:
+        yield sandbox
+    finally:
+        sandbox.stop()
+
+
 @app.command()
-def serve(
+def server(
     deck: Optional[Path] = typer.Argument(
         None,
         exists=True,
@@ -103,7 +166,6 @@ def serve(
     machine, working in the folder the command runs in.
     """
     from reactor.host import run_reactor_host
-    from reactor.sandbox import serving_sandbox
 
     from .host import create_app, ui_directory
 
@@ -125,7 +187,7 @@ def serve(
             raise typer.BadParameter(str(error), param_hint="DECK") from error
 
     # A directly served file is copied to an ephemeral store unless the caller
-    # explicitly chose a persistent one. This keeps `serve talk.yaml` from
+    # explicitly chose a persistent one. This keeps `server talk.yaml` from
     # quietly modifying ~/.datalayer/decks.
     temporary: tempfile.TemporaryDirectory[str] | None = None
     selected_dir = decks_dir
@@ -142,7 +204,7 @@ def serve(
         path = f"decks/local/{slug}" if specification is not None else ""
         url = f"http://{host}:{port}/{path}"
         # Before the host listens: a sandbox that cannot start ends the command.
-        with serving_sandbox(host) as sandbox:
+        with _serving_sandbox(host) as sandbox:
             application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox)
             typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
             if open_browser and ui:
@@ -415,7 +477,7 @@ def new(
             raise typer.Exit(code=1)
         spec = starter_deck(title or _title_of(path.stem), subtitle, template)
         path.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
-        typer.echo(f"Created {path}. Open it with `datalayer decks serve {path}`.")
+        typer.echo(f"Created {path}. Open it with `datalayer decks server {path}`.")
         return
     store = _store(decks_dir)
     try:
@@ -431,7 +493,7 @@ def new(
         typer.secho(f"There is a deck {deck} already.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
     record = store.put(collection, slug, starter_deck(title or _title_of(slug), subtitle, template))
-    typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks serve`.")
+    typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks server`.")
 
 
 @app.command()
@@ -479,7 +541,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 )
 #: The commands `decks about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("datalayer decks serve [DECK]", "the decks in your browser"),
+    ("datalayer decks server [DECK]", "the decks in your browser"),
     ("datalayer decks new DECK", "the starter deck, as New deck makes it"),
     ("datalayer decks ls", "the decks of the store"),
     ("datalayer decks pdf DECK", "the print view as a PDF"),
@@ -524,7 +586,7 @@ def about() -> None:
 manifest = PluginManifest(
     name="decks",
     version=__version__,
-    description="The `decks` command group: about, new, serve, ls, show, delete, pdf, collage.",
+    description="The `decks` command group: about, new, server, ls, show, delete, pdf, collage.",
     author="Datalayer",
     tags=["cli", "decks"],
 )

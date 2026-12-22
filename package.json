@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -49,9 +49,9 @@
     "presentations"
   ],
   "scripts": {
-    "app:build": "npm run build --prefix app",
+    "app:build": "(test -d app/node_modules || npm install --prefix app --no-audit --no-fund) && npm run build --prefix app",
     "app:dev": "npm run dev --prefix app",
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run build:lib && npm run app:build",
     "build:all": "npm run build && npm run app:build && npm run extension:build",
     "build:lib": "tsc -p tsconfig.json",
     "clean": "rm -rf lib",

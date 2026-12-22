@@ -21,7 +21,7 @@ SPEC = {"deck": {"title": "Hello"}, "slides": [{"type": "title", "title": "Hi"}]
 
 
 class _Kernel:
-    """A stand-in for the Jupyter kernel `serve` starts: nothing runs."""
+    """A stand-in for the Jupyter kernel `server` starts: nothing runs."""
 
     stopped = 0
 
@@ -40,7 +40,7 @@ class _Kernel:
 
 
 def no_kernel(monkeypatch) -> None:
-    """``serve`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
+    """``server`` starts its agent's sandbox on a stand-in kernel, not a Jupyter server."""
     import reactor.sandbox as sandbox
 
     real = sandbox.start_local_sandbox
@@ -76,8 +76,15 @@ def test_the_plugin_adds_the_group_to_a_host_cli() -> None:
     extension.provide_cli(host)
     result = runner.invoke(host, ["decks", "--help"])
     assert result.exit_code == 0
-    for command in ("about", "new", "serve", "ls", "show", "delete"):
+    for command in ("about", "new", "server", "ls", "show", "delete"):
         assert command in result.output
+
+
+def test_serve_is_gone() -> None:
+    """``server`` starts the decks; the old ``serve`` is no command at all."""
+    result = runner.invoke(app, ["serve", "--no-ui", "--no-open"])
+    assert result.exit_code != 0
+    assert "No such command 'serve'" in result.output
 
 
 def test_about_prints_the_version() -> None:
@@ -85,10 +92,10 @@ def test_about_prints_the_version() -> None:
 
     about = runner.invoke(app, ["about"]).output
     assert __version__ in about
-    assert "Datalayer Decks" in about and "Slide decks" in about and "decks serve" in about
+    assert "Datalayer Decks" in about and "Slide decks" in about and "decks server" in about
 
 
-def test_serve_loads_a_yaml_file_and_opens_its_deep_link(
+def test_server_loads_a_yaml_file_and_opens_its_deep_link(
     tmp_path: Path, monkeypatch: object
 ) -> None:
     deck = tmp_path / "My Welcome.yaml"
@@ -106,13 +113,16 @@ def test_serve_loads_a_yaml_file_and_opens_its_deep_link(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("reactor.host.run_reactor_host", run)
     stopped = _Kernel.stopped
-    result = runner.invoke(app, ["serve", str(deck), "--no-ui", "--no-open"])
+    result = runner.invoke(app, ["server", str(deck), "--no-ui", "--no-open"])
 
     assert result.exit_code == 0, result.output
-    # The agent's sandbox works in the folder `serve` ran in, and stops with it.
+    # The agent's sandbox works in the folder `server` ran in, and stops with it.
     assert captured["sandbox"]["root"] == str(tmp_path.resolve())
     assert captured["sandbox"]["tools"] == ["execute_code"]
     assert "code sandbox: a Jupyter kernel in" in result.output
+    # Off a terminal: one plain waiting line, then the sandbox's own line.
+    waiting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}\u2026")
+    assert waiting < result.output.index("code sandbox: a Jupyter kernel in")
     assert _Kernel.stopped == stopped + 1
     records = captured["decks"]
     assert isinstance(records, list)
@@ -205,8 +215,71 @@ def test_the_starter_deck_is_the_one_the_interface_declares() -> None:
     assert copy == json.loads((root / "src" / "plugin" / "starterDeck.json").read_text())
 
 
-def test_serve_on_a_reachable_interface_is_refused_a_sandbox(monkeypatch: object) -> None:
+def test_server_on_a_reachable_interface_is_refused_a_sandbox(monkeypatch: object) -> None:
     monkeypatch.setattr("reactor.host.run_reactor_host", lambda application, **options: None)
-    result = runner.invoke(app, ["serve", "--no-ui", "--no-open", "--host", "0.0.0.0"])
+    result = runner.invoke(app, ["server", "--no-ui", "--no-open", "--host", "0.0.0.0"])
     assert result.exit_code == 1
     assert "loopback" in result.output
+    assert "Starting Jupyter" not in result.output
+
+
+class _RecordingConsole:
+    """A rich console that keeps the status it shows, to see it start and stop."""
+
+    @staticmethod
+    def make(terminal: bool):
+        import io
+
+        from rich.console import Console
+
+        class Recording(Console):
+            shown: list = []
+
+            def status(self, *args, **kwargs):  # type: ignore[override]
+                status = super().status(*args, **kwargs)
+                status.running = False
+                start, stop = status.start, status.stop
+                status.start = lambda: (start(), setattr(status, "running", True))[0]
+                status.stop = lambda: (stop(), setattr(status, "running", False))[0]
+                self.shown.append((kwargs.get("spinner"), status))
+                return status
+
+        return Recording(file=io.StringIO(), force_terminal=terminal, width=200)
+
+
+def test_waiting_for_jupyter_on_a_terminal_runs_until_jupyter_is_ready(tmp_path: Path) -> None:
+    from datalayer_decks.cli import WAITING_SPINNER, waiting_for_jupyter
+
+    console = _RecordingConsole.make(terminal=True)
+    with waiting_for_jupyter(tmp_path, console=console):
+        # Jupyter is starting: the animated character runs beside the line.
+        [(spinner, status)] = console.shown
+        assert spinner == WAITING_SPINNER == "runner"
+        assert status.running
+    # Jupyter answered: the line is cleared.
+    assert not status.running
+    assert f"Starting Jupyter in {tmp_path}…" in console.file.getvalue()
+
+
+def test_waiting_for_jupyter_stops_when_jupyter_does_not_start(tmp_path: Path) -> None:
+    import pytest
+
+    from datalayer_decks.cli import waiting_for_jupyter
+
+    console = _RecordingConsole.make(terminal=True)
+    with pytest.raises(RuntimeError):
+        with waiting_for_jupyter(tmp_path, console=console):
+            raise RuntimeError("Timed out waiting for Jupyter Server after 60s")
+    [(_, status)] = console.shown
+    assert not status.running
+
+
+def test_waiting_for_jupyter_off_a_terminal_is_one_plain_line(tmp_path: Path) -> None:
+    from datalayer_decks.cli import starting_jupyter_message, waiting_for_jupyter
+
+    console = _RecordingConsole.make(terminal=False)
+    with waiting_for_jupyter(tmp_path, console=console):
+        pass
+    assert console.shown == []
+    assert console.file.getvalue() == f"Starting Jupyter in {tmp_path}…\n"
+    assert starting_jupyter_message(tmp_path) == f"Starting Jupyter in {tmp_path}…"

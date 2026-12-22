@@ -19,14 +19,14 @@ Run the YAML example directly:
 
 ```bash
 make example
-# equivalent to: datalayer decks serve examples/welcome/welcome.yaml
+# equivalent to: datalayer decks server examples/welcome/welcome.yaml
 ```
 
 Some slides carry a **corner ribbon** (`cornerRibbon`: a text, or a text and a tone);
 `everyLayout` shows one in each tone.
 
 They ship in the package as `@datalayer/decks/examples` (`exampleDecks`). The
-app registers them all at start-up (`app/src/App.tsx`), so `datalayer decks serve`
+app registers them all at start-up (`app/src/App.tsx`), so `datalayer decks server`
 opens with them in the list beside whatever the server holds; the Agent's
 DecksAgent example does the same. To register your
 own in any host:

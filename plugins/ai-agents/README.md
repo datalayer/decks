@@ -1,7 +1,7 @@
 An AI agent beside the decks: a frontend plugin for a Reactor host that
 already mounts `@datalayer/decks/plugin`. It puts a floating chat in the
 host's root slot with the **Decks agent** in it, once you sign in to
-Datalayer. `datalayer decks serve` has it.
+Datalayer. `datalayer decks server` has it.
 
 - **Agent**: `DECKS_AGENT` (`src/agent.ts`), an agentspec this package holds in
   memory. Put yours in its place with `agent`, or one of the

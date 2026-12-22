@@ -9,7 +9,7 @@
  *
  * `distPath` is the whole reason this config exists apart from the defaults:
  * the output lands under `share/datalayer/reactor/apps/decks`, which is what
- * `decks serve` serves and what `hatch` packages. One `npm run build` and
+ * `decks server` serves and what `hatch` packages. One `npm run build` and
  * one `pip install .` later, the command serves both halves from one origin.
  *
  * `__DECKS_BACKEND_URL__` is empty in a production build — the Python host
@@ -64,7 +64,7 @@ const prettierEstree = (): string => {
   throw new Error(`prettier 3 is not installed: run npm install in ${import.meta.dirname}`);
 };
 
-/** Where `decks serve` listens while this app is served in development. */
+/** Where `decks server` listens while this app is served in development. */
 const DEV_SERVER = process.env.DECKS_DEV_SERVER ?? 'http://127.0.0.1:8797';
 
 export default defineConfig({
@@ -75,7 +75,7 @@ export default defineConfig({
       __DECKS_BACKEND_URL__: JSON.stringify(
         // Same origin in development too: the dev server forwards the host's
         // routes (`server.proxy` below), so `/config` and the sandbox's
-        // relative `/sandbox` reach `decks serve` without CORS.
+        // relative `/sandbox` reach `decks server` without CORS.
         process.env.DECKS_BACKEND_URL ?? '',
       ),
       // The inference service the AI plugin reaches when the server names
@@ -211,7 +211,7 @@ export default defineConfig({
   server: {
     port: 5190,
     /*
-     * The host's routes, forwarded to `decks serve` on :8797 (or
+     * The host's routes, forwarded to `decks server` on :8797 (or
      * $DECKS_DEV_SERVER): the configuration, the agent's code sandbox and the
      * decks API. A browser opening a deck's address gets this dev server's
      * page, not the host's built one.

@@ -294,7 +294,7 @@ describe('the editor with editText', () => {
   });
 });
 
-describe('the Decks view (decks serve)', () => {
+describe('the Decks view (decks server)', () => {
   it('edits texts in place only when the host asks, on a deck the reader may change', async () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');

@@ -5,7 +5,7 @@
 """The ``decks`` command: the decks API and its interface, one origin.
 
     pip install datalayer_decks
-    decks serve
+    decks server
 
 The interface is the Rsbuild app in ``app/``, built into the wheel's
 ``share/`` — or, in a checkout, whatever ``npm run build`` last wrote to
@@ -68,7 +68,7 @@ def create_app(
     app = create_reactor_host(platform, title="Datalayer Decks", discover=False)
     config = {
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
-        # The agent's code sandbox, started by `serve` before it listens.
+        # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,
     }
     app.state.decks_config = config

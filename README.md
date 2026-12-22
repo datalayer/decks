@@ -27,8 +27,8 @@ and a dark projection deck by changing one word.
 
 ```bash
 pip install datalayer_decks
-datalayer decks serve          # http://127.0.0.1:8797, opens the browser
-datalayer decks serve my-deck.yaml  # load YAML and open this deck directly
+datalayer decks server          # http://127.0.0.1:8797, opens the browser
+datalayer decks server my-deck.yaml  # load YAML and open this deck directly
 datalayer decks new my-deck.yaml   # the starter deck New deck makes in the interface (or `new talks/q3` in the store)
 datalayer decks ls
 datalayer decks about          # what Decks is, its first commands and its version
@@ -44,9 +44,9 @@ then `playwright install chromium`. `collage` captures each slide of the same pr
 and lays them out in a grid (`--columns`, else the smallest square; `--gap`;
 `--scale 2` for a sharper picture), saved as a PNG and a one-page PDF.
 
-Installing the package adds a `decks` group to the Datalayer CLI — `serve`,
+Installing the package adds a `decks` group to the Datalayer CLI — `server`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
-group; `decks` is the same group on its own. `serve` runs the decks
+group; `decks` is the same group on its own. `server` runs the decks
 API (`/decks`, JSON specs on disk) and the interface built from
 [`app/`](app/) from one origin. The interface is a Reactor shell: the decks
 plugin in the sidebar and main slots, the plugins manager, the command
@@ -55,7 +55,7 @@ palette, and — at the header's right edge — the appearance menu of
 header wears. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
 decks are stored (`~/.datalayer/decks` otherwise).
 
-A YAML file passed to `serve` is loaded into a temporary store and opened at
+A YAML file passed to `server` is loaded into a temporary store and opened at
 its deck URL, so trying a file does not alter the user's normal deck catalog.
 Pass `--decks-dir` as well when the imported copy should persist. A diagram is
 ordinary spec content, either as a full slide or inside a column:
@@ -116,7 +116,7 @@ place of a spec; an id that names no example is refused.
 The plugin also opens the decks of the reader's Datalayer spaces: it
 contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
 (see the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
-`decks serve` mounts the spaces plugin in its sidebar: once signed in to
+`decks server` mounts the spaces plugin in its sidebar: once signed in to
 Datalayer, browse your spaces as a tree or a list and open a deck; it shows
 under _From your spaces_, and an edit is saved back to its space. Deleting it
 there takes it off the list only: the space keeps it.
@@ -529,7 +529,7 @@ Datalayer AI inference, on your account's credits. Its loop is in the page,
 and its tools are the bundle above, read from the reactor. It is the plugin [`plugins/ai-agents`](./plugins/ai-agents); the
 **Plugins** list in the sidebar switches it off and on, as any other.
 
-`decks serve` also gives its agent a code sandbox: a Jupyter kernel on your
+`decks server` also gives its agent a code sandbox: a Jupyter kernel on your
 machine, started before the server listens and stopped with it, whose working
 directory is the folder you ran the command in. The agent's spec declares it
 (`sandboxVariant: 'jupyter-server'`) and the server says where it is in
@@ -539,8 +539,13 @@ a deck. The kernel runs code as you, so the sandbox is served on a loopback
 interface only (`--host 127.0.0.1`, the default; another interface is refused)
 and answers this server's own page only. It needs `jupyter_server`,
 `ipykernel` and `code_sandboxes`, which the package brings
-(`datalayer_reactor[sandbox]`); when they are missing, `serve` stops and says
+(`datalayer_reactor[sandbox]`); when they are missing, `server` stops and says
 what to install.
+
+While Jupyter starts, the terminal says so: `Starting Jupyter in <folder>…`,
+an animated character running beside it, cleared once Jupyter answers (in a
+pipe, a log or CI the line is printed once, plain). A Jupyter server that does
+not answer within 60 seconds stops the command with the reason.
 
 In an Agent (`@datalayer/agent-runtimes`), `@datalayer/agent-plugin-decks`
 mounts this plugin beside the chat — the list in the sidebar, a **Deck**
@@ -557,7 +562,7 @@ make build-app        # the interface → share/datalayer/reactor/apps/decks
 make build-extension  # the container → share/datalayer/reactor/extensions/decks
 make wheel            # both, then the wheel (hatch_build.py builds what is missing)
 make test
-make dev-app          # Rsbuild on :5190, against `datalayer decks serve` on :8797
+make dev-app          # Rsbuild on :5190, against `datalayer decks server` on :8797
 make example          # serve examples/welcome/welcome.yaml directly
 ```
 

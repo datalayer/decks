@@ -12,10 +12,10 @@ clean: ## remove build outputs
 	npm run clean; rm -rf app/dist share/datalayer/reactor style src/decksCss.ts
 
 build-lib: ## build the TypeScript package into lib/
-	npm run build
+	npm run build:lib
 
 build-app: build-lib ## build the interface into share/ (what the wheel carries)
-	npm run build --prefix app
+	npm run app:build
 
 build-extension: build-lib ## build the Module Federation container into share/ (what other hosts load)
 	npm run extension:build
@@ -48,16 +48,16 @@ test: ## run the TypeScript and Python tests
 install: ## install the Python package in development mode
 	pip install -e ".[test]"
 
-serve: ## serve the decks API and the built interface (`datalayer decks serve`)
-	datalayer decks serve
+server: ## serve the decks API and the built interface (`datalayer decks server`)
+	datalayer decks server
 
 example: build-app ## build and serve the welcome deck
-	datalayer decks serve examples/welcome/welcome.yaml
+	datalayer decks server examples/welcome/welcome.yaml
 
 example-ai-install: install build-app ## install what `make example-ai` needs: the Python package, and the interface with the AI agents plugin bundled
 
 example-ai: ## serve the welcome deck, the Decks agent beside the slides (run `make example-ai-install` once)
-	datalayer decks serve examples/welcome/welcome.yaml
+	datalayer decks server examples/welcome/welcome.yaml
 
 dev-app: ## the interface on :5190 against a server on :8797
 	npm run dev --prefix app

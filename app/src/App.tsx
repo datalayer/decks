@@ -15,7 +15,7 @@
  * `root` is rendered once for plugins that position themselves — the palette
  * and the "new deck" dialog.
  *
- * The example decks are registered here so a fresh `decks serve` has
+ * The example decks are registered here so a fresh `decks server` has
  * something to show before anyone has made a deck; what the backend holds is
  * pulled in by the plugin and shown beside them. Their components are
  * registered in the same breath, since a spec may only name what the host
@@ -93,7 +93,7 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 export type DecksHostConfig = {
   /** The inference service the AI plugin reaches the model at. */
   aiInferenceUrl?: string;
-  /** The code sandbox `decks serve` runs for the agent: a Jupyter kernel in the folder it started in. */
+  /** The code sandbox `decks server` runs for the agent: a Jupyter kernel in the folder it started in. */
   sandbox?: PageAgentSandbox;
 };
 
@@ -240,7 +240,7 @@ function createReactor(config: DecksHostConfig) {
     configurePlugin(DecksAiAgentsPlugin, {
       inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
       // The Decks agent with the code sandbox its spec declares, which the
-      // server runs: it reads the files of the folder `decks serve` ran in.
+      // server runs: it reads the files of the folder `decks server` ran in.
       agent: LOCAL_DECKS_AGENT,
       sandbox: config.sandbox,
     }),
