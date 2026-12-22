@@ -29,7 +29,8 @@
 
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Button, Heading, Text, TextInput } from '@primer/react';
+import { Button, Heading, Text, TextInput } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import { KeyIcon, LockIcon, SignInIcon } from '@primer/octicons-react';
 import { useDecksHost } from './host';
 import type { DeckAccessSpec } from './types';

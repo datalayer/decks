@@ -17,7 +17,8 @@
 
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { Box, Dialog, FormControl, Text, TextInput } from '@primer/react';
+import { Dialog, FormControl, Text, TextInput } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import { deckById, decksRoute } from '../registry/catalog';
 import { NewDeckDialog } from './NewDeckDialog';
 import {

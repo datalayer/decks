@@ -18,7 +18,8 @@
 
 import type { JSX } from 'react';
 import { useMemo } from 'react';
-import { ActionList, ActionMenu, Box, IconButton, Text } from '@primer/react';
+import { ActionList, ActionMenu, IconButton, Text } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import {
   KebabHorizontalIcon,
   PencilIcon,
