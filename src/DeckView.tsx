@@ -22,7 +22,7 @@ import {
   ColumnsIcon,
   CopyIcon,
   DashIcon,
-  DownloadIcon,
+  FileIcon,
   NoteIcon,
   PaintbrushIcon,
   FileCodeIcon,
@@ -367,9 +367,9 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
- * deck: its name and its buttons — Thumbnails, Notes, Download PDF, Play, Video, Present,
- * Draw, and the four that open a side panel, Appearance, Template, Layout and
- * Edit slide — each shown or not by `controls`.
+ * deck: its name and its buttons — Thumbnails, Notes, Download PDF, Export and Import,
+ * Play, Video, Present, Draw, Appearance and Template, Add and Remove slide, and last
+ * the current slide's Layout and Edit slide — each shown or not by `controls`.
  *
  * That chrome is Primer and primer-addons components and no CSS of its own,
  * so it is themed by the application exactly like every other view. The deck
@@ -683,7 +683,7 @@ export const DeckView = ({
       ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
       : []),
     ...(shows('pdf') && printPath
-      ? [{ id: 'pdf', group: 'deck', label: 'Download PDF', icon: DownloadIcon, onSelect: onPdf }]
+      ? [{ id: 'pdf', group: 'deck', label: 'Download PDF', icon: FileIcon, onSelect: onPdf }]
       : []),
     ...(shows('play') && narrator
       ? playing || paused
@@ -928,10 +928,20 @@ export const DeckView = ({
             </Button>
           )}
           {shows('pdf') && printPath && (
-            <Button title="Download PDF" leadingVisual={DownloadIcon} onClick={onPdf}>
+            <Button title="Download PDF" leadingVisual={FileIcon} onClick={onPdf}>
               Download PDF
             </Button>
           )}
+          {/* Export and Import, beside Download PDF: the deck as a file. */}
+          <DeckTransfer
+            spec={spec}
+            deckId={deckKey}
+            index={index}
+            exports={shows('export')}
+            imports={shows('import')}
+            onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
+            onProblem={setTransferProblem}
+          />
           {shows('play') &&
             narrator &&
             (playing || paused ? (
@@ -974,8 +984,6 @@ export const DeckView = ({
           {shows('draw') && <DrawControl drawing={drawing} index={index} />}
           {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
-          {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
-          {offers('edit') && panelButton('slide', 'Edit slide', FileCodeIcon)}
           {offers('slides') && currentLayout && (
             <>
               {/* A split button: the plus adds a slide in the current one's
@@ -1037,15 +1045,9 @@ export const DeckView = ({
               Make a copy
             </Button>
           )}
-          <DeckTransfer
-            spec={spec}
-            deckId={deckKey}
-            index={index}
-            exports={shows('export')}
-            imports={shows('import')}
-            onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
-            onProblem={setTransferProblem}
-          />
+          {/* The current slide's own panels, last of the controls. */}
+          {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
+          {offers('edit') && panelButton('slide', 'Edit slide', FileCodeIcon)}
         </Box>
       </Box>
       {transferProblem && (

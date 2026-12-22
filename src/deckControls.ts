@@ -37,17 +37,17 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
   'thumbnails',
   'notes',
   'pdf',
+  'export',
+  'import',
   'play',
   'video',
   'present',
   'draw',
   'appearance',
   'template',
+  'slides',
   'layout',
   'edit',
-  'slides',
-  'export',
-  'import',
 ];
 
 /**

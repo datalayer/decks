@@ -172,4 +172,26 @@ describe('the toolbar’s Add slide and Remove slide', () => {
     await ready();
     expect(seen).toHaveLength(2);
   });
+
+  it('orders the toolbar: Download PDF, Export and Import, then the slides, Layout and Edit slide last', () => {
+    const html = renderToStaticMarkup(
+      createElement(DeckView, { spec, printPath: '/print', onSpecChange: () => undefined }),
+    );
+    const at = (text: string) => {
+      const found = html.indexOf(text);
+      expect(found, text).toBeGreaterThan(-1);
+      return found;
+    };
+    const pdf = at('Download PDF');
+    const exporting = at('>Export<');
+    const importing = at('>Import<');
+    const addSlide = at('data-deck-add-slide=');
+    const layout = at('>Layout<');
+    const edit = at('>Edit slide<');
+    expect(pdf).toBeLessThan(exporting);
+    expect(exporting).toBeLessThan(importing);
+    expect(importing).toBeLessThan(at('>Present<'));
+    expect(addSlide).toBeLessThan(layout);
+    expect(layout).toBeLessThan(edit);
+  });
 });
