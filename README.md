@@ -242,10 +242,10 @@ Both modes run in the example app: `make dev-app`, then `?example=editor`
 
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to thirteen controls, in this order:
-**Thumbnails**, **Notes**, **Export**, **Import**, **Play**, **Video**, **Present**, **Draw**, four that
+`DeckView` draws the deck's title and up to fourteen controls, in this order:
+**Thumbnails**, **Notes**, **Export**, **Import**, **Play**, **Video**, **Present**, **Draw**, five that
 open a side panel beside the deck (under it on a narrow screen):
-**Appearance**, **Template**, **Layout** and **Edit slide**, and **Add slide** and
+**Appearance**, **Deck**, **Template**, **Layout** and **Edit slide**, and **Add slide** and
 **Remove slide** (`slides`). One prop says which:
 
 ```tsx
@@ -264,6 +264,11 @@ open a side panel beside the deck (under it on a narrow screen):
   it up or down and deletes it; a thumbnail is dragged onto the slide whose
   place it takes; Alt+↑ and Alt+↓ move, Ctrl/⌘+D copies, Delete removes; and
   what happened is said in a live region.
+- **Deck** (`deck`) opens the deck's own fields: its name, subtitle,
+  description, emoji, and the footer (shown or not, the logo, slide numbers,
+  the copyright holder and first year, a note, the logo's link). Below them,
+  the `deck:` part of the spec as YAML, for the fields the form leaves out.
+  A change shows on the deck at once; an emptied optional field is dropped.
 - **Edit slide** (`edit`) opens the words of the current slide as fields: its
   title and subtitle, the lines its layout has (a statement, a quote, a
   caption, a call to action), its points one per line when they are plain
@@ -276,8 +281,8 @@ open a side panel beside the deck (under it on a narrow screen):
   previous one when the last was removed). A deck keeps one slide: on the last
   one the minus is greyed and says why.
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all thirteen when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,export")` reads a
+  all fourteen when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Deck, Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,export")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
 - A button named still needs what it works with: Export's **PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and

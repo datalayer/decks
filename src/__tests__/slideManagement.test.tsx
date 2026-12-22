@@ -400,6 +400,42 @@ describe('the panels', () => {
     expect(switchBlock({ type: 'text', content: 'Revenue' }, 'metrics')).toEqual({ type: 'metrics', metrics: [{ value: '—', label: 'Revenue' }] });
   });
 
+  it('edits a column of bullets as fields: its type, and its points one per line', () => {
+    const changes: SlideSpec[] = [];
+    const three = {
+      type: 'three-columns',
+      title: 'From an example',
+      columns: [
+        { type: 'bullets', items: ['reactor.datalayer.tech'], icon: 'check' },
+        { type: 'bullets', items: ['…'] },
+        { type: 'text', content: 'One install' },
+      ],
+    } as unknown as SlideSpec;
+    expect(slideLists(three)).toEqual([
+      { key: 'columns', kind: 'rows', values: (three as any).columns, columns: ['type', 'items', 'icon', 'content'] },
+    ]);
+    const host = mount(
+      createElement(SlidePanel, { id: 'e', slide: three, number: 1, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
+    );
+    expect((host.querySelector('select[data-slide-cell="columns.0.type"]') as HTMLSelectElement).value).toBe('bullets');
+    const items = host.querySelector('textarea[data-slide-cell="columns.0.items"]') as HTMLTextAreaElement;
+    expect(items.value).toBe('reactor.datalayer.tech');
+    // A block shows its own fields: a bullets column has no Content, a text column no Items.
+    expect(host.querySelector('[data-slide-cell="columns.0.content"]')).toBeNull();
+    expect(host.querySelector('[data-slide-cell="columns.2.content"]')).not.toBeNull();
+    expect(host.querySelector('[data-slide-cell="columns.2.items"]')).toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(items, 'One\nTwo');
+      items.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect((changes.at(-1) as any).columns[0]).toEqual({ type: 'bullets', items: ['One', 'Two'], icon: 'check' });
+    const mark = host.querySelector('select[data-slide-cell="columns.0.icon"]') as HTMLSelectElement;
+    expect(Array.from(mark.options).map(option => option.value)).toEqual(['dot', 'check', 'arrow', 'none']);
+    act(() => (host.querySelector('[data-slide-add="columns"]') as HTMLButtonElement).click());
+    expect((changes.at(-1) as any).columns[3]).toEqual({ type: 'text', content: '…' });
+    expect(switchBlock({ type: 'bullets', items: ['One', 'Two'] }, 'text')).toEqual({ type: 'text', content: 'One\nTwo' });
+  });
+
   it('shows the whole slide as its specification, and edits it', () => {
     const changes: SlideSpec[] = [];
     const chart = { type: 'chart', title: 'Revenue by region', chart: { kind: 'bar', data: [{ label: 'South', value: 50 }] }, notes: 'n' } as unknown as SlideSpec;

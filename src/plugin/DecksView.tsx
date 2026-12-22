@@ -48,7 +48,7 @@ const useContributedDecks = (): void => {
   }, [contributed]);
 };
 
-/** One deck as a card: its category as a label, emoji and title, subtitle and size; a press opens it. */
+/** One deck as a card: its category as a label, emoji and title, subtitle, description and size; a press opens it. */
 const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
   const id = deckId(entry);
   return (
@@ -92,6 +92,11 @@ const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
       </Text>
       {entry.spec.deck.subtitle ? (
         <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{entry.spec.deck.subtitle}</Text>
+      ) : null}
+      {entry.spec.deck.description ? (
+        <Text data-deck-card-description="" sx={{ fontSize: 1, color: 'fg.default' }}>
+          {entry.spec.deck.description}
+        </Text>
       ) : null}
       <Text sx={{ fontSize: 0, color: 'fg.muted', mt: 1 }}>
         {entry.spec.slides.length} slides

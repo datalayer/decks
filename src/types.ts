@@ -615,6 +615,11 @@ export type DeckMeta = {
   title: string;
   subtitle?: string;
   /**
+   * What the deck is about, in a sentence or two: on its card in the list of
+   * decks and in what the deck tools answer, never on a slide.
+   */
+  description?: string;
+  /**
    * One emoji for the deck, drawn beside its title where decks are listed:
    * `🚀`, `💊`. A single emoji, not words.
    */

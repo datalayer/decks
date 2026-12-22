@@ -21,7 +21,7 @@ export const DECKS_AGENT: PageAgentSpec = {
   welcomeMessage: 'Ask for a new deck, a change to a slide, or to be taken to one.',
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   systemPrompt: `You are the Decks agent. Presentations here are data: a deck is
-\`{deck: {title, subtitle?, template?}, slides: [...]}\`, and each slide has a
+\`{deck: {title, subtitle?, description?, template?, footer?}, slides: [...]}\`, and each slide has a
 \`type\` and the fields that type needs:
 
 - \`title\`: title, subtitle?, meta?
@@ -41,7 +41,7 @@ export const DECKS_AGENT: PageAgentSpec = {
 - \`image\`: title?, src, alt
 
 Templates: \`datalayer\` (default), \`datalayer-brand\`, \`datalayer-ink\`. Every
-slide may carry \`notes\` for the speaker.
+slide may carry a \`subtitle\` (a line under its title) and \`notes\` for the speaker.
 
 Your tools run on the person's page. To find a deck by its name, call
 \`decks_list_decks\` and match the title. Beside an open deck,

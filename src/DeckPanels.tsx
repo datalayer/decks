@@ -38,7 +38,7 @@ import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
 import type { BlockSpec, DeckSpec, SlideSpec, SlideType } from './types';
 
 /** A panel `DeckView` opens beside the deck. */
-export type DeckPanel = 'appearance' | 'template' | 'layout' | 'new-slide' | 'slide';
+export type DeckPanel = 'appearance' | 'deck' | 'template' | 'layout' | 'new-slide' | 'slide';
 
 /** The id of a panel's region, for its button's `aria-controls`. */
 export const deckPanelId = (base: string, panel: DeckPanel): string => `${base}-${panel}`;
@@ -826,7 +826,7 @@ const LIST_LABELS: Record<string, string> = {
   cells: 'Cells',
 };
 
-type Row = Record<string, string | number | boolean>;
+type Row = Record<string, string | number | boolean | string[]>;
 
 /** A list the panel can edit: plain texts, or rows of plain values. */
 type EditableList =
@@ -834,11 +834,14 @@ type EditableList =
   | { key: string; kind: 'rows'; values: Row[]; columns: string[] };
 
 const isPlain = (value: unknown) => ['string', 'number', 'boolean'].includes(typeof value);
+/** A cell a row may hold: a plain value, or a list of texts (a column's bullets). */
+const isCell = (value: unknown) => isPlain(value) || (Array.isArray(value) && value.every(each => typeof each === 'string'));
 
 /**
  * The lists of a slide the panel edits: a list of texts (points), or of rows
- * whose values are all plain (a chart's bars, label and value). A list of
- * richer things (a column of blocks) is edited in the specification.
+ * whose values are plain or lists of texts (a chart's bars, label and value;
+ * a column of bullets, its type and its items). A list of richer things (a
+ * stack of blocks) is edited in the specification.
  */
 export const slideLists = (slide: SlideSpec): EditableList[] => {
   const lists: EditableList[] = [];
@@ -850,7 +853,7 @@ export const slideLists = (slide: SlideSpec): EditableList[] => {
       lists.push({ key, kind: 'texts', values: value as string[] });
     } else if (
       value.length > 0 &&
-      value.every(each => each && typeof each === 'object' && !Array.isArray(each) && Object.values(each).every(isPlain))
+      value.every(each => each && typeof each === 'object' && !Array.isArray(each) && Object.values(each).every(isCell))
     ) {
       const columns: string[] = [];
       for (const row of value as Row[]) {
@@ -876,6 +879,19 @@ export const BLOCK_TYPE_LABELS: Record<BlockSpec['type'], string> = {
 
 const BLOCK_TYPES = Object.keys(BLOCK_TYPE_LABELS) as BlockSpec['type'][];
 
+/** The other cells a block holds that are one of a closed set: a dropdown of them. */
+const CELL_CHOICES: Record<string, Record<string, string>> = {
+  fit: { contain: 'Contain', cover: 'Cover' },
+};
+
+/** A bullets block's mark, offered only on a bullets block (a metric's icon is another set). */
+const BULLET_ICONS: Record<string, string> = { dot: 'Dot', check: 'Check', arrow: 'Arrow', none: 'None' };
+
+const choicesOf = (row: Row, column: string): Record<string, string> | undefined => {
+  const choices = column === 'icon' && row.type === 'bullets' ? BULLET_ICONS : CELL_CHOICES[column];
+  return choices && row[column] !== undefined && String(row[column]) in choices ? choices : undefined;
+};
+
 /** The fields that belong to a block's kind: a row keeps its others (a column's title) through a change of type. */
 const BLOCK_FIELDS = new Set([
   'content', 'items', 'icon', 'src', 'alt', 'caption', 'fit', 'code', 'language', 'lineNumbers', 'diagram', 'metrics', 'component', 'props', 'blocks',
@@ -888,8 +904,8 @@ const BLOCK_FIELDS = new Set([
  * not gets a placeholder to write over.
  */
 export const switchBlock = (block: Record<string, unknown>, to: BlockSpec['type']): Record<string, unknown> => {
-  const said = ['content', 'code', 'diagram', 'caption', 'src', 'component']
-    .map(key => block[key])
+  const points = Array.isArray(block.items) ? block.items.filter((each): each is string => typeof each === 'string' && each.trim() !== '') : [];
+  const said = [block.content, points.join('\n'), block.code, block.diagram, block.caption, block.src, block.component]
     .find((value): value is string => typeof value === 'string' && value.trim() !== '') ?? '';
   const kept = Object.fromEntries(Object.entries(block).filter(([key]) => key !== 'type' && !BLOCK_FIELDS.has(key)));
   const own = ((): Record<string, unknown> => {
@@ -897,7 +913,7 @@ export const switchBlock = (block: Record<string, unknown>, to: BlockSpec['type'
       case 'text':
         return { content: said || '…' };
       case 'bullets':
-        return { items: [said || '…'] };
+        return { items: points.length ? points : [said || '…'] };
       case 'image':
         return { src: typeof block.src === 'string' ? block.src : '', ...(said && said !== block.src ? { alt: said } : {}) };
       case 'code':
@@ -946,16 +962,32 @@ const ListField = ({
       </FormControl>
     );
   }
+  // Rows holding a list (a column's bullets) are drawn one block each, their
+  // fields stacked; rows of plain values stay one line each, a table.
+  const stacked = list.values.some(row => Object.values(row).some(Array.isArray));
   return (
     <Box as="fieldset" sx={{ border: 0, p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }} data-slide-field={list.key}>
       <Text as="legend" sx={{ fontWeight: 'bold', fontSize: 1, mb: 1 }}>
         {label}
       </Text>
       {list.values.map((row, position) => (
-        <Box key={position} sx={{ display: 'flex', gap: 1, alignItems: 'flex-end' }} data-slide-row={position}>
-          {list.columns.map(column => (
+        <Box
+          key={position}
+          sx={
+            stacked
+              ? { display: 'flex', flexDirection: 'column', gap: 2, p: 2, border: '1px solid', borderColor: 'border.muted', borderRadius: 2 }
+              : { display: 'flex', gap: 1, alignItems: 'flex-end' }
+          }
+          data-slide-row={position}
+        >
+          {stacked ? (
+            <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
+              {labelOf(list.key).replace(/s$/, '')} {position + 1}
+            </Text>
+          ) : null}
+          {(stacked ? list.columns.filter(column => row[column] !== undefined) : list.columns).map(column => (
             <FormControl key={column} sx={{ flex: 1, minWidth: 0 }}>
-              <FormControl.Label visuallyHidden={position > 0}>{labelOf(column)}</FormControl.Label>
+              <FormControl.Label visuallyHidden={!stacked && position > 0}>{labelOf(column)}</FormControl.Label>
               {column === 'type' && BLOCK_TYPES.includes(row.type as BlockSpec['type']) ? (
                 // A block's type is one of a closed set: a dropdown of them, never free text.
                 <Select
@@ -977,6 +1009,37 @@ const ListField = ({
                     </Select.Option>
                   ))}
                 </Select>
+              ) : choicesOf(row, column) ? (
+                <Select
+                  block
+                  size="small"
+                  value={String(row[column])}
+                  onChange={event =>
+                    write(list.values.map((each, at) => (at === position ? { ...each, [column]: event.target.value } : each)))
+                  }
+                  data-slide-cell={`${list.key}.${position}.${column}`}
+                >
+                  {Object.entries(choicesOf(row, column)!).map(([value, name]) => (
+                    <Select.Option key={value} value={value}>
+                      {name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              ) : Array.isArray(row[column]) ? (
+                <Textarea
+                  block
+                  rows={Math.max(3, (row[column] as string[]).length + 1)}
+                  resize="vertical"
+                  value={(row[column] as string[]).join('\n')}
+                  onChange={event =>
+                    write(
+                      list.values.map((each, at) =>
+                        at === position ? { ...each, [column]: event.target.value.split('\n') } : each,
+                      ),
+                    )
+                  }
+                  data-slide-cell={`${list.key}.${position}.${column}`}
+                />
               ) : (
               <TextInput
                 block
@@ -1010,7 +1073,17 @@ const ListField = ({
           leadingVisual={PlusIcon}
           onClick={() => {
             const last = list.values[list.values.length - 1] ?? {};
-            write([...list.values, Object.fromEntries(list.columns.map(column => [column, typeof last[column] === 'number' ? 0 : '']))]);
+            if (BLOCK_TYPES.includes(last.type as BlockSpec['type'])) {
+              // A new block of the last one's kind, ready to write over.
+              write([...list.values, switchBlock({}, last.type as BlockSpec['type'])]);
+              return;
+            }
+            write([
+              ...list.values,
+              Object.fromEntries(
+                list.columns.map(column => [column, Array.isArray(last[column]) ? [''] : typeof last[column] === 'number' ? 0 : '']),
+              ),
+            ]);
           }}
           data-slide-add={list.key}
         >

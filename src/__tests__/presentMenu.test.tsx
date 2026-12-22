@@ -386,6 +386,7 @@ describe('DeckView', () => {
       'thumbnails',
       'notes',
       'appearance',
+      'deck',
       'template',
       'layout',
       'edit',

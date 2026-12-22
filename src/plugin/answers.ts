@@ -27,6 +27,8 @@ export type DeckSummary = {
   slug: string;
   title: string;
   subtitle?: string;
+  /** What the deck is about, from `deck.description`. */
+  description?: string;
   /** How many slides. */
   slides: number;
   source?: DeckEntry['source'];
@@ -38,6 +40,7 @@ export const deckSummary = (entry: DeckEntry): DeckSummary => ({
   slug: entry.slug,
   title: entry.spec.deck.title,
   subtitle: entry.spec.deck.subtitle,
+  description: entry.spec.deck.description,
   slides: entry.spec.slides.length,
   source: entry.source,
 });

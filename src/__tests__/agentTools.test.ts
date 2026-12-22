@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DECKS_AGENT_TOOLS, DECKS_COMMANDS, DECKS_DATA_COMMANDS } from '../plugin';
+import { DEFAULT_LAYOUTS } from '../slides';
 
 const root = resolve(__dirname, '../..');
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
@@ -35,5 +36,26 @@ describe('the agent tools bundle', () => {
       );
     expect([...commands].sort()).toEqual([...registered].sort());
     expect(new Set(DECKS_AGENT_TOOLS.toolset).size).toBe(DECKS_AGENT_TOOLS.commands.length);
+  });
+
+  it('tells the agent every slide type, and the deck fields a person edits', () => {
+    const bundle = read('src/plugin/agentTools.json') as {
+      commands: { name: string; parameters?: { properties?: Record<string, { description?: string }> } }[];
+    };
+    const described = (field: string) =>
+      bundle.commands
+        .map((tool) => tool.parameters?.properties?.[field]?.description)
+        .filter((text): text is string => Boolean(text));
+    const slides = described('slide_spec');
+    expect(slides.length).toBeGreaterThan(0);
+    for (const text of slides) {
+      for (const type of Object.keys(DEFAULT_LAYOUTS)) expect(text).toContain(type);
+      expect(text).toContain('subtitle');
+    }
+    const specs = described('spec');
+    expect(specs.length).toBeGreaterThan(0);
+    for (const text of specs) {
+      for (const field of ['title', 'subtitle', 'description', 'footer']) expect(text).toContain(field);
+    }
   });
 });

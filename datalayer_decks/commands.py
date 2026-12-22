@@ -169,6 +169,7 @@ def deck_summary(record: DeckRecord) -> dict[str, Any]:
         "slug": record.slug,
         "title": meta.get("title", ""),
         "subtitle": meta.get("subtitle"),
+        "description": meta.get("description"),
         "slides": len(_slides_of(record)),
         "source": "server",
     }

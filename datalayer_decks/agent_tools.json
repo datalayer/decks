@@ -8,7 +8,7 @@
     {
       "name": "decks_list_decks",
       "command": "decks.listDecks",
-      "description": "Every deck: id, collection, slug, title, subtitle and slide count. Use the id with the other deck tools."
+      "description": "Every deck: id, collection, slug, title, subtitle, description and slide count. Use the id with the other deck tools."
     },
     {
       "name": "decks_get_deck",
@@ -40,7 +40,7 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?, emoji?, icon?}, slides: [...]}` (`emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`). Leave it out when copying an example."
+            "description": "The deck specification: `{deck: {title, subtitle?, description?, template?, emoji?, icon?, footer?}, slides: [...]}` (`description`: a sentence or two on what the deck is about, never drawn on a slide; `emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`; `footer`: `{enabled?, logo?, slideNumbers?, holder?, since?, note?, href?}`, overrides of the template's footer). Leave it out when copying an example."
           },
           "example": {
             "type": "string",
@@ -67,7 +67,7 @@
     {
       "name": "decks_update_deck",
       "command": "decks.updateDeck",
-      "description": "Replace a deck's whole record — collection, slug and spec — by id. The same slug keeps the address.",
+      "description": "Replace a deck's whole record — collection, slug and spec — by id. The same slug keeps the address. To change the deck's name, subtitle, description or footer, read it with decks_get_deck and send the spec back with only `deck` changed.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -80,7 +80,7 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?, emoji?, icon?}, slides: [...]}` (`emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`)."
+            "description": "The deck specification: `{deck: {title, subtitle?, description?, template?, emoji?, icon?, footer?}, slides: [...]}` (`description`: a sentence or two on what the deck is about, never drawn on a slide; `emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`; `footer`: `{enabled?, logo?, slideNumbers?, holder?, since?, note?, href?}`, overrides of the template's footer)."
           },
           "collection": {
             "type": "string"
@@ -110,7 +110,7 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
@@ -137,7 +137,7 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
@@ -217,7 +217,7 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
@@ -303,7 +303,7 @@
     {
       "name": "decks_print",
       "command": "decks.print",
-      "description": "Open the print view of the open deck in a new tab, for Save as PDF. The result carries the address in case the browser blocked the new tab."
+      "description": "Open the print view of the open deck in a new tab, for Save as PDF (the person reaches the same from Export → PDF). The result carries the address in case the browser blocked the new tab."
     }
   ]
 }

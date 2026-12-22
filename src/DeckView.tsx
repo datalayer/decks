@@ -25,6 +25,7 @@ import {
   NoteIcon,
   PaintbrushIcon,
   FileCodeIcon,
+  GearIcon,
   ProjectTemplateIcon,
   PauseIcon,
   PlayIcon,
@@ -68,6 +69,7 @@ import {
   deckPanelId,
   type DeckPanel,
 } from './DeckPanels';
+import { DeckSettingsPanel } from './DeckSettingsPanel';
 import {
   NEW_SLIDE_LAYOUTS,
   addSlideAfter,
@@ -415,7 +417,7 @@ export const DeckView = ({
     colorMode: asked.colorMode ?? hosts.colorMode,
   };
   const shows = (control: DeckControl): boolean => controls.includes(control);
-  // Template, Layout and Edit slide change the deck: only for its owner.
+  // Deck, Template, Layout and Edit slide change the deck: only for its owner.
   const offers = (control: DeckControl): boolean =>
     shows(control) && (owner || !OWNER_DECK_CONTROLS.includes(control));
 
@@ -695,6 +697,9 @@ export const DeckView = ({
     ...(offers('appearance')
       ? [{ id: 'appearance', group: 'panels', label: 'Appearance', icon: PaintbrushIcon, active: panel === 'appearance', onSelect: () => openPanel('appearance') }]
       : []),
+    ...(offers('deck')
+      ? [{ id: 'deck', group: 'panels', label: 'Deck', icon: GearIcon, active: panel === 'deck', onSelect: () => openPanel('deck') }]
+      : []),
     ...(offers('template')
       ? [{ id: 'template', group: 'panels', label: 'Template', icon: ProjectTemplateIcon, active: panel === 'template', onSelect: () => openPanel('template') }]
       : []),
@@ -731,6 +736,14 @@ export const DeckView = ({
           owner={owner}
           current={inForce}
           onChoose={chooseAppearance}
+          onClose={closePanel}
+        />
+      )}
+      {panel === 'deck' && owner && (
+        <DeckSettingsPanel
+          id={deckPanelId(panelBase, 'deck')}
+          spec={spec}
+          onChange={next => onSpecChange?.(next)}
           onClose={closePanel}
         />
       )}
@@ -976,6 +989,7 @@ export const DeckView = ({
           )}
           {shows('draw') && <DrawControl drawing={drawing} index={index} />}
           {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
+          {offers('deck') && panelButton('deck', 'Deck', GearIcon)}
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
           {offers('slides') && currentLayout && (
             <>
