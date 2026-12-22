@@ -974,7 +974,7 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
   return (
     <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
       <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
-        Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]}: what you type shows on the slide at once.
+        Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]} · live editing
       </Text>
       {slideTextFields(slide).map(key => {
         const value = typeof held[key] === 'string' ? (held[key] as string) : '';
