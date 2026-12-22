@@ -78,6 +78,24 @@ export const insertSlideAt = (spec: DeckSpec, at: number, slide: SlideSpec): Sli
 };
 
 /**
+ * The layout a slide added after the one at `index` takes when none is
+ * chosen: that slide's, or `bullets` where its layout is not one a new slide
+ * is offered in (`component`).
+ */
+export const layoutAfter = (spec: DeckSpec, index: number): SlideType => {
+  assertIndex(spec, index);
+  const current = spec.slides[index].type;
+  return NEW_SLIDE_LAYOUTS.some(each => each.type === current) ? current : 'bullets';
+};
+
+/**
+ * A new slide right after the one at `index`, and shown: in the layout
+ * `type`, or the current slide's (`layoutAfter`) when none is chosen.
+ */
+export const addSlideAfter = (spec: DeckSpec, index: number, type?: SlideType): SlidesChange =>
+  insertSlideAt(spec, index + 1, newSlide(type ?? layoutAfter(spec, index)));
+
+/**
  * A copy of the slide at `index`, right after it, and shown. A slide with an
  * id gets one of its own: two slides never share an id.
  */

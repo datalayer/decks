@@ -78,7 +78,7 @@ afterEach(() => {
 
 describe('controls', () => {
   it('lists eleven buttons, Slides first, the readers without Template, Layout and Edit slide', () => {
-    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout', 'edit']);
+    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout', 'edit', 'slides']);
     expect(READER_DECK_CONTROLS).not.toContain('edit');
     expect(READER_DECK_CONTROLS).toContain('draw');
     expect(READER_DECK_CONTROLS).toContain('thumbnails');

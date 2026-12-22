@@ -14,6 +14,7 @@
 
 ### Added
 
+- The deck's toolbar adds and removes slides for its owner (`slides` control, in `OWNER_DECK_CONTROLS`): a split button whose plus adds a slide after the current one in its layout, whose menu lists every layout to add one in, and a minus that removes the current slide (refused on the last one). `addSlideAfter` and `layoutAfter` join the slide operations.
 - The agent's chat in `decks serve` chooses how it is shown from its header, signed in or not: full-height, floating, draggable, assistant, or docked as a sidebar panel beside the page, which makes room for it (`@datalayer/agent-runtimes` 1.13.58).
 - **New deck** starts from the starter deck or from a copy of an example: the dialog's *Start from* lists the page's examples, and a copy takes your title (and subtitle) and keeps the example's template. `decks.new` takes `{ example }` to open the dialog on one, and `decks.createDeck` (the agent's `decks_create_deck`) takes `example`, `title` and `subtitle` in place of a `spec`; an unknown example is refused.
 

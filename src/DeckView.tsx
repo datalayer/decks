@@ -16,10 +16,11 @@ import type { JSX } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
-import { Button, Flash, Heading, Text } from '@primer/react';
+import { ActionList, ActionMenu, Button, ButtonGroup, Flash, Heading, IconButton, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
+  DashIcon,
   DownloadIcon,
   NoteIcon,
   PaintbrushIcon,
@@ -27,11 +28,13 @@ import {
   ProjectTemplateIcon,
   PauseIcon,
   PlayIcon,
+  PlusIcon,
   ScreenFullIcon,
   ScreenNormalIcon,
   SidebarCollapseIcon,
   SidebarExpandIcon,
   SquareFillIcon,
+  TriangleDownIcon,
   VideoIcon,
 } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
@@ -65,7 +68,16 @@ import {
   deckPanelId,
   type DeckPanel,
 } from './DeckPanels';
-import { duplicateSlideAt, insertSlideAt, moveSlide, newSlide, removeSlideAt, type SlidesChange } from './slideOps';
+import {
+  NEW_SLIDE_LAYOUTS,
+  addSlideAfter,
+  duplicateSlideAt,
+  layoutAfter,
+  moveSlide,
+  removeSlideAt,
+  type SlidesChange,
+} from './slideOps';
+import { SLIDE_LAYOUT_LABELS } from './slideLayouts';
 import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
 import { DeckThumbnails, VIGNETTE_WIDTH, useThumbnails, type ThumbnailsEdit } from './DeckThumbnails';
 import { inDeckChrome } from './deckChrome';
@@ -585,8 +597,17 @@ export const DeckView = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec]);
   const addSlide = (type: SlideType) => {
-    changeSlides(insertSlideAt(spec, index + 1, newSlide(type)));
+    changeSlides(addSlideAfter(spec, index, type));
     closePanel();
+  };
+  // The toolbar's Add slide (after the current one, in its layout or one
+  // chosen from the menu) and Remove slide. A deck keeps one slide.
+  const currentLayout = spec.slides[index] ? layoutAfter(spec, index) : undefined;
+  const lastSlide = spec.slides.length <= 1;
+  const removeCurrent = () => {
+    if (!lastSlide && spec.slides[index]) {
+      changeSlides(removeSlideAt(spec, index));
+    }
   };
   const onPdf = () => {
     if (!printPath) {
@@ -942,6 +963,55 @@ export const DeckView = ({
           {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
           {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
           {offers('edit') && panelButton('slide', 'Edit slide', FileCodeIcon)}
+          {offers('slides') && currentLayout && (
+            <>
+              {/* A split button: the plus adds a slide in the current one's
+                  layout, the triangle lists the layouts to choose from. */}
+              <ButtonGroup data-deck-add-slide="">
+                <IconButton
+                  icon={PlusIcon}
+                  aria-label="Add slide"
+                  description={`Add a ${SLIDE_LAYOUT_LABELS[currentLayout]} slide after slide ${index + 1}`}
+                  onClick={() => changeSlides(addSlideAfter(spec, index))}
+                  data-deck-add-slide-same=""
+                />
+                <ActionMenu>
+                  <ActionMenu.Anchor>
+                    <IconButton
+                      icon={TriangleDownIcon}
+                      aria-label="Add slide in a layout"
+                      data-deck-add-slide-layouts=""
+                    />
+                  </ActionMenu.Anchor>
+                  <ActionMenu.Overlay width="small">
+                    <ActionList data-deck-add-slide-menu="">
+                      <ActionList.Group>
+                        <ActionList.GroupHeading>{`New slide after slide ${index + 1}`}</ActionList.GroupHeading>
+                        {NEW_SLIDE_LAYOUTS.map(({ type, label }) => (
+                          <ActionList.Item
+                            key={type}
+                            data-deck-add-slide-layout={type}
+                            onSelect={() => changeSlides(addSlideAfter(spec, index, type))}
+                          >
+                            {label}
+                          </ActionList.Item>
+                        ))}
+                      </ActionList.Group>
+                    </ActionList>
+                  </ActionMenu.Overlay>
+                </ActionMenu>
+              </ButtonGroup>
+              <IconButton
+                icon={DashIcon}
+                aria-label="Remove slide"
+                description={lastSlide ? 'A deck keeps at least one slide' : `Remove slide ${index + 1}`}
+                aria-disabled={lastSlide || undefined}
+                inactive={lastSlide}
+                onClick={removeCurrent}
+                data-deck-remove-slide=""
+              />
+            </>
+          )}
         </Box>
       </Box>
 

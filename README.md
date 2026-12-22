@@ -233,10 +233,11 @@ Both modes run in the example app: `make dev-app`, then `?example=editor`
 
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to eleven buttons, in this order:
-**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and four that
+`DeckView` draws the deck's title and up to twelve controls, in this order:
+**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, four that
 open a side panel beside the deck (under it on a narrow screen):
-**Appearance**, **Template**, **Layout** and **Edit slide**. One prop says which:
+**Appearance**, **Template**, **Layout** and **Edit slide**, and **Add slide** and
+**Remove slide** (`slides`). One prop says which:
 
 ```tsx
 <DeckView spec={spec} controls={['thumbnails', 'notes', 'pdf', 'present', 'appearance']} />
@@ -258,13 +259,20 @@ open a side panel beside the deck (under it on a narrow screen):
   title and subtitle, the lines its layout has (a statement, a quote, a
   caption, a call to action), its points one per line when they are plain
   text, and its speaker notes. What is typed shows on the slide at once.
+- **Add slide** and **Remove slide** (`slides`): a split button whose plus
+  adds a slide right after the current one in the current slide's layout (a
+  bullets slide after a component slide), and whose triangle lists every
+  layout to add one in; and a minus that removes the current slide. The deck
+  then shows the new slide, or the one that took the removed one's place (the
+  previous one when the last was removed). A deck keeps one slide: on the last
+  one the minus is greyed and says why.
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all eleven when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template, Layout and Edit slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,pdf")` reads a
+  all twelve when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,pdf")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
 - A button named still needs what it works with: **Download PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
-  **Template**, **Layout** and **Edit slide** an `onSpecChange` — they change
+  **Template**, **Layout**, **Edit slide** and **Add/Remove slide** an `onSpecChange` — they change
   the deck, so they are offered to its owner only.
 - `onSpecChange(spec)` — the deck is the reader's to change: the panels and
   the sidebar's slide tools hand the changed spec to the host, which shows it
