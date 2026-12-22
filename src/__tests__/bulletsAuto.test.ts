@@ -77,3 +77,17 @@ describe('Bullets auto', () => {
     expect(spread).toMatchObject({ slide: { type: 'bullets-auto', items: ['One', 'Two', 'Three'] } });
   });
 });
+
+describe('a numbered block', () => {
+  it('draws its points as a numbered list, inside a column as anywhere', async () => {
+    const { Block } = await import('../slides/Blocks');
+    const html = renderToStaticMarkup(createElement(Block, { block: { type: 'numbered', items: ['Sign in', 'Ask'] } }));
+    expect(html).toMatch(/<ol[^>]*dla-bullets--numbered/);
+    expect(html).toContain('Sign in');
+    const deck: DeckSpec = {
+      deck: { title: 'Steps', template: 'datalayer' },
+      slides: [{ type: 'two-columns', title: 'Steps', columns: [{ type: 'numbered', items: ['One'] }, { type: 'text', content: 'Two' }] }],
+    };
+    expect(validateDeck(deck)).toEqual([]);
+  });
+});

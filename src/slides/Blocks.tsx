@@ -312,6 +312,8 @@ export const Block = ({
       );
     case 'bullets':
       return <Bullets items={block.items} icon={block.icon} fragments={fragments} />;
+    case 'numbered':
+      return <Bullets items={block.items} numbered fragments={fragments} />;
     case 'metrics':
       return <Metrics metrics={block.metrics} fragments={fragments} />;
     case 'code':

@@ -31,7 +31,7 @@ export const DECKS_AGENT: PageAgentSpec = {
   \`numbered\` is the same, each point led by its number (steps in order); \`bullets-auto\` and \`numbered-auto\`
   spread the points over the slide's height (a short list that should fill the slide).
 - \`two-columns\`: title, left, right; \`three-columns\`: title, columns.
-  A column is \`{type: 'text', heading?, content}\` or \`{type: 'bullets', heading?, items}\`
+  A column is \`{type: 'text', heading?, content}\` or \`{type: 'bullets', heading?, items}\` or \`{type: 'numbered', heading?, items}\`
 - \`metrics\`: title, metrics: [{value, label, detail?}]
 - \`chart\`: title, series: [{label, value}], max?
 - \`comparison\`: title, columns: [..], rows: [{label, values: [..]}], highlight?

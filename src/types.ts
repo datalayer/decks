@@ -202,6 +202,8 @@ export type SlideTrailSpec = {
 export type BlockSpec =
   | { type: 'text'; content: string }
   | { type: 'bullets'; items: string[]; icon?: BulletIcon }
+  /** Points led by their number: steps in order. */
+  | { type: 'numbered'; items: string[] }
   | {
       type: 'image';
       src: string;

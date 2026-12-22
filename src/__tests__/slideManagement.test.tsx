@@ -434,6 +434,23 @@ describe('the panels', () => {
     act(() => (host.querySelector('[data-slide-add="columns"]') as HTMLButtonElement).click());
     expect((changes.at(-1) as any).columns[3]).toEqual({ type: 'text', content: '…' });
     expect(switchBlock({ type: 'bullets', items: ['One', 'Two'] }, 'text')).toEqual({ type: 'text', content: 'One\nTwo' });
+    expect(switchBlock({ type: 'bullets', items: ['One', 'Two'] }, 'numbered')).toEqual({ type: 'numbered', items: ['One', 'Two'] });
+    expect(BLOCK_TYPE_LABELS.numbered).toBe('Numbered');
+  });
+
+  it('writes a block’s code, diagram and text over several lines', () => {
+    const two = {
+      type: 'two-columns',
+      title: 'Code',
+      columns: [
+        { type: 'code', code: 'a = 1\nb = 2', language: 'python' },
+        { type: 'text', content: 'Line one' },
+      ],
+    } as unknown as SlideSpec;
+    const host = mount(createElement(SlidePanel, { id: 'e', slide: two, number: 1, onChange: () => undefined, onClose: () => undefined }));
+    expect((host.querySelector('textarea[data-slide-cell="columns.0.code"]') as HTMLTextAreaElement).value).toBe('a = 1\nb = 2');
+    expect(host.querySelector('textarea[data-slide-cell="columns.1.content"]')).not.toBeNull();
+    expect(host.querySelector('input[data-slide-cell="columns.0.language"]')).not.toBeNull();
   });
 
   it('shows the whole slide as its specification, and edits it', () => {

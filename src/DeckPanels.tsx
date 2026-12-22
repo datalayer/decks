@@ -869,6 +869,7 @@ export const slideLists = (slide: SlideSpec): EditableList[] => {
 export const BLOCK_TYPE_LABELS: Record<BlockSpec['type'], string> = {
   text: 'Text',
   bullets: 'Bullets',
+  numbered: 'Numbered',
   image: 'Image',
   code: 'Code',
   mermaid: 'Diagram',
@@ -883,6 +884,9 @@ const BLOCK_TYPES = Object.keys(BLOCK_TYPE_LABELS) as BlockSpec['type'][];
 const CELL_CHOICES: Record<string, Record<string, string>> = {
   fit: { contain: 'Contain', cover: 'Cover' },
 };
+
+/** A block's cells that run over lines: a Textarea, not a one-line input. */
+const MULTILINE_CELLS = new Set(['code', 'diagram', 'content']);
 
 /** A bullets block's mark, offered only on a bullets block (a metric's icon is another set). */
 const BULLET_ICONS: Record<string, string> = { dot: 'Dot', check: 'Check', arrow: 'Arrow', none: 'None' };
@@ -913,6 +917,7 @@ export const switchBlock = (block: Record<string, unknown>, to: BlockSpec['type'
       case 'text':
         return { content: said || '…' };
       case 'bullets':
+      case 'numbered':
         return { items: points.length ? points : [said || '…'] };
       case 'image':
         return { src: typeof block.src === 'string' ? block.src : '', ...(said && said !== block.src ? { alt: said } : {}) };
@@ -1038,6 +1043,19 @@ const ListField = ({
                       ),
                     )
                   }
+                  data-slide-cell={`${list.key}.${position}.${column}`}
+                />
+              ) : BLOCK_TYPES.includes(row.type as BlockSpec['type']) && MULTILINE_CELLS.has(column) ? (
+                // A block's code, diagram or text runs over lines: written as such.
+                <Textarea
+                  block
+                  rows={Math.max(3, String(row[column] ?? '').split('\n').length + 1)}
+                  resize="vertical"
+                  value={row[column] === undefined ? '' : String(row[column])}
+                  onChange={event =>
+                    write(list.values.map((each, at) => (at === position ? { ...each, [column]: event.target.value } : each)))
+                  }
+                  sx={column === 'code' || column === 'diagram' ? { fontFamily: 'mono' } : undefined}
                   data-slide-cell={`${list.key}.${position}.${column}`}
                 />
               ) : (
