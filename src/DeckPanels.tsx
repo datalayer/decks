@@ -101,8 +101,6 @@ export const DeckSidePanel = ({ id, title, onClose, children }: SidePanelProps):
       data-deck-panel=""
       // Its keys are its own, not the deck's (see deckChrome).
       data-deck-chrome=""
-      border
-      shadow="none"
       data-deck-panel-floating={floating ? '' : undefined}
       border
       shadow={floating ? 'large' : 'none'}
