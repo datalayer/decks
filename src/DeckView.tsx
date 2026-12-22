@@ -12,7 +12,7 @@
  * @module DeckView
  */
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
@@ -334,6 +334,11 @@ export type DeckViewProps = {
    * would be, and pressed, calls this. Never shown to the deck's owner.
    */
   onCopy?: () => void;
+  /**
+   * Drawn beside the deck's title: what the host says of the deck as a whole,
+   * such as whether its changes are saved (the decks plugin's Save).
+   */
+  status?: ReactNode;
 };
 
 /**
@@ -394,6 +399,7 @@ export const DeckView = ({
   videoPublisher,
   editText = false,
   onCopy,
+  status,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -873,14 +879,17 @@ export const DeckView = ({
         }}
       >
         <Box>
-          <Heading
-            as="h2"
-            sx={{ fontSize: 4, fontWeight: 'bold', mb: 1, display: 'flex', alignItems: 'center', gap: 2 }}
-          >
-            {/* The deck's emoji, its leading visual, before its title. */}
-            {spec.deck.emoji ? <DeckIcon emoji={spec.deck.emoji} size={28} /> : null}
-            <span>{spec.deck.title}</span>
-          </Heading>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', mb: 1 }}>
+            <Heading
+              as="h2"
+              sx={{ fontSize: 4, fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 2 }}
+            >
+              {/* The deck's emoji, its leading visual, before its title. */}
+              {spec.deck.emoji ? <DeckIcon emoji={spec.deck.emoji} size={28} /> : null}
+              <span>{spec.deck.title}</span>
+            </Heading>
+            {status}
+          </Box>
           {spec.deck.subtitle && (
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
           )}

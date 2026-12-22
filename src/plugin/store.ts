@@ -62,6 +62,11 @@ export type DecksState = {
   /** The last thing the backend said that went wrong, for the list to show. */
   error?: string;
   /**
+   * Where the last write of a deck stands, for the Save button above the open
+   * deck: being written, written, or refused (then Save tries again).
+   */
+  saving?: 'saving' | 'saved' | 'failed';
+  /**
    * Whether the reader may rename and delete decks. True unless the host
    * says otherwise (`configureDecksManagement`): a host with accounts turns
    * it off for whoever is not an administrator. It gates every way in — the
@@ -145,7 +150,8 @@ export const useOpenDeck = (): DeckEntry | undefined => {
 };
 
 export const openDeck = (id: string, slide = 1): void =>
-  set({ selected: id, slide, revealed: state.revealed + 1 });
+  // Another deck: the last write's state was the previous one's.
+  set({ selected: id, slide, revealed: state.revealed + 1, ...(id === state.selected ? {} : { saving: undefined }) });
 export const closeDeck = (): void =>
   set({ selected: undefined, slide: 1, revealed: state.revealed + 1 });
 export const goToSlide = (slide: number): void => set({ slide: Math.max(1, slide) });
@@ -424,6 +430,7 @@ const persist = async (
   if (!base) {
     return;
   }
+  set({ saving: 'saving' });
   try {
     const response = await fetch(`${base}${path}`, {
       method,
@@ -433,9 +440,9 @@ const persist = async (
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    set({ error: undefined });
+    set({ error: undefined, saving: 'saved' });
   } catch (error) {
-    set({ error: `${failure}: ${String(error)}` });
+    set({ error: `${failure}: ${String(error)}`, saving: 'failed' });
   }
 };
 
@@ -544,15 +551,30 @@ const describeError = (error: unknown): string => (error instanceof Error ? erro
 const saveToSpace = async (id: string, spec: DeckSpec): Promise<void> => {
   const write = spaceWriters.get(id);
   if (!write) {
-    set({ error: 'This deck is a copy from your space: the change is on screen, not in the space.' });
+    set({ error: 'This deck is a copy from your space: the change is on screen, not in the space.', saving: 'failed' });
     return;
   }
+  set({ saving: 'saving' });
   try {
     await write(spec);
-    set({ error: undefined });
+    set({ error: undefined, saving: 'saved' });
   } catch (error) {
-    set({ error: `The change is on screen but was not saved to the space: ${describeError(error)}` });
+    set({ error: `The change is on screen but was not saved to the space: ${describeError(error)}`, saving: 'failed' });
   }
+};
+
+/**
+ * Write the open deck again, as it is on screen: what Save (and Ctrl/⌘+S)
+ * does. Every change is already written as it is made; this is the way to
+ * try again after a refused write, and to be sure.
+ */
+export const saveOpenDeck = async (): Promise<void> => {
+  const id = state.selected;
+  const entry = id ? deckById(id) : undefined;
+  if (!id || !entry) {
+    return;
+  }
+  await replaceDeck(id, { spec: entry.spec });
 };
 
 /**

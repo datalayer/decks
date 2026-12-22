@@ -16,7 +16,7 @@ import type { JSX, KeyboardEvent } from 'react';
 import { useEffect } from 'react';
 import { Button, Heading, Label, Text } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
-import { PlusIcon } from '@primer/octicons-react';
+import { CheckIcon, PlusIcon } from '@primer/octicons-react';
 import { useContributions } from '@datalayer/reactor/react';
 import { DeckAccess } from '../DeckAccess';
 import { DeckView } from '../DeckView';
@@ -34,6 +34,7 @@ import {
   goToSlide,
   openDeck,
   replaceDeck,
+  saveOpenDeck,
   useDeckEntries,
   useDecksState,
   useOpenDeck,
@@ -107,11 +108,59 @@ const DeckCard = ({ entry }: { entry: DeckEntry }): JSX.Element => {
   );
 };
 
+/**
+ * Save, beside the open deck's title: every change is written as it is made,
+ * and this says so — Saved, or Saving… while a write is on its way. A refused
+ * write turns it into a Save that tries again, with why it was refused.
+ * Ctrl/⌘+S does the same while the deck is open.
+ */
+export const DeckSave = ({ saving, error }: { saving?: 'saving' | 'saved' | 'failed'; error?: string }): JSX.Element => {
+  const failed = saving === 'failed';
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }} data-deck-save={saving ?? 'saved'}>
+      <Button
+        size="small"
+        variant={failed ? 'primary' : 'default'}
+        leadingVisual={failed || saving === 'saving' ? undefined : CheckIcon}
+        disabled={!failed}
+        onClick={() => void saveOpenDeck()}
+        aria-live="polite"
+      >
+        {saving === 'saving' ? 'Saving…' : failed ? 'Save' : 'Saved'}
+      </Button>
+      {failed && error ? <Text sx={{ color: 'danger.fg', fontSize: 0 }}>{error}</Text> : null}
+    </Box>
+  );
+};
+
 export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
-  const { slide, controls, editable, editText, wide, thumbnailsOpen } = useDecksState();
+  const { slide, controls, editable, editText, wide, thumbnailsOpen, saving, error, backendUrl } = useDecksState();
+  // Where the open deck's changes go: the decks server, or the space it came
+  // from. A deck only on this page (no server) is the host's to save; an
+  // example is read only.
+  const saved = Boolean(
+    open &&
+      editable &&
+      !isExample(open) &&
+      ((open.source === 'server' && backendUrl) || (open.source === 'space' && open.space?.saves)),
+  );
+  // Ctrl/⌘+S saves the open deck rather than the browser's page.
+  useEffect(() => {
+    if (!saved) {
+      return undefined;
+    }
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveOpenDeck();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saved]);
 
   if (!open) {
     return (
@@ -222,6 +271,7 @@ export const DecksView = (): JSX.Element => {
         editText={changes && editText === true}
         // An example's one way to edit: a new deck started from it.
         onCopy={example && editable ? () => beginNewDeck(id) : undefined}
+        status={saved ? <DeckSave saving={saving} error={error} /> : undefined}
         printPath={deckPrintPath(open)}
         slide={slide}
         onSlideChange={goToSlide}

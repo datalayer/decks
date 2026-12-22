@@ -13,7 +13,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DecksView } from '../plugin/DecksView';
-import { openDeck, resetDecksState } from '../plugin/store';
+import { configureDeckControls, configureDecksBackend, openDeck, replaceDeck, resetDecksState } from '../plugin/store';
+import { DECK_CONTROLS } from '../deckControls';
 import { clearDecks, registerDecks, type DeckEntry } from '../registry/catalog';
 import type { DeckSpec } from '../types';
 
@@ -53,6 +54,7 @@ beforeEach(() => {
   registerDecks([first, second, locked]);
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   roots.splice(0).forEach(root => act(() => root.unmount()));
   document.body.innerHTML = '';
 });
@@ -109,5 +111,56 @@ describe('the decks view, one deck after another', () => {
     expect(host.querySelector('[aria-label="Deck password"]')).toBeNull();
     act(() => openDeck('tests/locked'));
     expect(host.querySelector('[aria-label="Deck password"]')).not.toBeNull();
+  });
+});
+
+describe('Save, beside the open deck’s title', () => {
+  const save = (host: HTMLElement) => host.querySelector('[data-deck-save] button') as HTMLButtonElement | null;
+
+  it('says Saved once a change is written to the decks server, and Save tries again after a refusal', async () => {
+    const answers = [200, 500, 200];
+    const fetch = vi.fn(async () => new Response('{}', { status: answers.shift() ?? 200 }));
+    vi.stubGlobal('fetch', fetch);
+    configureDecksBackend('http://backend');
+    configureDeckControls(DECK_CONTROLS, { editable: true, editText: true });
+    act(() => openDeck('tests/first'));
+    const host = mount();
+    await ready();
+    expect(save(host)?.textContent).toBe('Saved');
+    expect(save(host)?.disabled).toBe(true);
+
+    await act(async () => {
+      await replaceDeck('tests/first', { spec: deck('First, changed') });
+    });
+    expect(host.querySelector('[data-deck-save]')?.getAttribute('data-deck-save')).toBe('saved');
+
+    await act(async () => {
+      await replaceDeck('tests/first', { spec: deck('First, again') });
+    });
+    expect(save(host)?.textContent).toBe('Save');
+    expect(save(host)?.disabled).toBe(false);
+    expect(host.textContent).toContain('was not saved');
+
+    await act(async () => {
+      save(host)!.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(save(host)?.textContent).toBe('Saved');
+    const [url, init] = fetch.mock.calls.at(-1) as unknown as [string, RequestInit];
+    expect(url).toBe('http://backend/decks/tests/first');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string).spec.deck.title).toBe('First, again');
+  });
+
+  it('is not shown with no server to save to, nor to a reader', async () => {
+    configureDeckControls(DECK_CONTROLS, { editable: true, editText: true });
+    act(() => openDeck('tests/first'));
+    const host = mount();
+    await ready();
+    expect(save(host)).toBeNull();
+    configureDecksBackend('http://backend');
+    configureDeckControls(DECK_CONTROLS, { editable: false });
+    await ready();
+    expect(save(host)).toBeNull();
   });
 });
