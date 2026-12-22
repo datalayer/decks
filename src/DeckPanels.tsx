@@ -23,6 +23,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card } from '@datalayer/primer-addons';
 import { PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   DECK_COLOR_MODES,
   deckThemeOptions,
@@ -621,16 +622,19 @@ const withField = (slide: SlideSpec, key: string, value: string, required: boole
   return next as SlideSpec;
 };
 
-/** The slide read from its specification as typed, or why it cannot be. */
+/** A slide written as its specification: YAML, as a deck's file is. */
+export const slideSpecText = (slide: SlideSpec): string => stringifyYaml(slide);
+
+/** The slide read from its specification as typed (YAML), or why it cannot be. */
 export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: string } => {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = parseYaml(text);
   } catch (error) {
-    return { problem: `Not JSON yet: ${(error as Error).message}` };
+    return { problem: `Not YAML yet: ${(error as Error).message.split('\n')[0]}` };
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { problem: 'A slide is an object: { "type": …, … }.' };
+    return { problem: 'A slide is a mapping: type: …, and its fields.' };
   }
   const type = (parsed as Record<string, unknown>).type;
   if (typeof type !== 'string' || !(type in SLIDE_LAYOUT_LABELS)) {
@@ -641,11 +645,11 @@ export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: s
 
 /**
  * The whole slide, as its specification: everything a layout holds (columns,
- * metrics, a chart's data…), edited as JSON. Each keystroke that reads as a
+ * metrics, a chart's data…), edited as YAML. Each keystroke that reads as a
  * slide shows on it at once; one that does not yet is kept here, with why.
  */
 const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: SlideSpec) => void }): JSX.Element => {
-  const written = JSON.stringify(slide, null, 2);
+  const written = slideSpecText(slide);
   const [draft, setDraft] = useState(written);
   const [problem, setProblem] = useState<string>();
   // What the slide says now, when it was changed elsewhere (a field above,
@@ -675,7 +679,7 @@ const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slid
             return;
           }
           setProblem(undefined);
-          last.current = JSON.stringify(read.slide, null, 2);
+          last.current = slideSpecText(read.slide);
           onChange(read.slide);
         }}
         data-slide-field="spec"
@@ -685,7 +689,7 @@ const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slid
       {problem ? (
         <FormControl.Validation variant="error">{problem}</FormControl.Validation>
       ) : (
-        <FormControl.Caption>The whole slide, as JSON: what the fields above leave out is edited here.</FormControl.Caption>
+        <FormControl.Caption>The whole slide, as YAML: what the fields above leave out is edited here.</FormControl.Caption>
       )}
     </FormControl>
   );

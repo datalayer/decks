@@ -29,6 +29,7 @@ import {
 import { SLIDE_TYPES } from '../slides';
 import { validateDeck } from '../validation';
 import type { DeckSpec, SlideSpec } from '../types';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -330,11 +331,12 @@ describe('the panels', () => {
       createElement(SlidePanel, { id: 'e', slide: chart, number: 3, onChange: (slide: SlideSpec) => changes.push(slide), onClose: () => undefined }),
     );
     const field = host.querySelector('[data-slide-field="spec"]') as HTMLTextAreaElement;
-    expect(JSON.parse(field.value)).toEqual(chart);
-    type(field, '{ "type": "chart", ');
+    expect(field.value).toContain('type: chart\ntitle: Revenue by region\n');
+    expect(parseYaml(field.value)).toEqual(chart);
+    type(field, 'type: chart\ntitle: [By');
     expect(changes).toHaveLength(0);
-    expect(host.textContent).toContain('Not JSON yet');
-    type(field, JSON.stringify({ ...chart, title: 'By region' }));
+    expect(host.textContent).toContain('Not YAML yet');
+    type(field, stringifyYaml({ ...chart, title: 'By region' }));
     expect(changes[0]).toMatchObject({ title: 'By region', chart: { kind: 'bar' } });
   });
 
@@ -388,6 +390,7 @@ describe('the panels', () => {
     expect(slideFromSpec('{"title":"x"}')).toHaveProperty('problem');
     expect(slideFromSpec('[]')).toHaveProperty('problem');
     expect(slideFromSpec('{"type":"title","title":"x"}')).toEqual({ slide: { type: 'title', title: 'x' } });
+    expect(slideFromSpec('type: title\ntitle: x\n')).toEqual({ slide: { type: 'title', title: 'x' } });
   });
 });
 
