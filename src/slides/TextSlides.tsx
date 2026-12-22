@@ -102,6 +102,7 @@ export const QuoteSlide = ({
     total={total}
     title={slide.title}
     backdrop={slide.backdrop}
+    subtitle={slide.subtitle}
     layout={slide.layout ?? 'centered'}
     variant="quote"
   >

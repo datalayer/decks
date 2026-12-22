@@ -385,6 +385,12 @@ html.reveal-print .dla-deck {
   padding: 0;
 }
 
+/* Nor its head: a title or a subtitle on a full-bleed slide keeps the margins. */
+.dla-deck .dla-slide--full-bleed .dla-slide-head {
+  padding: 40px 72px 0;
+  margin-bottom: 20px;
+}
+
 .dla-deck .dla-slide-head {
   flex: 0 0 auto;
   margin-bottom: 28px;
