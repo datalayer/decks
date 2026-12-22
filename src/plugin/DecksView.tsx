@@ -29,7 +29,7 @@ import {
   type DeckEntry,
 } from '../registry/catalog';
 import { DeckCatalog } from './points';
-import { deckSections } from './sections';
+import { deckSections, isExample } from './sections';
 import {
   beginNewDeck,
   goToSlide,
@@ -185,6 +185,11 @@ export const DecksView = (): JSX.Element => {
   }
 
   const id = deckId(open);
+  // An example is read only (the user, 22 December 2026): no change to it, no
+  // drawing on it; who may start decks makes a copy of it to edit, and
+  // everybody may export it.
+  const example = isExample(open);
+  const changes = editable && !example;
   return (
     <DeckAccess
       // One view per deck: what it keeps for the deck on screen (its unlocking,
@@ -197,17 +202,19 @@ export const DecksView = (): JSX.Element => {
     >
       <DeckView
         spec={open.spec}
-        controls={controls}
+        controls={example ? controls.filter((control) => control !== 'draw') : controls}
         wide={wide}
         thumbnailsOpen={thumbnailsOpen}
         deckKey={id}
         // The reader's to change (`configureDeckControls`): the change replaces
         // the catalog's copy — saved by the backend when there is one, by the
         // host otherwise (Decker's Save).
-        onSpecChange={editable ? spec => void replaceDeck(id, { spec }) : undefined}
+        onSpecChange={changes ? spec => void replaceDeck(id, { spec }) : undefined}
         // Its texts edited in place on a double-click, when the deck is the
         // reader's to change and the host asks for it (`configureDeckControls`).
-        editText={editable && editText === true}
+        editText={changes && editText === true}
+        // An example's one way to edit: a new deck started from it.
+        onCopy={example && editable ? () => beginNewDeck(id) : undefined}
         printPath={deckPrintPath(open)}
         slide={slide}
         onSlideChange={goToSlide}

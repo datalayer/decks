@@ -41,9 +41,10 @@ const deck = (title: string, access?: DeckSpec['deck']['access']): DeckSpec => (
   deck: { title, template: 'datalayer', ...(access ? { access } : {}) },
   slides: [{ type: 'section', title }],
 });
-const first: DeckEntry = { collection: 'tests', slug: 'first', spec: deck('First') };
-const second: DeckEntry = { collection: 'tests', slug: 'second', spec: deck('Second') };
-const locked: DeckEntry = { collection: 'tests', slug: 'locked', spec: deck('Locked', { password: 'open sesame' }) };
+// Decks of the store: an example is read only, and offers no drawing.
+const first: DeckEntry = { collection: 'tests', slug: 'first', spec: deck('First'), source: 'server' };
+const second: DeckEntry = { collection: 'tests', slug: 'second', spec: deck('Second'), source: 'server' };
+const locked: DeckEntry = { collection: 'tests', slug: 'locked', spec: deck('Locked', { password: 'open sesame' }), source: 'server' };
 
 const roots: Root[] = [];
 beforeEach(() => {

@@ -33,6 +33,7 @@ import {
 import { deckTemplates } from './templates';
 import { SLIDE_LAYOUT_LABELS, slideLayoutChoices, switchSlide } from './slideLayouts';
 import { NEW_SLIDE_LAYOUTS } from './slideOps';
+import { validateDeckSpec } from './validation';
 import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
@@ -641,6 +642,108 @@ export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: s
     return { problem: `"type" names a layout: ${Object.keys(SLIDE_LAYOUT_LABELS).join(', ')}.` };
   }
   return { slide: parsed as SlideSpec };
+};
+
+/** A whole deck written as its specification: YAML, as a deck's file is (what *Export* downloads). */
+export const deckSpecText = (spec: DeckSpec): string => stringifyYaml(spec);
+
+/** The stem a deck's files are named by: its id, or its title made a slug when it has none. */
+const fileStem = (id: string | undefined, spec: DeckSpec): string =>
+  (id ?? spec.deck.title)
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'deck';
+
+/** The file *Export* downloads the whole deck as: `<deck id>.deck.yaml`. */
+export const deckFileName = (id: string | undefined, spec: DeckSpec): string => `${fileStem(id, spec)}.deck.yaml`;
+
+/** The file *Export* downloads one slide as: `<deck id>-slide-<n>.slide.yaml`, `n` 1-based. */
+export const slideFileName = (id: string | undefined, spec: DeckSpec, number: number): string =>
+  `${fileStem(id, spec)}-slide-${number}.slide.yaml`;
+
+/** What a file read as a deck's specification holds: a deck, one slide, or neither (and why). */
+export type DeckFileContent = { deck: DeckSpec } | { slide: SlideSpec } | { problem: string };
+
+/**
+ * A file's text, read: YAML (JSON reads as YAML too). A mapping with `deck`
+ * and `slides` is a deck, validated as one (`validateDeckSpec`): its errors
+ * refuse it. A mapping with a `type` is a slide (`slideFromSpec`).
+ */
+export const readDeckFile = (text: string): DeckFileContent => {
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(text);
+  } catch (error) {
+    return { problem: `The file is neither YAML nor JSON: ${(error as Error).message.split('\n')[0]}` };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { problem: 'The file holds no deck and no slide: a deck is deck: … and slides: …, a slide is type: ….' };
+  }
+  const record = parsed as Record<string, unknown>;
+  if ('deck' in record || 'slides' in record) {
+    const result = validateDeckSpec(record);
+    if (!result.valid || !result.spec) {
+      const first = result.issues.find(issue => issue.severity !== 'warning') ?? result.issues[0];
+      return { problem: `The file's deck is not valid: ${first ? `${first.where}: ${first.message}` : 'unknown issue'}` };
+    }
+    return { deck: result.spec };
+  }
+  const slide = slideFromSpec(text);
+  if ('problem' in slide) {
+    return { problem: `The file's slide is not valid: ${slide.problem}` };
+  }
+  return slide;
+};
+
+/**
+ * How *Import* loads a file: `replace` the deck with the file's deck,
+ * `append` the file's deck's slides after the last slide, or add the file's
+ * one `slide` after the last slide.
+ */
+export type DeckImportWay = 'replace' | 'append' | 'slide';
+
+/**
+ * The deck once a file is imported the given way, and the slide (0-based) to
+ * land on; or why the file does not fit that way. The deck that comes out is
+ * validated before it is handed back: a slide that would break it is refused.
+ */
+export const importDeckFile = (
+  spec: DeckSpec,
+  text: string,
+  way: DeckImportWay,
+): { spec: DeckSpec; index: number } | { problem: string } => {
+  const read = readDeckFile(text);
+  if ('problem' in read) {
+    return read;
+  }
+  let next: DeckSpec;
+  let index: number;
+  if (way === 'slide') {
+    if (!('slide' in read)) {
+      return {
+        problem: `This file holds a whole deck (${read.deck.slides.length} slides), not one slide: import it with Replace the deck or Add its slides.`,
+      };
+    }
+    next = { ...spec, slides: [...spec.slides, read.slide] };
+    index = spec.slides.length;
+  } else {
+    if (!('deck' in read)) {
+      return { problem: 'This file holds one slide, not a deck: import it with Add a slide.' };
+    }
+    if (way === 'replace') {
+      next = read.deck;
+      index = 0;
+    } else {
+      next = { ...spec, slides: [...spec.slides, ...read.deck.slides] };
+      index = spec.slides.length;
+    }
+  }
+  const result = validateDeckSpec(next);
+  if (!result.valid) {
+    const first = result.issues.find(issue => issue.severity !== 'warning');
+    return { problem: `The deck it makes is not valid: ${first ? `${first.where}: ${first.message}` : 'unknown issue'}` };
+  }
+  return { spec: next, index };
 };
 
 /**

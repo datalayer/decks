@@ -28,7 +28,9 @@ export type DeckControl =
   | 'template'
   | 'layout'
   | 'edit'
-  | 'slides';
+  | 'slides'
+  | 'export'
+  | 'import';
 
 /** Every control, in the toolbar's order: what a deck shows when it is not told otherwise. */
 export const DECK_CONTROLS: readonly DeckControl[] = [
@@ -44,18 +46,22 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
   'layout',
   'edit',
   'slides',
+  'export',
+  'import',
 ];
 
 /**
  * The controls that change the deck: its owner's alone (`DeckView`'s
  * `onSpecChange`). `slides` is the pair that adds a slide after the current
- * one (in its layout, or one chosen) and removes the current one.
+ * one (in its layout, or one chosen) and removes the current one. `import`
+ * loads a deck or slide file into the deck; `export` (the deck or the slide
+ * as YAML) is everybody's.
  */
-export const OWNER_DECK_CONTROLS: readonly DeckControl[] = ['template', 'layout', 'edit', 'slides'];
+export const OWNER_DECK_CONTROLS: readonly DeckControl[] = ['template', 'layout', 'edit', 'slides', 'import'];
 
 /**
  * What a reader is offered: everything but the ones that change the deck
- * (Template, Layout, Edit slide, and adding or removing a slide). The visitors' pages show these — Thumbnails and Draw
+ * (Template, Layout, Edit slide, adding or removing a slide, and Import). The visitors' pages show these — Thumbnails and Draw
  * among them: a drawing is the reader's while the deck is open, never saved.
  */
 export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter(

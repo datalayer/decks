@@ -20,6 +20,7 @@ import { ActionList, ActionMenu, Button, ButtonGroup, Flash, Heading, IconButton
 import { Box } from '@datalayer/primer-addons';
 import {
   ColumnsIcon,
+  CopyIcon,
   DashIcon,
   DownloadIcon,
   NoteIcon,
@@ -89,6 +90,7 @@ import {
   type PresentMenuPosition,
 } from './PresentMenu';
 import { stashDeckForPrint } from './printStash';
+import { DeckTransfer } from './DeckTransfer';
 import { applyTemplate } from './templates';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
@@ -274,7 +276,9 @@ export type DeckViewProps = {
    * into the deck with `onSpecChange`, kept for the reader without. `draw`
    * too: a Pencil, an Eraser and Clear slide over the slide on screen (the
    * `d` key switches it on and off), the strokes kept per slide while the
-   * deck is open and never saved into the spec.
+   * deck is open and never saved into the spec. `export` downloads the deck
+   * (or the slide on screen) as YAML, for everybody; `import` loads a deck or
+   * slide file into the deck, with `onSpecChange` (disabled without).
    */
   controls?: readonly DeckControl[];
   /** Whether the thumbnails start open, until this browser chooses; they do when absent. */
@@ -323,6 +327,12 @@ export type DeckViewProps = {
    * never edited.
    */
   editText?: boolean;
+  /**
+   * The deck is read only and the reader may start a deck of their own from
+   * it (an example): *Make a copy* is offered where the editing controls
+   * would be, and pressed, calls this. Never shown to the deck's owner.
+   */
+  onCopy?: () => void;
 };
 
 /**
@@ -382,6 +392,7 @@ export const DeckView = ({
   onSlideChange,
   videoPublisher,
   editText = false,
+  onCopy,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -573,6 +584,8 @@ export const DeckView = ({
   // deck is handed over, and shown at the slide the change is about once
   // Reveal has the new slides.
   const landOn = useRef<number | undefined>(undefined);
+  // Why the last file picked for Import was refused, until dismissed or a file is imported.
+  const [transferProblem, setTransferProblem] = useState<string | undefined>();
   const changeSlides = (change: SlidesChange) => {
     if (!onSpecChange || change.spec === spec) {
       return;
@@ -1012,8 +1025,37 @@ export const DeckView = ({
               />
             </>
           )}
+          {/* A read-only deck the reader may start one from: the way to edit it, where its editing would be. */}
+          {!owner && onCopy && (
+            <Button
+              title="Make a copy to edit"
+              variant="primary"
+              leadingVisual={CopyIcon}
+              onClick={onCopy}
+              data-deck-make-copy=""
+            >
+              Make a copy
+            </Button>
+          )}
+          <DeckTransfer
+            spec={spec}
+            deckId={deckKey}
+            index={index}
+            exports={shows('export')}
+            imports={shows('import')}
+            onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
+            onProblem={setTransferProblem}
+          />
         </Box>
       </Box>
+      {transferProblem && (
+        <Flash variant="danger" data-deck-import-problem="" sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+          <Text sx={{ flex: 1 }}>{transferProblem}</Text>
+          <Button size="small" onClick={() => setTransferProblem(undefined)}>
+            Dismiss
+          </Button>
+        </Flash>
+      )}
 
       {narrator && explained && narrator.unavailable && (
         <Flash variant="warning" sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>

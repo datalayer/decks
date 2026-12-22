@@ -299,7 +299,9 @@ describe('the Decks view (decks server)', () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');
     const view = readFileSync(join(__dirname, '..', 'plugin', 'DecksView.tsx'), 'utf8');
-    expect(view).toMatch(/editText=\{editable && editText === true\}/);
+    // An example is never the reader's to change: read only, whoever reads it.
+    expect(view).toMatch(/const changes = editable && !example;/);
+    expect(view).toMatch(/editText=\{changes && editText === true\}/);
     const app = readFileSync(join(__dirname, '..', '..', 'app', 'src', 'App.tsx'), 'utf8');
     expect(app).toMatch(/configureDeckControls\(DECK_CONTROLS, \{ editable: true, editText: true/);
   });
