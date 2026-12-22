@@ -35,7 +35,7 @@ const PRINT_FALLBACK_MS = 6000;
 /**
  * The deck as pages, printing itself: `<route>/:collection/:slug/print`.
  *
- * Opened by the Download PDF button in a tab of its own, because Reveal's
+ * Opened by Export's PDF in a tab of its own, because Reveal's
  * print view needs the whole page — it sizes the body, tags the document
  * element and lays every slide out as a page of the slide's proportions. Once
  * Reveal reports the pages ready the print dialog opens, where "Save as PDF"

@@ -14,6 +14,8 @@ same group.
     datalayer decks server talk.yaml  # load and open one YAML deck
     datalayer decks pdf talk.yaml    # the deck's print view saved as talk.pdf
     datalayer decks collage talk.yaml  # every slide on one page: talk-collage.png and .pdf
+    datalayer decks pptx talk.yaml   # one picture a slide, with its notes: talk.pptx
+    datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.yaml
     datalayer decks ls             # what the store holds
     datalayer decks show <id>
     datalayer decks delete <id>
@@ -392,6 +394,71 @@ def collage(
     sheet.save(pdf_target, "PDF", resolution=96.0)
     typer.echo(f"{png_target}: {len(shots)} slides, {across} × {down}")
     typer.echo(f"{pdf_target}: 1 page")
+
+
+@app.command()
+def pptx(
+    deck: Path = _DECK_ARGUMENT,
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="The .pptx to write (else the deck's name with .pptx, beside it)."
+    ),
+    scale: float = typer.Option(2.0, help="Device pixel ratio of each slide's capture (1 for a lighter file)."),
+    theme: Optional[str] = _THEME_OPTION,
+    mode: Optional[str] = _MODE_OPTION,
+    wait: float = _WAIT_OPTION,
+) -> None:
+    """Export a YAML deck to PowerPoint: one picture a slide, with its notes.
+
+    Needs the pptx extra: pip install 'datalayer_decks[pptx]' && playwright install chromium.
+    """
+    try:
+        from .pptx import pptx_from_pictures
+
+        import pptx as _python_pptx  # noqa: F401
+    except ImportError as error:
+        raise typer.BadParameter(
+            "python-pptx is needed: pip install 'datalayer_decks[pptx]' && playwright install chromium"
+        ) from error
+
+    target = (output or deck.with_suffix(".pptx")).resolve()
+    with _print_view(deck, theme, mode, wait, scale) as page:
+        slides = page.query_selector_all(".pdf-page") or page.query_selector_all(".reveal .slides section")
+        if not slides:
+            raise typer.BadParameter("The print view drew no slide.", param_hint="DECK")
+        pictures = [slide.screenshot() for slide in slides]
+    specification = _load_deck(deck)
+    notes = [slide.get("notes") if isinstance(slide, dict) else None for slide in specification.get("slides") or []]
+    title = (specification.get("deck") or {}).get("title") or _title_of(deck.stem)
+    target.write_bytes(pptx_from_pictures(pictures, notes, title))
+    typer.echo(f"{target}: {len(pictures)} slides")
+
+
+@app.command("from-pptx")
+def from_pptx(
+    presentation: Path = typer.Argument(
+        ..., exists=True, dir_okay=False, readable=True, resolve_path=True, help="The PowerPoint file (.pptx)."
+    ),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="The YAML deck to write (else the file's name with .yaml, beside it)."
+    ),
+) -> None:
+    """Import a PowerPoint file as a YAML deck, with its speaker notes.
+
+    Each slide becomes a title, bullets, image or section slide.
+
+    Needs python-pptx: pip install 'datalayer_decks[pptx]'.
+    """
+    try:
+        from .pptx import deck_from_pptx
+
+        spec = deck_from_pptx(presentation.read_bytes(), presentation.name)
+    except ImportError as error:
+        raise typer.BadParameter("python-pptx is needed: pip install 'datalayer_decks[pptx]'") from error
+    except Exception as error:  # python-pptx raises its own errors on a file that is not a .pptx
+        raise typer.BadParameter(f"Not a PowerPoint file: {error}", param_hint="PRESENTATION") from error
+    target = (output or presentation.with_suffix(".yaml")).resolve()
+    target.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    typer.echo(f"{target}: {len(spec['slides'])} slides")
 
 
 @app.command("ls")

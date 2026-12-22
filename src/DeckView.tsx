@@ -22,7 +22,6 @@ import {
   ColumnsIcon,
   CopyIcon,
   DashIcon,
-  FileIcon,
   NoteIcon,
   PaintbrushIcon,
   FileCodeIcon,
@@ -268,7 +267,7 @@ export type DeckViewProps = {
    * every one when absent (`DECK_CONTROLS`). `thumbnails` shows and hides the
    * vignettes of every slide on the left of the deck (open or closed as
    * this browser last chose, and as `thumbnailsOpen` says before that). A button shown still needs what
-   * it works with: a print path for `pdf`, a narrator for `play`, a narrator
+   * it works with: a print path for Export's PDF, a narrator for `play`, a narrator
    * that synthesizes for `video`, and `onSpecChange` for `template`,
    * `layout` and `edit` (*Edit slide*: what the slide says, as fields), which
    * change the deck. With `onSpecChange` the Thumbnails sidebar is a slide
@@ -303,7 +302,7 @@ export type DeckViewProps = {
   deckKey?: string;
   /**
    * Where the deck prints itself, when it has such a place. Opened in a tab of
-   * its own by the Download PDF button (see `DeckPrintPage` for why a tab),
+   * its own by Export's PDF (see `DeckPrintPage` for why a tab),
    * with the theme in force on its address and the deck as it is on screen
    * left for that tab (`stashDeckForPrint`).
    */
@@ -367,7 +366,7 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 
 /**
  * One deck, with the little chrome that belongs to the page rather than to the
- * deck: its name and its buttons — Thumbnails, Notes, Download PDF, Export and Import,
+ * deck: its name and its buttons — Thumbnails, Notes, Export and Import,
  * Play, Video, Present, Draw, Appearance and Template, Add and Remove slide, and last
  * the current slide's Layout and Edit slide — each shown or not by `controls`.
  *
@@ -682,9 +681,6 @@ export const DeckView = ({
     ...(shows('notes')
       ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
       : []),
-    ...(shows('pdf') && printPath
-      ? [{ id: 'pdf', group: 'deck', label: 'Download PDF', icon: FileIcon, onSelect: onPdf }]
-      : []),
     ...(shows('play') && narrator
       ? playing || paused
         ? [
@@ -927,18 +923,15 @@ export const DeckView = ({
               {notesShown ? 'Hide notes' : 'Notes'}
             </Button>
           )}
-          {shows('pdf') && printPath && (
-            <Button title="Download PDF" leadingVisual={FileIcon} onClick={onPdf}>
-              Download PDF
-            </Button>
-          )}
-          {/* Export and Import, beside Download PDF: the deck as a file. */}
+          {/* Export and Import: the deck as a file (YAML, JSON, PDF, PowerPoint, PNG), and back. */}
           <DeckTransfer
             spec={spec}
             deckId={deckKey}
             index={index}
             exports={shows('export')}
             imports={shows('import')}
+            onPdf={printPath ? onPdf : undefined}
+            deck={() => api.current}
             onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
             onProblem={setTransferProblem}
           />

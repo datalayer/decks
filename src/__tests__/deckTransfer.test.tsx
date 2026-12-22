@@ -25,6 +25,7 @@ import {
   slideSpecText,
 } from '../DeckPanels';
 import { DeckView } from '../DeckView';
+import { exportOptions, IMPORT_OPTIONS } from '../DeckTransfer';
 import { DecksView } from '../plugin/DecksView';
 import { configureDeckControls, getDecksState, openDeck, resetDecksState } from '../plugin/store';
 import { DECK_CONTROLS } from '../deckControls';
@@ -179,6 +180,33 @@ describe('export', () => {
     act(() => item.click());
     expect(saved.map(each => each.name)).toEqual(['talks-two.deck.yaml', 'talks-two-slide-2.slide.yaml']);
     expect(parse(await blobText(lastBlob!))).toEqual(two.slides[1]);
+  });
+
+  it('offers every way out: JSON, PDF and PowerPoint for the deck, PowerPoint and PNG for the slide', () => {
+    const names = (pdf: boolean, pictures: boolean) => exportOptions(pdf, pictures).map(option => option.value);
+    expect(names(true, true)).toEqual(['deck', 'json', 'pdf', 'pptx', 'slide', 'slide-pptx', 'slide-png']);
+    // No print view, no PDF; no deck on screen to draw, no PowerPoint and no PNG.
+    expect(names(false, false)).toEqual(['deck', 'json', 'slide']);
+    expect(IMPORT_OPTIONS.map(option => option.value)).toEqual(['replace', 'append', 'slide', 'pptx-replace', 'pptx-append']);
+  });
+
+  it('prints the PDF from the Export menu, and has no Download PDF button of its own', async () => {
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const host = mount(createElement(ThemeProvider, null, createElement(DeckView, { spec: two, deckKey: 'talks/two', printPath: '/talks/two/print' })));
+    await ready();
+    expect(buttonNamed(host, 'Download PDF')).toBeUndefined();
+    const caret = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
+      each => document.getElementById(each.getAttribute('aria-labelledby') ?? '')?.textContent === 'Export options',
+    )!;
+    act(() => caret.click());
+    const labels = Array.from(document.querySelectorAll<HTMLElement>('[role^="menuitem"]')).map(each => each.textContent ?? '');
+    expect(labels.some(label => label.startsWith('PowerPoint'))).toBe(true);
+    expect(labels.some(label => label.startsWith('Current slide, PNG'))).toBe(true);
+    const pdf = Array.from(document.querySelectorAll<HTMLElement>('[role^="menuitem"]')).find(each => each.textContent?.startsWith('PDF'))!;
+    act(() => pdf.click());
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(String(opened.mock.calls[0][0])).toContain('/talks/two/print');
+    opened.mockRestore();
   });
 });
 

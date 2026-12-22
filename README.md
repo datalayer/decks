@@ -34,6 +34,8 @@ datalayer decks ls
 datalayer decks about          # what Decks is, its first commands and its version
 datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf
 datalayer decks collage my-deck.yaml  # every slide on one page: my-deck-collage.png and .pdf
+datalayer decks pptx my-deck.yaml  # one picture a slide, with its notes: my-deck.pptx
+datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.yaml
 ```
 
 `pdf` serves the deck on a free local port, opens its print view in headless
@@ -43,6 +45,13 @@ second page. It needs the `pdf` extra: `pip install 'datalayer_decks[pdf]'`
 then `playwright install chromium`. `collage` captures each slide of the same print view
 and lays them out in a grid (`--columns`, else the smallest square; `--gap`;
 `--scale 2` for a sharper picture), saved as a PNG and a one-page PDF.
+`pptx` captures each slide of the same print view (`--scale 2` by default) and
+writes one picture a PowerPoint slide, 16:9, with the slide's speaker notes;
+`from-pptx` reads a .pptx into a YAML deck (`-o` to name it): a slide with a
+centred title becomes a title slide, one with text a bullets slide, one with only
+a picture an image slide, any other a section, each with its notes. Both need the
+`pptx` extra: `pip install 'datalayer_decks[pptx]'` (then `playwright install
+chromium` for `pptx`).
 
 Installing the package adds a `decks` group to the Datalayer CLI — `server`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
@@ -233,14 +242,14 @@ Both modes run in the example app: `make dev-app`, then `?example=editor`
 
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to twelve controls, in this order:
-**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, four that
+`DeckView` draws the deck's title and up to thirteen controls, in this order:
+**Thumbnails**, **Notes**, **Export**, **Import**, **Play**, **Video**, **Present**, **Draw**, four that
 open a side panel beside the deck (under it on a narrow screen):
 **Appearance**, **Template**, **Layout** and **Edit slide**, and **Add slide** and
 **Remove slide** (`slides`). One prop says which:
 
 ```tsx
-<DeckView spec={spec} controls={['thumbnails', 'notes', 'pdf', 'present', 'appearance']} />
+<DeckView spec={spec} controls={['thumbnails', 'notes', 'export', 'present', 'appearance']} />
 ```
 
 - **Thumbnails** shows and hides the slide sorter on the left of the deck: every
@@ -267,10 +276,10 @@ open a side panel beside the deck (under it on a narrow screen):
   previous one when the last was removed). A deck keeps one slide: on the last
   one the minus is greyed and says why.
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all twelve when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,pdf")` reads a
+  all thirteen when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,export")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
-- A button named still needs what it works with: **Download PDF** a
+- A button named still needs what it works with: Export's **PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
   **Template**, **Layout**, **Edit slide** and **Add/Remove slide** an `onSpecChange` — they change
   the deck, so they are offered to its owner only.
@@ -301,7 +310,7 @@ overview hides it.
 
 **Presenting: right-click for the buttons** — fullscreen shows the deck
 alone, so a right-click on it opens the toolbar's actions in an overlay at the
-pointer: Notes, Download PDF, Play (Pause, Resume, Stop), Video, the Draw
+pointer: Notes, Play (Pause, Resume, Stop), Video, the Draw
 split button, Appearance, Template, Layout and Edit slide — the ones `controls` names,
 Template, Layout and Edit slide for the owner only — and **Exit fullscreen**. It is drawn
 inside the fullscreen deck and in the deck's theme; Primer's overlays (the
@@ -358,7 +367,20 @@ Each panel is a primer-addons `Card` beside the deck, framed like the
 speaker notes; it takes the focus when it opens, Escape closes it and gives
 the focus back to its button.
 
-**Download PDF** opens the print view in a tab of its own with the theme in
+**Export** downloads the deck as YAML (`<deck id>.deck.yaml`); its menu has
+the other ways out: the whole deck as **JSON**, as a **PDF**, or as
+**PowerPoint** (`<deck id>.pptx`: each slide the picture the video draws of
+it, 16:9, with its speaker notes, so PowerPoint shows any kind of slide as it
+is, its text not editable there); the current slide alone as YAML, as
+PowerPoint or as a **PNG**. **Import** replaces the deck with a YAML or JSON
+deck file; its menu adds a deck file's slides or a slide file, or reads a
+**PowerPoint** file to replace the deck or add its slides: a centered title
+makes a title slide, a title with text a bullets slide (a paragraph a
+bullet), a picture alone an image slide, anything else a section; the notes
+are kept. `datalayer decks pptx` and `datalayer decks from-pptx` do the same
+from the command line.
+
+Export's **PDF** opens the print view in a tab of its own with the theme in
 force on its address, and leaves the deck as it is on screen in local storage
 for that tab (`stashDeckForPrint`; a print page reads it with
 `stashedDeckForPrint` when its catalog has no deck at the address — a deck

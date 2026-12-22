@@ -307,6 +307,11 @@ const TILE_SHAPES: Record<SlideType, JSX.Element> = (() => {
     section: <>{bar(6, 15, 36, 5, true)}{bar(6, 23, 4, 2, true)}</>,
     statement: <>{bar(10, 12, 44, 3.5, true)}{bar(14, 18, 36, 3.5, true)}{bar(22, 26, 20)}</>,
     bullets: <>{heading}{[13, 19, 25].map(y => <g key={y}>{bar(8, y, 2.5, 2.5, true)}{bar(13, y, 36)}</g>)}</>,
+    // The same points spread down to the bottom: the space between them is what changes.
+    'bullets-auto': <>{heading}{[12, 21, 30].map(y => <g key={y}>{bar(8, y, 2.5, 2.5, true)}{bar(13, y, 36)}</g>)}</>,
+    // A number is a wider, taller mark than a dot.
+    numbered: <>{heading}{[13, 19, 25].map(y => <g key={y}>{bar(7, y - 0.5, 3.5, 3.5, true)}{bar(13, y, 36)}</g>)}</>,
+    'numbered-auto': <>{heading}{[12, 21, 30].map(y => <g key={y}>{bar(7, y - 0.5, 3.5, 3.5, true)}{bar(13, y, 36)}</g>)}</>,
     columns: <>{heading}{box(6, 12, 25, 19)}{box(33, 12, 25, 19)}</>,
     'two-columns': <>{heading}{box(6, 12, 25, 19)}{box(33, 12, 25, 19)}</>,
     'three-columns': <>{heading}{box(6, 12, 16, 19)}{box(24, 12, 16, 19)}{box(42, 12, 16, 19)}</>,
@@ -648,18 +653,18 @@ export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: s
 export const deckSpecText = (spec: DeckSpec): string => stringifyYaml(spec);
 
 /** The stem a deck's files are named by: its id, or its title made a slug when it has none. */
-const fileStem = (id: string | undefined, spec: DeckSpec): string =>
+export const deckFileStem = (id: string | undefined, spec: DeckSpec): string =>
   (id ?? spec.deck.title)
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'deck';
 
 /** The file *Export* downloads the whole deck as: `<deck id>.deck.yaml`. */
-export const deckFileName = (id: string | undefined, spec: DeckSpec): string => `${fileStem(id, spec)}.deck.yaml`;
+export const deckFileName = (id: string | undefined, spec: DeckSpec): string => `${deckFileStem(id, spec)}.deck.yaml`;
 
 /** The file *Export* downloads one slide as: `<deck id>-slide-<n>.slide.yaml`, `n` 1-based. */
 export const slideFileName = (id: string | undefined, spec: DeckSpec, number: number): string =>
-  `${fileStem(id, spec)}-slide-${number}.slide.yaml`;
+  `${deckFileStem(id, spec)}-slide-${number}.slide.yaml`;
 
 /** What a file read as a deck's specification holds: a deck, one slide, or neither (and why). */
 export type DeckFileContent = { deck: DeckSpec } | { slide: SlideSpec } | { problem: string };
@@ -711,8 +716,17 @@ export const importDeckFile = (
   spec: DeckSpec,
   text: string,
   way: DeckImportWay,
+): { spec: DeckSpec; index: number } | { problem: string } => importDeckContent(spec, readDeckFile(text), way);
+
+/**
+ * The deck once what a file holds (`readDeckFile`, or a PowerPoint read by
+ * `deckOfPptx`) is imported the given way; or why it does not fit that way.
+ */
+export const importDeckContent = (
+  spec: DeckSpec,
+  read: DeckFileContent,
+  way: DeckImportWay,
 ): { spec: DeckSpec; index: number } | { problem: string } => {
-  const read = readDeckFile(text);
   if ('problem' in read) {
     return read;
   }

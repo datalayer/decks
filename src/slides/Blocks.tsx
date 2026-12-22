@@ -40,33 +40,53 @@ export const stepped = (
     element
   );
 
-type BulletsProps = { items: string[]; icon?: BulletIcon; fragments?: boolean };
+type BulletsProps = {
+  items: string[];
+  icon?: BulletIcon;
+  fragments?: boolean;
+  /** Each point led by its number (1, 2, 3…) in an ordered list; `icon` is then not drawn. */
+  numbered?: boolean;
+};
 
 export const Bullets = ({
   items,
   icon = 'dot',
   fragments,
-}: BulletsProps): JSX.Element => (
-  // A list with no marks is a plain list of lines — a set of names, say —
-  // and reads as one at a tighter pitch than points with marks in front.
-  <ul className={icon === 'none' ? 'dla-bullets dla-bullets--plain' : 'dla-bullets'}>
-    {items.map((item, position) => {
-      const key = `${position}-${item.slice(0, 24)}`;
-      return stepped(
-        <li key={key}>
-          {icon !== 'none' && (
-            <span className={`dla-bullet-mark dla-bullet-mark--${icon}`} aria-hidden>
-              {MARKS[icon]}
-            </span>
-          )}
-          <span><EditableText at={['items', position]} text={item} /></span>
-        </li>,
-        fragments,
-        key,
-      );
-    })}
-  </ul>
-);
+  numbered,
+}: BulletsProps): JSX.Element => {
+  const List = numbered ? 'ol' : 'ul';
+  return (
+    // A list with no marks is a plain list of lines — a set of names, say —
+    // and reads as one at a tighter pitch than points with marks in front.
+    <List
+      className={
+        numbered ? 'dla-bullets dla-bullets--numbered' : icon === 'none' ? 'dla-bullets dla-bullets--plain' : 'dla-bullets'
+      }
+    >
+      {items.map((item, position) => {
+        const key = `${position}-${item.slice(0, 24)}`;
+        return stepped(
+          <li key={key}>
+            {numbered ? (
+              <span className="dla-bullet-mark dla-bullet-mark--number" aria-hidden>
+                {position + 1}
+              </span>
+            ) : (
+              icon !== 'none' && (
+                <span className={`dla-bullet-mark dla-bullet-mark--${icon}`} aria-hidden>
+                  {MARKS[icon]}
+                </span>
+              )
+            )}
+            <span><EditableText at={['items', position]} text={item} /></span>
+          </li>,
+          fragments,
+          key,
+        );
+      })}
+    </List>
+  );
+};
 
 type MetricsProps = { metrics: MetricSpec[]; fragments?: boolean };
 

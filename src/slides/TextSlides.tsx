@@ -59,7 +59,11 @@ export const StatementSlide = ({
   </SlideFrame>
 );
 
-/** The workhorse: a title and a handful of points under it. */
+/**
+ * The workhorse: a title and a handful of points under it. As `numbered`
+ * each point is led by its number; as `bullets-auto` or `numbered-auto`
+ * the points take the slide's height, evenly spaced.
+ */
 export const BulletsSlide = ({
   slide,
   theme,
@@ -76,9 +80,10 @@ export const BulletsSlide = ({
     backdrop={slide.backdrop}
     subtitle={slide.subtitle}
     layout={slide.layout}
-    variant="bullets"
+    // `dla-slide--bullets-auto` spreads either list; `dla-slide--bullets` keeps the bullets' pitch.
+    variant={slide.type.endsWith('-auto') ? 'bullets-auto' : 'bullets'}
   >
-    <Bullets items={slide.items} icon={slide.icon} fragments={slide.fragments} />
+    <Bullets items={slide.items} icon={slide.icon} fragments={slide.fragments} numbered={slide.type.startsWith('numbered')} />
   </SlideFrame>
 );
 

@@ -85,6 +85,34 @@ export const everyLayout: DeckSpec = {
     },
 
     {
+      id: 'bullets-auto',
+      type: 'bullets-auto',
+      title: 'Bullets auto',
+      subtitle: 'The points take the slide’s height: fewer points, more space between them.',
+      items: [
+        'Three points spread from under the title to the footer',
+        'Add a fourth and the space between them shrinks',
+        'The text keeps its size: only the spacing moves',
+      ],
+    },
+
+    {
+      id: 'numbered',
+      type: 'numbered',
+      title: 'Numbered',
+      subtitle: 'Each point led by its number, for steps taken in order.',
+      items: ['Write the deck as data', 'Pick a template', 'Present, export or share it'],
+    },
+
+    {
+      id: 'numbered-auto',
+      type: 'numbered-auto',
+      title: 'Numbered auto',
+      subtitle: 'The numbered steps take the slide’s height.',
+      items: ['Set the policy', 'Hold every call', 'Test before deploying', 'Serve the team'],
+    },
+
+    {
       id: 'quote',
       type: 'quote',
       title: 'Somebody else’s words',

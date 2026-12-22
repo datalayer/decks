@@ -693,6 +693,15 @@ html.reveal-print .dla-deck {
   gap: 10px;
 }
 
+/* Bullets auto: the points take the height the slide's body has, the
+   space between them shared evenly, so it grows with fewer points and
+   shrinks with more. A minimum gap keeps a long list from touching. */
+.dla-deck .dla-slide--bullets-auto .dla-bullets {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+
 .dla-deck .dla-bullets li {
   display: flex;
   align-items: flex-start;
@@ -707,6 +716,13 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
   /* A fixed box, so the text of every bullet starts on the same column. */
   width: 1.1em;
+}
+
+.dla-deck .dla-bullet-mark--number {
+  /* Wide enough for two digits: the text of every point starts on the same column. */
+  width: 1.6em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .dla-deck .dla-bullet-mark--dot {

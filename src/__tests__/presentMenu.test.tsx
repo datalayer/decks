@@ -385,7 +385,6 @@ describe('DeckView', () => {
     expect(labels(deck as HTMLElement)).toEqual([
       'thumbnails',
       'notes',
-      'pdf',
       'appearance',
       'template',
       'layout',

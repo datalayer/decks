@@ -37,6 +37,9 @@ export type SlideType =
   | 'section'
   | 'statement'
   | 'bullets'
+  | 'bullets-auto'
+  | 'numbered'
+  | 'numbered-auto'
   | 'columns'
   | 'two-columns'
   | 'three-columns'
@@ -367,8 +370,14 @@ export type StatementSlideSpec = SlideBase & {
   attribution?: string;
 };
 
+/**
+ * A title and points under it. `numbered` leads each point by its number
+ * (1, 2, 3…) instead of a mark. The `-auto` kinds (*Bullets auto*,
+ * *Numbered auto*) spread the points over the slide's height: the
+ * space between them grows with fewer points and shrinks with more.
+ */
 export type BulletsSlideSpec = SlideBase & {
-  type: 'bullets';
+  type: 'bullets' | 'bullets-auto' | 'numbered' | 'numbered-auto';
   items: string[];
   icon?: BulletIcon;
 };

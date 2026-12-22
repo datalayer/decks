@@ -19,7 +19,6 @@
 export type DeckControl =
   | 'thumbnails'
   | 'notes'
-  | 'pdf'
   | 'play'
   | 'video'
   | 'present'
@@ -36,7 +35,6 @@ export type DeckControl =
 export const DECK_CONTROLS: readonly DeckControl[] = [
   'thumbnails',
   'notes',
-  'pdf',
   'export',
   'import',
   'play',
@@ -54,8 +52,8 @@ export const DECK_CONTROLS: readonly DeckControl[] = [
  * The controls that change the deck: its owner's alone (`DeckView`'s
  * `onSpecChange`). `slides` is the pair that adds a slide after the current
  * one (in its layout, or one chosen) and removes the current one. `import`
- * loads a deck or slide file into the deck; `export` (the deck or the slide
- * as YAML) is everybody's.
+ * loads a deck or slide file (or a PowerPoint) into the deck; `export` (the
+ * deck or the slide as YAML, JSON, PDF, PowerPoint or PNG) is everybody's.
  */
 export const OWNER_DECK_CONTROLS: readonly DeckControl[] = ['template', 'layout', 'edit', 'slides', 'import'];
 
@@ -69,7 +67,7 @@ export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter
 );
 
 /**
- * The controls a comma-separated list names (`"thumbnails,notes,pdf,present"`), in the
+ * The controls a comma-separated list names (`"thumbnails,notes,export,present"`), in the
  * toolbar's order; every one when the list is absent. An unknown name is
  * refused, so a typo cannot hide a control silently.
  */

@@ -23,10 +23,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "httpx>=0.27"]
+test = ["pytest>=8", "httpx>=0.27", "python-pptx>=1.0.2"]
 # `datalayer decks pdf` and `collage`: the print view captured by headless Chromium
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
+# `datalayer decks pptx` and `from-pptx`: the export captures each slide of the print
+# view in headless Chromium (as `collage` does) and writes one picture a slide, with
+# its speaker notes; the import reads a .pptx into a deck with python-pptx alone.
+pptx = ["python-pptx>=1.0.2", "playwright>=1.40", "pillow>=10"]
 
 # The command: the `decks` group on its own — `decks server`.
 [project.scripts]
