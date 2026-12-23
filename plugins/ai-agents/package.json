@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks-plugin-ai-agents",
-  "version": "1.0.29",
+  "version": "1.0.30",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -30,7 +30,7 @@
     "agents"
   ],
   "dependencies": {
-    "@datalayer/agent-runtimes": "^1.13.86",
+    "@datalayer/agent-runtimes": "^1.13.87",
     "@datalayer/core": "^1.2.12",
     "@datalayer/primer-addons": "^1.0.54",
     "@primer/react": "^37.31.0"

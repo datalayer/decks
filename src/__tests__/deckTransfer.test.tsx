@@ -15,7 +15,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parse } from 'yaml';
 import { ThemeProvider } from '@primer/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deckFileName,
   deckSpecText,
@@ -84,6 +84,12 @@ afterEach(() => {
   roots.splice(0).forEach(root => act(() => root.unmount()));
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+});
+// Reveal fits its text on a timer of its own (100 ms after a resize), which
+// calls the window's animation frame: left pending, it fires once the test
+// window is gone and the whole run fails on it. The file waits it out.
+afterAll(async () => {
+  await new Promise(resolve => setTimeout(resolve, 500));
 });
 
 describe('an example opens read only', () => {

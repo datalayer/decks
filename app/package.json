@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks-app",
-  "version": "1.0.29",
+  "version": "1.0.30",
   "private": true,
   "description": "The Datalayer Decks interface: a Reactor shell with the decks plugin, built into the wheel",
   "type": "module",
@@ -10,13 +10,13 @@
     "preview": "rsbuild preview"
   },
   "dependencies": {
-    "@datalayer/agent-runtimes": "^1.13.86",
+    "@datalayer/agent-runtimes": "^1.13.87",
     "@datalayer/core": "^1.3.2",
     "@datalayer/decks": "file:..",
     "@datalayer/decks-plugin-ai-agents": "file:../plugins/ai-agents",
     "@datalayer/design": "^1.0.17",
     "@datalayer/jupyter-react": "^2.0.17",
-    "@datalayer/primer-addons": "^1.0.63",
+    "@datalayer/primer-addons": "^1.0.65",
     "@datalayer/reactor": "file:../../reactor",
     "@datalayer/reactor-commands": "file:../../reactor/plugins/commands",
     "@datalayer/reactor-manager": "file:../../reactor/plugins/manager",
