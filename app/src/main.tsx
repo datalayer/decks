@@ -10,7 +10,7 @@ import * as Reactor from '@datalayer/reactor';
 import { setReactorSharedModules } from '@datalayer/reactor';
 import * as ReactorReact from '@datalayer/reactor/react';
 import { Box, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
-import { readPageAgentSandbox } from '@datalayer/decks-plugin-ai-agents';
+import { readPageAgentMcpServer, readPageAgentSandbox } from '@datalayer/decks-plugin-ai-agents';
 import App, { type DecksHostConfig } from './App';
 import { LocalDeckEditorExample } from '../../src/examples/editor/LocalDeckEditorExample';
 import { DatalayerDeckEditorExample } from '../../src/examples/editor/DatalayerDeckEditorExample';
@@ -37,7 +37,7 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
  * a static preview — means the defaults, not a broken page.
  */
 async function hostConfig(): Promise<DecksHostConfig> {
-  let body: { ai_inference_url?: unknown; sandbox?: unknown };
+  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown };
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
       headers: { Accept: 'application/json' },
@@ -56,6 +56,9 @@ async function hostConfig(): Promise<DecksHostConfig> {
     // The agent's code sandbox: a host that describes one it cannot be read
     // from fails here, said, rather than leaving the agent without it.
     sandbox: readPageAgentSandbox(body.sandbox),
+    // The agent's MCP server, which `decks server` serves at /mcp: the file
+    // tools of its folder. A description this page cannot read fails here.
+    mcpServer: readPageAgentMcpServer(body.mcp_server),
   };
 }
 

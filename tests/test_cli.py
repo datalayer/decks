@@ -107,6 +107,8 @@ def test_server_loads_a_yaml_file_and_opens_its_deep_link(
     def run(application: object, **options: object) -> None:
         captured["decks"] = TestClient(application).get("/decks").json()
         captured["sandbox"] = TestClient(application).get("/config").json()["sandbox"]
+        captured["mcp"] = TestClient(application).get("/config").json()["mcp_server"]
+        captured["files"] = [toolset.description for toolset in application.state.mcp_host.declared_toolsets()]
         captured["options"] = options
 
     no_kernel(monkeypatch)
@@ -120,6 +122,10 @@ def test_server_loads_a_yaml_file_and_opens_its_deep_link(
     assert captured["sandbox"]["root"] == str(tmp_path.resolve())
     assert captured["sandbox"]["tools"] == ["execute_code"]
     assert "code sandbox: a Jupyter kernel in" in result.output
+    # And an MCP server, with the file tools of the same folder.
+    assert captured["mcp"]["url"] == "/mcp" and "write_file" in captured["mcp"]["tools"]
+    assert captured["files"] == [f"List, read and write the files under {tmp_path.resolve()}."]
+    assert "The agent's MCP server: http://127.0.0.1:" in result.output
     # Off a terminal: one plain waiting line, then the sandbox's own line.
     waiting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}\u2026")
     assert waiting < result.output.index("code sandbox: a Jupyter kernel in")

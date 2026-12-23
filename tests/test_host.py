@@ -39,7 +39,7 @@ def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> 
     """``/config`` is how the interface learns where its agent reaches the model."""
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_URL", raising=False)
     bare = TestClient(create_app(with_ui=False, decks_dir=tmp_path))
-    assert bare.get("/config").json() == {"ai_inference_url": None, "sandbox": None}
+    assert bare.get("/config").json() == {"ai_inference_url": None, "sandbox": None, "mcp_server": None}
 
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     configured = TestClient(
@@ -48,6 +48,7 @@ def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> 
     assert configured.get("/config").json() == {
         "ai_inference_url": "https://inference.example",
         "sandbox": None,
+        "mcp_server": None,
     }
     # An explicit URL wins over the environment.
     explicit = TestClient(

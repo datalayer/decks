@@ -46,6 +46,7 @@ import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/space
 import {
   DecksAiAgentsPlugin,
   LOCAL_DECKS_AGENT,
+  type PageAgentMcpServer,
   type PageAgentSandbox,
 } from '@datalayer/decks-plugin-ai-agents';
 import {
@@ -97,6 +98,8 @@ export type DecksHostConfig = {
   aiInferenceUrl?: string;
   /** The code sandbox `decks server` runs for the agent: a Jupyter kernel in the folder it started in. */
   sandbox?: PageAgentSandbox;
+  /** The MCP server `decks server` serves the agent at `/mcp`: the file tools of its folder. */
+  mcpServer?: PageAgentMcpServer;
 };
 
 /**
@@ -245,6 +248,7 @@ function createReactor(config: DecksHostConfig) {
       // server runs: it reads the files of the folder `decks server` ran in.
       agent: LOCAL_DECKS_AGENT,
       sandbox: config.sandbox,
+      mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the list of decks: a tree or a
     // list of what each holds, and a deck of a space opened here — saved back

@@ -33,6 +33,7 @@ import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { coreStore } from '@datalayer/agent-runtimes/lib/state/index.js';
 import type {
+  PageAgentMcpServer,
   PageAgentSandbox,
   PageAgentSpec,
   PageAgentVisitors,
@@ -68,6 +69,11 @@ export type DecksAiAgentsPluginConfig = {
    * was started in, and the agent's `execute_code` runs there.
    */
   sandbox?: PageAgentSandbox;
+  /**
+   * The MCP server the host serves (its `/config`): `decks server` serves one
+   * at `/mcp` with the file tools of its folder. The agent calls its tools.
+   */
+  mcpServer?: PageAgentMcpServer;
 };
 
 export const DecksAiAgentsPlugin = definePlugin<
@@ -90,9 +96,10 @@ export const DecksAiAgentsPlugin = definePlugin<
     inferenceUrl: undefined,
     instructions: undefined,
     sandbox: undefined,
+    mcpServer: undefined,
   },
   build: ({ config }) => {
-    const { agent, agentId, visitors, instructions, inferenceUrl, sandbox } = config;
+    const { agent, agentId, visitors, instructions, inferenceUrl, sandbox, mcpServer } = config;
     if (inferenceUrl) {
       // Before the first render: the harness reads the store as the chat mounts.
       coreStore.getState().setConfiguration({ aiInferenceUrl: inferenceUrl });
@@ -105,6 +112,7 @@ export const DecksAiAgentsPlugin = definePlugin<
           visitors={visitors}
           instructions={instructions}
           sandbox={sandbox}
+          mcpServer={mcpServer}
         />
       </Suspense>
     );
@@ -116,7 +124,13 @@ export const DecksAiAgentsPlugin = definePlugin<
 
 export { DECKS_AGENT, LOCAL_DECKS_AGENT } from './agent';
 // How a host reads the sandbox its server describes in `/config`.
-export { readPageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
-export type { PageAgentSandbox } from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+export {
+  readPageAgentMcpServer,
+  readPageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
+export type {
+  PageAgentMcpServer,
+  PageAgentSandbox,
+} from '@datalayer/agent-runtimes/lib/agents/plugins/page-agent/index.js';
 
 export default DecksAiAgentsPlugin;

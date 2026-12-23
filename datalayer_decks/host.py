@@ -25,6 +25,7 @@ from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_decks_router
 from .extension import DECKS_PLUGIN_MANIFEST, DecksPlugin
+from .mcp import include_mcp_server
 from .storage import DeckStore
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
@@ -46,6 +47,7 @@ def create_app(
     decks_dir: str | os.PathLike[str] | None = None,
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
+    files_root: str | os.PathLike[str] | None = None,
 ) -> FastAPI:
     """One platform with the decks plugin, the API under ``/decks``, the UI at ``/``.
 
@@ -58,6 +60,10 @@ def create_app(
     registers only Decks. Globally discovering every installed extension here
     made unrelated CMS and execution plugins start merely because they shared
     the Python environment.
+
+    ``files_root`` is the folder the agent's MCP server works in
+    (:mod:`datalayer_decks.mcp`, at ``/mcp``): ``server`` gives the folder it
+    runs in, as it gives the code sandbox. Without it, no MCP server.
     """
     # Even if a client calls `/plugins/frontend-extensions?refresh=true`, scan
     # an application-private empty group rather than the global extension
@@ -70,6 +76,8 @@ def create_app(
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
         # The agent's code sandbox, started by `server` before it listens.
         "sandbox": sandbox.describe() if sandbox is not None else None,
+        # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
+        "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
     }
     app.state.decks_config = config
 
