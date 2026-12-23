@@ -162,9 +162,14 @@ const DeckRow = ({ entry, selected }: { entry: DeckEntry; selected: boolean }): 
 
 export const DeckList = (): JSX.Element => {
   const entries = useDeckEntries();
-  const { selected, error } = useDecksState();
+  const { selected, error, editable } = useDecksState();
 
-  const sections = useMemo(() => deckSections(entries), [entries]);
+  // An empty store is said to who can start a deck in it (the host says:
+  // `editable`); a reader is shown only the sections that hold a deck.
+  const sections = useMemo(
+    () => deckSections(entries).filter((section) => editable || section.count > 0),
+    [entries, editable],
+  );
 
   return (
     <Box

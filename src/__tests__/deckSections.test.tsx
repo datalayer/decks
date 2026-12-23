@@ -120,10 +120,18 @@ describe('the sidebar list', () => {
     expect(Array.from(examples.querySelectorAll('h3')).map(h => h.textContent)).toEqual([]);
   });
 
-  it('says the store is empty', () => {
+  it('says the store is empty to who may edit the decks, and shows a reader no Store', () => {
     registerDecks([review]);
-    const host = mount(DeckList);
-    expect(host.querySelector('section[aria-labelledby="deck-list-store"]')!.textContent).toContain(
+    const reader = mount(DeckList);
+    expect(reader.querySelector('section[aria-labelledby="deck-list-store"]')).toBeNull();
+    expect(reader.textContent).not.toContain('No deck in the store yet');
+    expect(Array.from(reader.querySelectorAll('h2')).map(h => h.textContent)).toEqual(['Examples']);
+    const state = getDecksState();
+    act(() =>
+      configureDeckControls(state.controls, { editable: true, wide: state.wide, thumbnailsOpen: state.thumbnailsOpen }),
+    );
+    const editor = mount(DeckList);
+    expect(editor.querySelector('section[aria-labelledby="deck-list-store"]')!.textContent).toContain(
       'No deck in the store yet.',
     );
   });
