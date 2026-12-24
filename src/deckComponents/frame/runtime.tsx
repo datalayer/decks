@@ -33,6 +33,7 @@ import {
 } from '../protocol';
 import { COMPONENT_IMPORT_MODULES, FRAME_REACT } from '../surface';
 import { FRAME_MODULES } from './modules';
+import { setFrameTheme } from './theme';
 
 /** What the frame's document says of itself, before the runtime (`frameDocument.ts`). */
 export type DeckFrameConfig = { channel: string; nonce: string };
@@ -148,6 +149,8 @@ export const startDeckFrame = (
     if (text.fontFamily) body.fontFamily = text.fontFamily;
     if (text.fontSize) body.fontSize = text.fontSize;
     if (text.lineHeight) body.lineHeight = text.lineHeight;
+    // What the component's hooks answer (`useColorMode`, `useColorPalette`), drawn again on a change.
+    setFrameTheme(mode, theme.palette);
   };
 
   /** Run the compiled module and answer its default export. */
@@ -272,6 +275,18 @@ export const startDeckFrame = (
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(measure).observe(mount);
   }
+
+  // A link opens nothing: followed, it would load its page in the frame, in the component's place.
+  document.addEventListener(
+    'click',
+    event => {
+      const target = event.target as { closest?: (selector: string) => Element | null } | null;
+      if (target?.closest?.('a[href], area[href]')) {
+        event.preventDefault();
+      }
+    },
+    true,
+  );
 
   // An error outside drawing (an event handler, a timer): said, the drawing kept.
   scope.addEventListener('error', event => {

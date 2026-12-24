@@ -25,8 +25,12 @@ export const COMPONENT_IMPORT_SURFACE: Record<string, '*' | readonly string[]> =
   react: '*',
   /** Every Octicon (`RocketIcon`, `CheckIcon`…). */
   '@primer/octicons-react': '*',
-  /** The design system's layout pieces. */
-  '@datalayer/primer-addons': ['Box', 'Card', 'Notice'],
+  /**
+   * The design system's layout pieces, and the palette of the theme in force
+   * (`useColorPalette()`: its roles and hues as colours, and `isLight`), for
+   * a drawing that colours itself.
+   */
+  '@datalayer/primer-addons': ['Box', 'Card', 'Notice', 'useColorPalette'],
   /** Primer's text and controls. */
   '@primer/react': [
     'Text',
@@ -39,7 +43,11 @@ export const COMPONENT_IMPORT_SURFACE: Record<string, '*' | readonly string[]> =
     'ProgressBar',
     'Spinner',
     'Truncate',
+    /** A link as it looks. In a frame it opens nothing: a component's frame goes nowhere. */
+    'Link',
   ],
+  /** The deck's own: `useColorMode()`, whether the page is drawn `light` or `dark`. */
+  '@datalayer/decks': ['useColorMode'],
 };
 
 /** The modules of the surface, for a message that lists them. */

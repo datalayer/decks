@@ -23,6 +23,7 @@ import {
   componentSlide,
   componentUses,
   componentsNamedBy,
+  frameThemeOf,
   freeComponentName,
   mergeDeckComponents,
   newComponentCode,
@@ -30,6 +31,7 @@ import {
   renameDeckComponent,
   resolveDeckComponent,
   updateDeckComponent,
+  useColorMode,
 } from '../deckComponents';
 import { FRAME_MODULES } from '../deckComponents/frame/modules';
 import { carriedComponents } from '../examples/carriedComponents';
@@ -259,6 +261,36 @@ describe('compiling a component', () => {
     }
     expect(FRAME_MODULES.react.useState).toBeDefined();
     expect(FRAME_MODULES['@primer/octicons-react'].RocketIcon).toBeDefined();
+  });
+
+  it('has a link, the palette and the colour mode on the surface', async () => {
+    expect(COMPONENT_IMPORT_SURFACE['@primer/react']).toContain('Link');
+    expect(COMPONENT_IMPORT_SURFACE['@datalayer/primer-addons']).toContain('useColorPalette');
+    expect(COMPONENT_IMPORT_SURFACE['@datalayer/decks']).toEqual(['useColorMode']);
+    const compiled = await compileDeckComponent(
+      [
+        "import { useColorMode } from '@datalayer/decks';",
+        "import { useColorPalette } from '@datalayer/primer-addons';",
+        "import { Link } from '@primer/react';",
+        'export default () => <Link href="#">{useColorMode() + String(useColorPalette().isLight)}</Link>;',
+      ].join('\n'),
+    );
+    expect(compiled.error).toBeUndefined();
+    // The page's own hook of the same name, for the same code drawn in the page.
+    expect(typeof useColorMode).toBe('function');
+  });
+
+  it('sends a frame the palette of the theme in force', () => {
+    const dark = frameThemeOf({ theme: 'datalayer', colorMode: 'dark' }, { '--dla-deck-accent': 'red' });
+    expect(dark.colorMode).toBe('dark');
+    expect(dark.palette?.isLight).toBe(false);
+    expect(typeof dark.palette?.glow).toBe('string');
+    expect(typeof dark.palette?.blue).toBe('string');
+    const light = frameThemeOf({ theme: 'datalayer', colorMode: 'light' }, {});
+    expect(light.palette?.isLight).toBe(true);
+    // Data, as it crosses: nothing but colours and the flag.
+    expect(JSON.parse(JSON.stringify(dark.palette))).toEqual(dark.palette);
+    expect(Object.values(dark.palette ?? {}).every(value => typeof value === 'string' || typeof value === 'boolean')).toBe(true);
   });
 });
 

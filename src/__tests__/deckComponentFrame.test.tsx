@@ -263,6 +263,69 @@ describe('the frame’s own runtime', () => {
     expect(picture.svg).toContain('<foreignObject');
     expect(picture.svg).toContain('>ok</b>');
   });
+
+  it('answers the theme it was told to the component’s hooks, and a link opens nothing', async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    const pageFrame = document.createElement('iframe');
+    document.body.appendChild(pageFrame);
+    const page = pageFrame.contentWindow as Window;
+    const said: (FrameToHost & { channel: string })[] = [];
+    page.postMessage = ((message: FrameToHost & { channel: string }) => said.push(message)) as typeof page.postMessage;
+    const frameWindow = (globalThis as unknown as { jsdom: { window: Window } }).jsdom.window;
+    (frameWindow as unknown as { __deckFrame: object }).__deckFrame = { channel: CHANNEL, nonce: 'n0nce' };
+    startDeckFrame(frameWindow as never, page);
+    const tell = (message: object) =>
+      frameWindow.dispatchEvent(new MessageEvent('message', { source: page, data: { protocol: FRAME_PROTOCOL, channel: CHANNEL, ...message } }));
+
+    const themed = await compileDeckComponent(
+      [
+        "import { useColorMode } from '@datalayer/decks';",
+        "import { useColorPalette } from '@datalayer/primer-addons';",
+        "import { Link } from '@primer/react';",
+        'export default function Themed() {',
+        '  const palette = useColorPalette();',
+        '  return (',
+        '    <p>',
+        '      <span id="mode">{useColorMode()}</span>',
+        '      <span id="glow">{String(palette.glow)}</span>',
+        '      <span id="light">{String(palette.isLight)}</span>',
+        '      <Link id="away" href="https://example.org/">Elsewhere</Link>',
+        '    </p>',
+        '  );',
+        '}',
+      ].join('\n'),
+    );
+    expect(themed.error).toBeUndefined();
+    // What crosses is data: a palette's colours are kept, anything else of it is not.
+    tell({ type: 'theme', theme: { colorMode: 'dark', variables: {}, palette: { glow: '#0af', isLight: false, odd: { nested: true } } } });
+    await act(async () => {
+      tell({ type: 'render', code: themed.code, props: {}, fit: 'content' });
+      await settle();
+    });
+    expect(said.filter(message => message.type === 'error')).toEqual([]);
+    expect(document.getElementById('mode')?.textContent).toBe('dark');
+    expect(document.getElementById('glow')?.textContent).toBe('#0af');
+    expect(document.getElementById('light')?.textContent).toBe('false');
+
+    // The theme changes: the component is drawn again, in what the page wears now.
+    await act(async () => {
+      tell({ type: 'theme', theme: { colorMode: 'light', variables: {}, palette: { glow: '#f50', isLight: true } } });
+      await settle();
+    });
+    expect(document.getElementById('mode')?.textContent).toBe('light');
+    expect(document.getElementById('glow')?.textContent).toBe('#f50');
+    expect(document.getElementById('light')?.textContent).toBe('true');
+
+    // A link looks like one and goes nowhere: the click is stopped before the frame would leave.
+    const link = document.getElementById('away') as HTMLAnchorElement;
+    expect(link.tagName).toBe('A');
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    const elsewhere = new MouseEvent('click', { bubbles: true, cancelable: true });
+    (document.getElementById('mode') as HTMLElement).dispatchEvent(elsewhere);
+    expect(elsewhere.defaultPrevented).toBe(false);
+  });
 });
 
 describe('the element a slide holds', () => {

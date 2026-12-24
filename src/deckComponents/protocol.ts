@@ -40,6 +40,12 @@ export type FrameTheme = {
   colorMode: 'light' | 'dark';
   /** CSS custom properties, set on the frame's root: the design system's and the deck's (`--dla-deck-*`). */
   variables: Record<string, string>;
+  /**
+   * The palette of the theme in force (`getColorPalette` of primer-addons):
+   * its roles and hues as colours, and `isLight`. What `useColorPalette()`
+   * answers in the frame.
+   */
+  palette?: Record<string, string | boolean>;
   /** The text the component sits in on the slide: inherited there, said here. */
   text?: { color?: string; fontFamily?: string; fontSize?: string; lineHeight?: string };
 };

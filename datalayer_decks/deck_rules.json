@@ -183,7 +183,8 @@
     "@datalayer/primer-addons": [
       "Box",
       "Card",
-      "Notice"
+      "Notice",
+      "useColorPalette"
     ],
     "@primer/react": [
       "Text",
@@ -195,7 +196,11 @@
       "StateLabel",
       "ProgressBar",
       "Spinner",
-      "Truncate"
+      "Truncate",
+      "Link"
+    ],
+    "@datalayer/decks": [
+      "useColorMode"
     ]
   }
 }

@@ -10,6 +10,8 @@
 
 ### Added
 
+- A deck's component may import three more things: `Link` of `@primer/react` (it looks like a link and opens nothing: a click on any link in a component's frame is stopped), `useColorPalette()` of `@datalayer/primer-addons` (the palette of the page's theme, its roles and hues as colours, sent to the frame with the theme) and `useColorMode()` of `@datalayer/decks` (`light` or `dark`, as the page is drawn). `@datalayer/decks` exports `useColorMode` for the page too.
+
 - A deck carries React components as code: a top-level `components` list (`name`, `code`, optional `description` and example `props`). Slides name a component as before (`type: component`, a column or block, a title's `visual`, an artifact's `visual.component`, a `backdrop`); the name is the deck's own component first, then one the host registered. An exported deck (YAML, JSON) carries the code, and an imported one draws it.
 - A deck's component is drawn in a sandboxed frame (`sandbox="allow-scripts"`, an origin of its own) with no network (`default-src 'none'`), fed the theme and its props by messages. Its code may import `react`, `@primer/octicons-react`, `Box`, `Card` and `Notice` of `@datalayer/primer-addons`, and a few of `@primer/react`; anything else, and any error, is said on the slide in its place.
 - The editor has a *Components* tab: the deck's components, each as its code and as a live preview, added, renamed (in the slides that name it too), removed (refused while a slide names it) and put on a slide.

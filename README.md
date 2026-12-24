@@ -287,8 +287,9 @@ The code may import these modules, and no other:
 | --- | --- |
 | `react` | everything (hooks, `Fragment`…); JSX needs no import |
 | `@primer/octicons-react` | every Octicon |
-| `@datalayer/primer-addons` | `Box`, `Card`, `Notice` |
-| `@primer/react` | `Text`, `Heading`, `Label`, `Button`, `IconButton`, `CounterLabel`, `StateLabel`, `ProgressBar`, `Spinner`, `Truncate` |
+| `@datalayer/primer-addons` | `Box`, `Card`, `Notice`, and `useColorPalette()`: the palette of the theme in force (its roles and hues as colours, and `isLight`) |
+| `@primer/react` | `Text`, `Heading`, `Label`, `Button`, `IconButton`, `CounterLabel`, `StateLabel`, `ProgressBar`, `Spinner`, `Truncate`, `Link` |
+| `@datalayer/decks` | `useColorMode()`: `light` or `dark`, as the page is drawn |
 
 Anything else (a drawing, an icon of another set, a table of figures, a
 helper) is written in the component's own code. An import of another module,
@@ -300,7 +301,10 @@ CSS variables (`--fgColor-default`, `--bgColor-muted`…) and the deck's own
 (`--dla-deck-accent`, `--dla-deck-foreground`, `--dla-deck-muted`,
 `--dla-deck-surface`, `--dla-deck-border`, `--dla-deck-success`,
 `--dla-deck-danger`, `--dla-deck-warning`, the fonts and sizes), sent again
-whenever the theme changes. The frame's background is the slide, seen through.
+whenever the theme changes. A drawing that needs a colour as a value reads
+`useColorPalette()`, and one that differs between light and dark reads
+`useColorMode()`: both answer what the page said, and the component is drawn
+again when the theme changes. The frame's background is the slide, seen through.
 A slide is 1280 by 720: the frame is laid out in those coordinates, as wide as
 its place and as tall as its content; a slide of `type: component` and a
 `backdrop` give the component the whole box (`height: 100%` fills it).

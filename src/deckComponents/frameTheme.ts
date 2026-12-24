@@ -12,14 +12,15 @@
  * for the theme in force (`exportPortableTheme` of primer-addons, over
  * Primer's own base values), the deck's own (`--dla-deck-*`, the template's
  * theme) and, where the component sits on a slide, what that place resolved
- * them to (a slide in a tone of its own changes the accent) and the text it
+ * them to (a slide in a tone of its own changes the accent), the palette of
+ * the theme in force (what `useColorPalette()` answers) and the text it
  * inherits there.
  *
  * @module deckComponents/frameTheme
  */
 
 import { exportPortableTheme, getColorPalette, primerBaseVars } from '@datalayer/primer-addons';
-import type { DecksTheme } from '../host';
+import { useDecksTheme, type DecksTheme } from '../host';
 import type { FrameTheme } from './protocol';
 
 /** The mode showing, for a preference that may be `auto`. */
@@ -57,5 +58,12 @@ export const frameThemeOf = (
       lineHeight: computed.lineHeight || undefined,
     };
   }
-  return { colorMode, variables, text };
+  return { colorMode, variables, palette: { ...getColorPalette(theme.theme, colorMode) }, text };
 };
+
+/**
+ * Whether the deck is drawn `light` or `dark`: the theme in force where the
+ * caller is drawn. A component of a deck imports it from `@datalayer/decks`
+ * and gets, in its frame, the mode of the page that shows the deck.
+ */
+export const useColorMode = (): 'light' | 'dark' => effectiveColorMode(useDecksTheme());

@@ -213,7 +213,8 @@ def test_an_agent_lists_and_reads_the_components(platform):
         {"name": "Launch", "description": "A word in a box.", "slides": [1, 2, 3, 4], "lines": 5}
     ]
     assert listed["imports"] == deck_rules()["componentImports"]
-    assert listed["imports"]["@datalayer/primer-addons"] == ["Box", "Card", "Notice"]
+    assert listed["imports"]["@datalayer/primer-addons"] == ["Box", "Card", "Notice", "useColorPalette"]
+    assert listed["imports"]["@datalayer/decks"] == ["useColorMode"]
     read = run(platform, "getComponent", {"id": "local/talk", "name": "Launch"})
     assert read["component"]["code"] == CODE
     assert read["slides"] == [1, 2, 3, 4]
