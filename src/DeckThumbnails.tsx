@@ -31,7 +31,7 @@ import { Box } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
-import { DeckComponentsProvider } from './deckComponents/scope';
+import { DeckComponentsProvider, type DeckComponentOrder } from './deckComponents/scope';
 import type { DeckSpec, SlideSpec } from './types';
 
 /** The local-storage key under which the reader's choice is remembered: `open` or `closed`. */
@@ -84,12 +84,13 @@ type VignetteProps = {
   spec: DeckSpec;
   slide: SlideSpec;
   number: number;
+  componentOrder?: DeckComponentOrder;
   /** The list that scrolls, which says when the vignette is near sight. */
   root: HTMLElement | null;
 };
 
 /** One slide, drawn small once it is near sight, and kept once drawn. */
-const Vignette = ({ spec, slide, number, root }: VignetteProps): JSX.Element => {
+const Vignette = ({ spec, slide, number, root, componentOrder }: VignetteProps): JSX.Element => {
   const { template, theme, footer } = useDeckLook(spec);
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
@@ -147,6 +148,7 @@ const Vignette = ({ spec, slide, number, root }: VignetteProps): JSX.Element => 
             <section style={{ height: '100%', textAlign: 'left' }}>
               <DeckComponentsProvider
                 components={spec.components}
+                order={componentOrder}
                 variables={cssVariables(theme) as unknown as Record<string, string | number>}
               >
                 <SlideContent
@@ -178,6 +180,8 @@ export type DeckThumbnailsProps = {
   onGo: (index: number) => void;
   /** The deck is the reader's to change: the sidebar is a slide sorter too. */
   edit?: ThumbnailsEdit;
+  /** As the deck beside it: whose component draws a name both have (`DeckComponentOrder`). */
+  componentOrder?: DeckComponentOrder;
 };
 
 /** What the sidebar of an owner's deck does to its slides; every index 0-based. */
@@ -199,7 +203,7 @@ export type ThumbnailsEdit = {
  * Enter or Space moving the deck to the slide reached. The slide on screen
  * is the one selected, and is scrolled into view as the deck moves.
  */
-export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThumbnailsProps): JSX.Element => {
+export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit, componentOrder }: DeckThumbnailsProps): JSX.Element => {
   // What the last change to the slides was, said to a screen reader.
   const [said, setSaid] = useState('');
   // The vignette being dragged, and the one it is held over.
@@ -482,7 +486,7 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit }: DeckThu
                     lineHeight: 0,
                   }}
                 >
-                  <Vignette spec={spec} slide={slide} number={position + 1} root={nav} />
+                  <Vignette spec={spec} slide={slide} number={position + 1} root={nav} componentOrder={componentOrder} />
                 </Box>
               </Box>
             );

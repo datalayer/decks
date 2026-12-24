@@ -49,6 +49,7 @@ import { validateDeckSpec, type DeckIssue } from '../validation';
 import type { DeckSpec } from '../types';
 import { JSON_SPEC_TEXT, validateDeckText, type DeckSpecText } from './specText';
 import type { DeckStore } from './stores';
+import type { DeckComponentOrder } from '../deckComponents/scope';
 import { DeckComponentsPanel } from './DeckComponentsPanel';
 
 /** The tabs of the editor. */
@@ -129,6 +130,12 @@ export type DeckEditorProps = {
   deckKey?: string;
   /** Where the deck prints itself (`DeckView`'s `printPath`). */
   printPath?: string;
+  /**
+   * Whose component draws a name both the deck and the host have, on the
+   * *Slides* tab (`DeckView`'s `componentOrder`). The *Components* tab always
+   * previews the deck's own code, in its frame.
+   */
+  componentOrder?: DeckComponentOrder;
   videoPublisher?: DeckVideoPublisher;
   /** The format of the *Specification* tab: JSON when absent. */
   specText?: DeckSpecText;
@@ -227,6 +234,7 @@ const HeldDeckEditor = ({
   controls,
   deckKey,
   printPath,
+  componentOrder,
   videoPublisher,
   specText = JSON_SPEC_TEXT,
   SpecEditor = PlainSpecEditor,
@@ -583,6 +591,7 @@ const HeldDeckEditor = ({
             onSpecChange={readOnly ? undefined : change}
             deckKey={deckKey}
             printPath={printPath}
+            componentOrder={componentOrder}
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}

@@ -22,7 +22,7 @@ import { validateDeck } from '../validation';
 import type { DeckFooterSpec, DeckSpec, DeckTemplate, DeckTheme } from '../types';
 import { SlideRenderer } from './SlideRenderer';
 import type { SpecPath } from '../textEdit';
-import { DeckComponentsProvider } from '../deckComponents/scope';
+import { DeckComponentsProvider, type DeckComponentOrder } from '../deckComponents/scope';
 
 // Reveal's stylesheet, imported the ordinary way: it lives in reveal's own
 // package, whose policy keeps it.
@@ -143,6 +143,14 @@ const DEFAULT_CONFIG: RevealConfig = {
 
 type DeckRendererProps = {
   spec: DeckSpec;
+  /**
+   * Whose component draws a name both the deck and the host have. The deck's
+   * own code, in its frame, by default. `host-first` is for a deck the host
+   * ships itself: its registered components draw, in the page, and the deck's
+   * copies only where the host has none. Never set it for a deck the host did
+   * not write (see `DeckComponentOrder`).
+   */
+  componentOrder?: DeckComponentOrder;
   /** Reaches the Reveal instance from outside, for a Present button. */
   deckRef?: Ref<RevealApi | null>;
   /**
@@ -354,6 +362,7 @@ export const DeckRenderer = ({
   onPdfReady,
   slide,
   onEditText,
+  componentOrder,
 }: DeckRendererProps): JSX.Element => {
   useDeckStylesheet();
   const printing = mode === 'print';
@@ -415,6 +424,7 @@ export const DeckRenderer = ({
   const scoped = (deck: JSX.Element): JSX.Element => (
     <DeckComponentsProvider
       components={spec.components}
+      order={componentOrder}
       variables={cssVariables(theme) as unknown as Record<string, string | number>}
       eager={printing}
     >

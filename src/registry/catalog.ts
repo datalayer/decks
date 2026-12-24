@@ -21,6 +21,7 @@
  * @module registry/catalog
  */
 
+import type { DeckComponentOrder } from '../deckComponents/scope';
 import type { DeckSpec } from '../types';
 
 /** The engine's own route prefix, the one its app and server serve. */
@@ -61,6 +62,13 @@ export type DeckEntry = {
   source?: 'bundled' | 'server' | 'session' | 'space';
   /** The space a `space` deck came from, and whether a change is saved back to it. */
   space?: SpaceOrigin;
+  /**
+   * Whose component draws a name both this deck and the host have
+   * (`DeckComponentOrder`). A host sets `host-first` on the decks it ships in
+   * its own code, and on no other; the catalog's view honours it for those
+   * only (never for a deck of a store or of a space).
+   */
+  componentOrder?: DeckComponentOrder;
 };
 
 /** Where a deck opened from a space came from. */

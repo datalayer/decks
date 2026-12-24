@@ -259,6 +259,8 @@ export const DecksView = (): JSX.Element => {
     >
       <DeckView
         spec={open.spec}
+        // The host's own components first only for a deck the host ships in its code and marked so.
+        componentOrder={example ? open.componentOrder : undefined}
         controls={example ? controls.filter((control) => control !== 'draw') : controls}
         wide={wide}
         thumbnailsOpen={thumbnailsOpen}

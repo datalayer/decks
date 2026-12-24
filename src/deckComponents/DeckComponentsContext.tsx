@@ -22,7 +22,7 @@ import { deckComponent, subscribeDeckComponents } from '../registry/components';
 import type { DeckComponentSpec } from '../types';
 import { DeckComponentFrame } from './DeckComponentFrame';
 import type { FrameFit } from './protocol';
-import { useDeckComponentsScope } from './scope';
+import { useDeckComponentsScope, type DeckComponentOrder } from './scope';
 
 
 /** What a name resolved to: code the deck carries, or a component the host registered. */
@@ -35,35 +35,44 @@ export type ResolvedDeckComponent =
  * Whose a name is: the deck's own component first, then the host's
  * registry. A deck that carries a component is drawn the same wherever it
  * is opened, whatever the host there registered under that name.
+ *
+ * `host-first` turns the first two around, for a deck the host wrote itself
+ * (`DeckComponentOrder`): the host's registered component, else the deck's
+ * copy, else nobody's.
  */
 export const resolveDeckComponent = (
   name: string | undefined,
   components: DeckComponentSpec[],
+  order: DeckComponentOrder = 'deck-first',
 ): ResolvedDeckComponent => {
   if (!name) {
     return undefined;
   }
   const own = components.find(component => component?.name === name);
-  if (own) {
+  // The host's own first only when it said so, for a deck it wrote (`DeckComponentOrder`).
+  if (own && order !== 'host-first') {
     return { kind: 'deck', component: own };
   }
   const Component = deckComponent(name);
-  return Component ? { kind: 'host', Component } : undefined;
+  if (Component) {
+    return { kind: 'host', Component };
+  }
+  return own ? { kind: 'deck', component: own } : undefined;
 };
 
 /** A name, resolved in the deck being drawn; again when the host's registry changes. */
 export const useResolvedDeckComponent = (name: string | undefined): ResolvedDeckComponent => {
-  const { components } = useDeckComponentsScope();
+  const { components, order } = useDeckComponentsScope();
   const registered = useSyncExternalStore(
     subscribeDeckComponents,
     () => (name ? deckComponent(name) : undefined),
     () => (name ? deckComponent(name) : undefined),
   );
   return useMemo(
-    () => resolveDeckComponent(name, components),
+    () => resolveDeckComponent(name, components, order),
     // `registered` is what the registry holds for the name: a change of it is a change of the answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [name, components, registered],
+    [name, components, order, registered],
   );
 };
 

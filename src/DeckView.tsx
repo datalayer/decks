@@ -95,6 +95,7 @@ import {
 import { stashDeckForPrint } from './printStash';
 import { DeckTransfer } from './DeckTransfer';
 import { applyTemplate } from './templates';
+import type { DeckComponentOrder } from './deckComponents/scope';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
 /**
@@ -311,6 +312,14 @@ export type DeckViewProps = {
    * left for that tab (`stashDeckForPrint`).
    */
   printPath?: string;
+  /**
+   * Whose component draws a name both the deck and the host have. The deck's
+   * own code, in its frame, by default. `host-first` is for a deck the host
+   * ships itself: its registered components draw, in the page, and the deck's
+   * copies only where the host has none. Never set it for a deck the host did
+   * not write (see `DeckComponentOrder`).
+   */
+  componentOrder?: DeckComponentOrder;
   /** The slide to show, 1-based; the first when absent. */
   slide?: number;
   /** The reader moved to another slide. */
@@ -440,6 +449,7 @@ export const DeckView = ({
   editText = false,
   onCopy,
   status,
+  componentOrder,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -887,7 +897,7 @@ export const DeckView = ({
         }
       : undefined;
   const thumbnails = thumbnailsShown ? (
-    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} edit={slidesEdit} />
+    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} edit={slidesEdit} componentOrder={componentOrder} />
   ) : null;
 
   const changed = useCallback(
@@ -1218,6 +1228,7 @@ export const DeckView = ({
               slide={tried ? tried.index + 1 : slide}
               onSlideChange={changed}
               onEditText={onEditText}
+              componentOrder={componentOrder}
             />
             {/* Presenting: the open panel over the deck's right edge, in the
                 deck's theme, its keys and swipes its own. */}

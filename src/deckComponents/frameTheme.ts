@@ -28,6 +28,29 @@ export const effectiveColorMode = ({ theme, colorMode }: DecksTheme): 'light' | 
   colorMode === 'auto' ? (getColorPalette(theme, colorMode).isLight ? 'light' : 'dark') : colorMode;
 
 /**
+ * The line height a component inherits on the slide, said so that the frame's
+ * text inherits it the same way: as a number, a share of each text's own size.
+ *
+ * A computed style answers a line height in pixels, worked out for the size of
+ * the text it was asked on (a slide's 28px text at 1.3 is `36.4px`). Given to
+ * the frame's body as it is, every smaller text of the component would keep
+ * those 36.4px a line, and the frame would end taller than the same component
+ * drawn in the page, over what stands under it on the slide. `normal` and
+ * what is no length stay as they are.
+ */
+export const inheritedLineHeight = (lineHeight: string | undefined, fontSize: string | undefined): string | undefined => {
+  if (!lineHeight) {
+    return undefined;
+  }
+  const line = /^(-?\d*\.?\d+)px$/.exec(lineHeight.trim());
+  const size = /^(-?\d*\.?\d+)px$/.exec((fontSize ?? '').trim());
+  if (!line || !size || Number(size[1]) <= 0) {
+    return lineHeight;
+  }
+  return String(Math.round((Number(line[1]) / Number(size[1])) * 1000) / 1000);
+};
+
+/**
  * The theme for a frame: the host's theme in force, the deck's variables,
  * and what `element` (the place the frame sits in) resolved them to.
  */
@@ -55,7 +78,7 @@ export const frameThemeOf = (
       color: computed.color || undefined,
       fontFamily: computed.fontFamily || undefined,
       fontSize: computed.fontSize || undefined,
-      lineHeight: computed.lineHeight || undefined,
+      lineHeight: inheritedLineHeight(computed.lineHeight, computed.fontSize),
     };
   }
   return { colorMode, variables, palette: { ...getColorPalette(theme.theme, colorMode) }, text };

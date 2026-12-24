@@ -6,11 +6,25 @@
 
 # Changelog
 
-## Unreleased
+## 1.0.34
+
+### Added
+
+- The host that renders a deck may say whose component draws a name both the deck and the host have: `componentOrder="host-first"` on `DeckView`, `DeckRenderer`, `DeckThumbnails`, `DeckPrintView` and `DeckEditor` (its *Slides* tab), and `componentOrder` on a `DeckEntry` for the plugin's view, which honours it for a deck the host ships in its code only. Host first, the host's registered component draws, in the page, and the deck's copy only for a name the host has not. It is for the decks a host ships itself, whose carried code is a copy of its own components. The default is unchanged: a deck is drawn from its own code, in its frame (`deck-first`), and the editor's *Components* tab always previews that code.
+
+### Fixed
+
+- A deck's component drawn in its frame no longer ends taller than the same component drawn in the page: the frame was told the line height of the slide's text in pixels (a computed style's answer), which every smaller text of the component then kept; it is now told as a share of each text's size, as the slide's text inherits it.
+
+## 1.0.33
 
 ### Added
 
 - A deck's component may import three more things: `Link` of `@primer/react` (it looks like a link and opens nothing: a click on any link in a component's frame is stopped), `useColorPalette()` of `@datalayer/primer-addons` (the palette of the page's theme, its roles and hues as colours, sent to the frame with the theme) and `useColorMode()` of `@datalayer/decks` (`light` or `dark`, as the page is drawn). `@datalayer/decks` exports `useColorMode` for the page too.
+
+## 1.0.32
+
+### Added
 
 - A deck carries React components as code: a top-level `components` list (`name`, `code`, optional `description` and example `props`). Slides name a component as before (`type: component`, a column or block, a title's `visual`, an artifact's `visual.component`, a `backdrop`); the name is the deck's own component first, then one the host registered. An exported deck (YAML, JSON) carries the code, and an imported one draws it.
 - A deck's component is drawn in a sandboxed frame (`sandbox="allow-scripts"`, an origin of its own) with no network (`default-src 'none'`), fed the theme and its props by messages. Its code may import `react`, `@primer/octicons-react`, `Box`, `Card` and `Notice` of `@datalayer/primer-addons`, and a few of `@primer/react`; anything else, and any error, is said on the slide in its place.

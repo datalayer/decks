@@ -347,6 +347,44 @@ document is a `srcdoc` and takes the page's content security policy too: a
 page whose policy forbids inline scripts must allow `'unsafe-inline'` or the
 frame's nonce for the frame to start (when it does not, the slide says so).
 
+#### A host's own decks: `host-first`
+
+A name a slide gives is the deck's own component first, then the host's
+(`deck-first`). That is the default everywhere and what makes a deck draw the
+same wherever it is opened.
+
+A host that ships decks in its own code may carry, in those decks, copies of
+the very components it registers, so that their exports are whole. At home,
+drawing those copies in frames buys nothing: the host has the same code, in
+the page, with everything a frame takes away (its live behaviours, its exact
+layout, one document fewer per component). For those decks, and those only,
+the host says `host-first` where it renders them:
+
+```tsx
+<DeckView spec={ownDeck} componentOrder="host-first" />
+```
+
+Host first, a name is the host's registered component when it has one, else
+the deck's carried copy (in its frame, as ever), else nobody's. The prop is
+on every place a deck is drawn: `DeckView` (the deck and its thumbnails),
+`DeckRenderer`, `DeckThumbnails`, `DeckPrintView` and `DeckEditor` (its
+*Slides* tab). The editor's *Components* tab always previews the deck's own
+code in its frame, whatever the order. With the plugin, the host marks the
+entries it registers (`registerDecks([{ …, source: 'bundled', componentOrder:
+'host-first' }])`); the catalog's view honours the mark for a deck shipped in
+code only, never for a deck of a store or of a space.
+
+**Never set `host-first` for a deck the host did not write**: a deck opened
+from a file, a store, a space, a link, an import. This is the line between
+the two kinds of code. A stranger's deck is drawn by its own code, in the
+frame, where it can reach nothing; `host-first` would instead hand the names
+that deck carries, with the props that deck chose, to the application's own
+components running in the page, and draw something its author never wrote.
+The deck's code never runs in the page in either order; what `host-first`
+gives up is the guarantee that a deck which carries its components is drawn
+by them and by nothing of the host's. Decide it from where the deck came
+from, in code, never from anything the deck says.
+
 The pieces are exported for a host that draws a component itself:
 `DeckComponentFrame`, `compileDeckComponent`, `COMPONENT_IMPORT_SURFACE`,
 `frameDocument`, `DeckFrameHost`, and the deck operations

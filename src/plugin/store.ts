@@ -551,6 +551,8 @@ export const replaceDeck = async (
     spec,
     source: current.source,
     space: current.space,
+    // The host's word about its own deck stays with it while it is edited in place.
+    ...(current.componentOrder ? { componentOrder: current.componentOrder } : {}),
   };
   const moved = deckId(entry) !== id;
   if (moved) {

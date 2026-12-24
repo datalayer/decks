@@ -25,6 +25,7 @@ import {
   type ThemeVariant,
 } from '@datalayer/primer-addons';
 import { DeckRenderer } from './runtime/DeckRenderer';
+import type { DeckComponentOrder } from './deckComponents/scope';
 import { deckFramesSettled } from './deckComponents/DeckComponentFrame';
 import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
@@ -51,6 +52,14 @@ export type DeckPrintViewProps = {
   /** The theme to print in, as the reading view put it on the address. */
   theme?: string | null;
   colorMode?: string | null;
+  /**
+   * Whose component draws a name both the deck and the host have. The deck's
+   * own code, in its frame, by default. `host-first` is for a deck the host
+   * ships itself: its registered components draw, in the page, and the deck's
+   * copies only where the host has none. Never set it for a deck the host did
+   * not write (see `DeckComponentOrder`).
+   */
+  componentOrder?: DeckComponentOrder;
 };
 
 /** The theme and mode asked for on a print address, `?theme=…&mode=…`. */
@@ -66,6 +75,7 @@ export const DeckPrintView = ({
   entry,
   theme: asked,
   colorMode: askedMode,
+  componentOrder,
 }: DeckPrintViewProps): JSX.Element => {
   const stored = useDecksTheme();
 
@@ -133,7 +143,7 @@ export const DeckPrintView = ({
         title={entry.spec.deck.title}
         access={entry.spec.deck.access}
       >
-        <DeckRenderer spec={specShownOn(entry.spec, showOnKeysOf())} mode="print" onPdfReady={print} />
+        <DeckRenderer spec={specShownOn(entry.spec, showOnKeysOf())} mode="print" onPdfReady={print} componentOrder={componentOrder} />
       </DeckAccess>
     </DeckThemeScope>
   );
