@@ -171,3 +171,61 @@ export const readPropsText = (
 /** Example props as the text a person edits. */
 export const propsText = (props: Record<string, unknown> | undefined): string =>
   props === undefined ? '' : JSON.stringify(props, null, 2);
+
+/** One example of the props a component is given: its own, or a slide's. */
+export type PropsExample = {
+  /** Where it is from: `example` for the component's own, else the slide's index. */
+  slide?: number;
+  /** What it is called in the list. */
+  label: string;
+  props: Record<string, unknown>;
+  /** The lines a slide writes to draw the component with these props, as YAML. */
+  written: string;
+};
+
+const propsRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+/**
+ * Examples of the props `name` is drawn with: the component's own example
+ * first, then what each slide of the deck gives it, in the deck's order
+ * (a component slide's or a block's `props`, a title's `visualProps`). Each
+ * comes with the lines a slide writes for it.
+ */
+export const propsExamples = (spec: DeckSpec, name: string, toYaml: (value: unknown) => string): PropsExample[] => {
+  const examples: PropsExample[] = [];
+  const own = (spec.components ?? []).find(component => component.name === name);
+  const block = (props: Record<string, unknown>) =>
+    toYaml({ type: 'component', component: name, ...(Object.keys(props).length > 0 ? { props } : {}) });
+  if (own?.props && Object.keys(own.props).length > 0) {
+    examples.push({ label: 'The component’s example', props: own.props, written: block(own.props) });
+  }
+  (spec.slides ?? []).forEach((slide, index) => {
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        node.forEach(visit);
+        return;
+      }
+      if (!node || typeof node !== 'object') {
+        return;
+      }
+      const held = node as Record<string, unknown>;
+      if (held.component === name) {
+        const props = propsRecord(held.props);
+        examples.push({ slide: index, label: `Slide ${index + 1}`, props, written: block(props) });
+      }
+      if (held.visual === name) {
+        const props = propsRecord(held.visualProps);
+        examples.push({
+          slide: index,
+          label: `Slide ${index + 1}, the title’s visual`,
+          props,
+          written: toYaml({ visual: name, ...(Object.keys(props).length > 0 ? { visualProps: props } : {}) }),
+        });
+      }
+      Object.values(held).forEach(visit);
+    };
+    visit(slide);
+  });
+  return examples;
+};

@@ -34,6 +34,7 @@ import { useEffect, useState } from 'react';
 import { Button, Flash, FormControl, IconButton, Label, SegmentedControl, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card, Notice } from '@datalayer/primer-addons';
 import { CodeIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
+import { stringify as stringifyYaml } from 'yaml';
 import { DeckComponentFrame } from '../deckComponents/DeckComponentFrame';
 import { DeckComponentsProvider } from '../deckComponents/scope';
 import { findDeckComponent } from '../deckComponents/spec';
@@ -46,6 +47,7 @@ import {
   componentRows,
   insertComponentSlide,
   namedElsewhere,
+  propsExamples,
   propsText,
   readPropsText,
   removalRefusal,
@@ -70,7 +72,7 @@ export type DeckComponentsPanelProps = {
   onChange?: (spec: DeckSpec) => void;
   /** The slide on screen, 0-based: where *Insert on a slide* adds its slide. */
   slide: number;
-  /** A slide was added: show it (0-based). */
+  /** Show a slide (0-based): the one just added, or one of the Props tab's examples. */
   onInserted?: (index: number) => void;
   /** The editor of a component's code: a plain text area when absent. */
   CodeEditor?: ComponentType<ComponentCodeEditorProps>;
@@ -167,7 +169,7 @@ export const DeckComponentsPanel = ({
   const rows = componentRows(spec);
   const elsewhere = namedElsewhere(spec);
   const [selected, setSelected] = useState<string | undefined>(rows[0]?.name);
-  const [tab, setTab] = useState<'code' | 'preview'>('code');
+  const [tab, setTab] = useState<'code' | 'preview' | 'props'>('code');
   const [problem, setProblem] = useState<string | undefined>();
   const current = (selected && findDeckComponent(spec, selected)) || findDeckComponent(spec, rows[0]?.name ?? '');
   const currentName = current?.name;
@@ -355,11 +357,16 @@ export const DeckComponentsPanel = ({
               <SegmentedControl.Button selected={tab === 'preview'} onClick={() => setTab('preview')}>
                 Preview
               </SegmentedControl.Button>
+              <SegmentedControl.Button selected={tab === 'props'} onClick={() => setTab('props')}>
+                Props
+              </SegmentedControl.Button>
             </SegmentedControl>
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
               {tab === 'code'
                 ? `TSX, one default export. It may import: ${COMPONENT_IMPORT_MODULES.join(', ')}.`
-                : 'Drawn as a slide draws it: in a sandboxed frame, with the example props.'}
+                : tab === 'preview'
+                  ? 'Drawn as a slide draws it: in a sandboxed frame, with the example props.'
+                  : 'Examples of the props it is given, as a slide writes them.'}
             </Text>
           </Box>
           {tab === 'code' ? (
@@ -371,6 +378,52 @@ export const DeckComponentsPanel = ({
               ariaLabel={`Code of ${currentName} (TSX)`}
               readOnly={readOnly}
             />
+          ) : tab === 'props' ? (
+            <Box display="grid" gap={2} data-deck-component-props-examples="">
+              {propsExamples(spec, currentName, value => stringifyYaml(value)).length === 0 ? (
+                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+                  No example yet: the component has no example props, and no slide gives it any. Write some under
+                  Preview, or name the component on a slide.
+                </Text>
+              ) : (
+                propsExamples(spec, currentName, value => stringifyYaml(value)).map((example, at) => {
+                  const isExample = example.slide === undefined;
+                  const same = JSON.stringify(example.props) === JSON.stringify(current.props ?? {});
+                  return (
+                    <Card key={at} border shadow="none" p={2} gap={2} data-deck-component-props-example={isExample ? 'example' : example.slide}>
+                      <Box display="flex" alignItems="center" justifyContent="space-between" gap={2} sx={{ flexWrap: 'wrap' }}>
+                        <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>{example.label}</Text>
+                        <Box display="flex" gap={1}>
+                          {!isExample && onInserted && (
+                            <Button size="small" variant="invisible" onClick={() => onInserted(example.slide as number)}>
+                              Show the slide
+                            </Button>
+                          )}
+                          {!isExample && !readOnly && !same && (
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                apply(changeComponent(spec, currentName, { props: example.props }));
+                                setTab('preview');
+                              }}
+                              data-deck-component-props-use=""
+                            >
+                              Preview with these
+                            </Button>
+                          )}
+                        </Box>
+                      </Box>
+                      <Box
+                        as="pre"
+                        sx={{ m: 0, p: 2, fontFamily: 'mono', fontSize: 0, bg: 'canvas.inset', borderRadius: 2, overflowX: 'auto', whiteSpace: 'pre' }}
+                      >
+                        {example.written}
+                      </Box>
+                    </Card>
+                  );
+                })
+              )}
+            </Box>
           ) : (
             <Box display="grid" gap={2}>
               <ComponentPreview spec={spec} name={currentName} code={current.code} props={current.props} narrow={narrow} />

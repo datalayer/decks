@@ -208,6 +208,10 @@ describe('the tabs of Edit slide', () => {
     type(left.querySelector('[data-slide-block="Block 2"] textarea[data-block-field="content"]') as HTMLTextAreaElement, 'Below it.');
     expect(changes.at(-1)).toMatchObject({ left: { type: 'stack', blocks: [{ type: 'component', component: 'Launch' }, { type: 'text', content: 'Below it.' }] } });
     const second = mount(panel({ spec: stacked, at: 1, onChange: slide => changes.push(slide), onSpecChange: () => undefined }));
+    // The component a slide names is chosen among the deck's own, not typed.
+    const named = second.host.querySelector('select[data-slide-field="component"]') as HTMLSelectElement;
+    expect(named.value).toBe('Launch');
+    expect([...named.options].map(option => option.value)).toEqual(['Launch']);
     const props = second.host.querySelector('textarea[data-block-field="props"]') as HTMLTextAreaElement;
     expect(props.value).toBe('label: Go\n');
     type(props, 'label: Now\n');

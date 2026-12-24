@@ -6,6 +6,13 @@
 
 # Changelog
 
+## 1.0.39
+
+### Added
+
+- The Components tab has a third pane, Props: examples of the props a component is given (its own example, then what each slide gives it), each written as a slide writes it, with *Show the slide* and *Preview with these*.
+- A slide's component, and a title's visual, are chosen in a dropdown of the deck's components, as a block's component is.
+
 ## 1.0.38
 
 ### Added

@@ -1282,6 +1282,9 @@ const SLIDE_PANEL_TABS: ReadonlyArray<ViewTab<SlidePanelTab>> = [
   { id: 'spec', label: 'Specification', leadingVisual: FileCodeIcon, title: 'The slide or the whole deck, as YAML' },
 ];
 
+/** The fields of a slide that name a component of the deck: a component slide's, a title's visual. */
+const COMPONENT_NAME_FIELDS = new Set(['component', 'visual']);
+
 /** A slide's props fields, each with the field that names the component they are given to. */
 const SLIDE_PROPS_FIELDS: [string, string][] = [
   ['props', 'component'],
@@ -1657,6 +1660,24 @@ const SlideFields = ({
       {slideTextFields(slide).map(key => {
         const value = typeof held[key] === 'string' ? (held[key] as string) : '';
         const change = (text: string) => onChange(withField(slide, key, text, required.has(key)));
+        // The component a slide names is chosen among the deck's own, as a block's is.
+        if (COMPONENT_NAME_FIELDS.has(key) && components.length > 0) {
+          const choices = value && !components.includes(value) ? [value, ...components] : components;
+          return (
+            <FormControl key={key} required={required.has(key)}>
+              <FormControl.Label>{labelOf(key)}</FormControl.Label>
+              <Select block value={value} onChange={event => change(event.target.value)} data-slide-field={key}>
+                {!required.has(key) && <Select.Option value="">None</Select.Option>}
+                {choices.map(name => (
+                  <Select.Option key={name} value={name}>
+                    {name}
+                  </Select.Option>
+                ))}
+              </Select>
+              <FormControl.Caption>Its code and preview are on the Components tab.</FormControl.Caption>
+            </FormControl>
+          );
+        }
         return (
           <FormControl key={key} required={required.has(key)}>
             <FormControl.Label>{labelOf(key)}</FormControl.Label>

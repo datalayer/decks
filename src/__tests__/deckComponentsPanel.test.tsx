@@ -20,6 +20,7 @@ import {
   componentRows,
   insertComponentSlide,
   namedElsewhere,
+  propsExamples,
   propsText,
   readPropsText,
   removalRefusal,
@@ -129,6 +130,24 @@ describe('what the Components tab does', () => {
     expect(changeComponent(deck(), 'Launch', { code: '' }).problem).toMatch(/needs `code`/);
   });
 
+  it('gives examples of a component’s props: its own, then what each slide gives it, as a slide writes them', () => {
+    const spec = deck();
+    spec.slides[1] = { type: 'component', title: 'Two', component: 'Launch', props: { label: 'On the slide' } };
+    (spec.slides[2] as unknown as Record<string, unknown>).visualProps = { label: 'On the title' };
+    const examples = propsExamples(spec, 'Launch', value => JSON.stringify(value));
+    expect(examples.map(example => [example.slide, example.label, example.props])).toEqual([
+      [undefined, 'The component’s example', { label: 'Go' }],
+      [1, 'Slide 2', { label: 'On the slide' }],
+      [2, 'Slide 3, the title’s visual', { label: 'On the title' }],
+    ]);
+    expect(JSON.parse(examples[0].written)).toEqual({ type: 'component', component: 'Launch', props: { label: 'Go' } });
+    expect(JSON.parse(examples[2].written)).toEqual({ visual: 'Launch', visualProps: { label: 'On the title' } });
+    // A component nobody gives props to, and with no example of its own, has none.
+    expect(propsExamples(spec, 'Spare', value => JSON.stringify(value))).toEqual([]);
+    // A slide that names it without props is an example too: the component drawn with none.
+    expect(propsExamples(deck(), 'Launch', value => JSON.stringify(value))[1]).toMatchObject({ slide: 1, props: {} });
+  });
+
   it('reads example props as a JSON object, or says why not', () => {
     expect(readPropsText('')).toEqual({ props: null });
     expect(readPropsText('{"a": 1}')).toEqual({ props: { a: 1 } });
@@ -183,6 +202,13 @@ describe('the Components tab of the editor', () => {
     expect(code.value).toBe(CODE);
     type(code, 'export default () => <i>new</i>;');
     expect(changes[changes.length - 1].components?.[0].code).toBe('export default () => <i>new</i>;');
+
+    // Props: examples of what it is given, written as a slide writes them.
+    act(() => button(host, 'Props').click());
+    const shown = [...host.querySelectorAll('[data-deck-component-props-example]')];
+    expect(shown.map(each => each.getAttribute('data-deck-component-props-example'))).toEqual(['example', '1', '2']);
+    expect(shown[0].textContent).toContain('component: Launch');
+    expect(shown[0].textContent).toContain('label: Go');
 
     // Preview: the same sandboxed frame a slide draws it in, and its example props.
     act(() => button(host, 'Preview').click());
