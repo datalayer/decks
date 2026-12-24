@@ -1282,6 +1282,253 @@ const SLIDE_PANEL_TABS: ReadonlyArray<ViewTab<SlidePanelTab>> = [
   { id: 'spec', label: 'Specification', leadingVisual: FileCodeIcon, title: 'The slide or the whole deck, as YAML' },
 ];
 
+/** A slide's props fields, each with the field that names the component they are given to. */
+const SLIDE_PROPS_FIELDS: [string, string][] = [
+  ['props', 'component'],
+  ['visualProps', 'visual'],
+];
+const SLIDE_PROPS_LABELS: Record<string, string> = { props: 'Component props', visualProps: 'Visual props' };
+
+/** The text fields each kind of block has, shown whether the block says them yet or not. */
+const BLOCK_TEXT_FIELDS: Record<BlockSpec['type'], string[]> = {
+  text: ['content'],
+  bullets: [],
+  numbered: [],
+  image: ['src', 'alt', 'caption'],
+  code: ['code', 'language', 'caption'],
+  mermaid: ['diagram', 'caption'],
+  metrics: [],
+  component: [],
+  stack: [],
+};
+
+const isBlock = (value: unknown): value is Record<string, unknown> & { type: BlockSpec['type'] } =>
+  Boolean(value) &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  typeof (value as { type?: unknown }).type === 'string' &&
+  (value as { type: string }).type in BLOCK_TYPE_LABELS;
+
+/**
+ * The parts of a slide that hold one block each (a column's side: `left`,
+ * `right`), and the lists of blocks its row lists cannot show (a column that
+ * holds a component with props, a stack): each is edited as a block.
+ */
+export const slideBlocks = (slide: SlideSpec): { key: string; blocks: Record<string, unknown>[]; list: boolean }[] => {
+  const shown = new Set(slideLists(slide).map(list => list.key));
+  const found: { key: string; blocks: Record<string, unknown>[]; list: boolean }[] = [];
+  for (const [key, value] of Object.entries(slide as unknown as Record<string, unknown>)) {
+    if (isBlock(value)) {
+      found.push({ key, blocks: [value], list: false });
+    } else if (Array.isArray(value) && value.length > 0 && !shown.has(key) && value.every(isBlock)) {
+      found.push({ key, blocks: value, list: true });
+    }
+  }
+  return found;
+};
+
+/** A component's props, written as YAML: applied when they read as a map, said when they do not. */
+const BlockPropsField = ({
+  label = 'Props',
+  props,
+  onChange,
+}: {
+  label?: string;
+  props: Record<string, unknown> | undefined;
+  onChange: (props: Record<string, unknown> | undefined) => void;
+}): JSX.Element => {
+  const written = props && Object.keys(props).length > 0 ? stringifyYaml(props) : '';
+  const [draft, setDraft] = useState(written);
+  const [problem, setProblem] = useState<string>();
+  const last = useRef(written);
+  useEffect(() => {
+    if (written !== last.current) {
+      last.current = written;
+      setDraft(written);
+      setProblem(undefined);
+    }
+  }, [written]);
+  return (
+    <FormControl>
+      <FormControl.Label>{label}</FormControl.Label>
+      <Textarea
+        block
+        rows={Math.max(3, draft.split('\n').length)}
+        resize="vertical"
+        value={draft}
+        onChange={event => {
+          const text = event.target.value;
+          setDraft(text);
+          if (text.trim() === '') {
+            setProblem(undefined);
+            last.current = '';
+            onChange(undefined);
+            return;
+          }
+          let read: unknown;
+          try {
+            read = parseYaml(text);
+          } catch (error) {
+            setProblem(error instanceof Error ? error.message.split('\n')[0] : 'This is not YAML.');
+            return;
+          }
+          if (!read || typeof read !== 'object' || Array.isArray(read)) {
+            setProblem('Props are names and their values, one per line.');
+            return;
+          }
+          setProblem(undefined);
+          last.current = stringifyYaml(read);
+          onChange(read as Record<string, unknown>);
+        }}
+        data-block-field="props"
+        spellCheck={false}
+        sx={{ fontFamily: 'mono', fontSize: 0 }}
+      />
+      {problem ? (
+        <FormControl.Validation variant="error">{problem}</FormControl.Validation>
+      ) : (
+        <FormControl.Caption>What the slide gives the component, as YAML.</FormControl.Caption>
+      )}
+    </FormControl>
+  );
+};
+
+/**
+ * One block of a slide, edited: its kind, its texts, its points, the
+ * component it draws with the props it gives it, and, for a stack, each block
+ * it holds.
+ */
+const BlockField = ({
+  label,
+  block,
+  components,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  block: Record<string, unknown>;
+  /** The names of the deck's components, for a component block to choose from. */
+  components: string[];
+  onChange: (block: Record<string, unknown>) => void;
+  onRemove?: () => void;
+}): JSX.Element => {
+  const type = block.type as BlockSpec['type'];
+  const texts = [...BLOCK_TEXT_FIELDS[type]];
+  for (const [key, value] of Object.entries(block)) {
+    if (typeof value === 'string' && key !== 'type' && key !== 'component' && !texts.includes(key)) {
+      texts.push(key);
+    }
+  }
+  const named = typeof block.component === 'string' ? block.component : '';
+  const choices = named && !components.includes(named) ? [named, ...components] : components;
+  const held = Array.isArray(block.blocks) ? (block.blocks as unknown[]).filter(isBlock) : [];
+  return (
+    <Card border shadow="none" p={2} gap={2} data-slide-block={label}>
+      <Box display="flex" alignItems="center" justifyContent="space-between" gap={2}>
+        <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>{label}</Text>
+        {onRemove && <IconButton icon={TrashIcon} aria-label={`Remove ${label}`} size="small" variant="invisible" onClick={onRemove} />}
+      </Box>
+      <FormControl>
+        <FormControl.Label>Kind</FormControl.Label>
+        <Select
+          block
+          value={type}
+          onChange={event => onChange(switchBlock(block, event.target.value as BlockSpec['type']))}
+          data-block-field="type"
+        >
+          {BLOCK_TYPES.map(each => (
+            <Select.Option key={each} value={each}>
+              {BLOCK_TYPE_LABELS[each]}
+            </Select.Option>
+          ))}
+        </Select>
+      </FormControl>
+      {type === 'component' && (
+        <>
+          <FormControl>
+            <FormControl.Label>Component</FormControl.Label>
+            {choices.length > 0 ? (
+              <Select block value={named} onChange={event => onChange({ ...block, component: event.target.value })} data-block-field="component">
+                {choices.map(name => (
+                  <Select.Option key={name} value={name}>
+                    {name}
+                  </Select.Option>
+                ))}
+              </Select>
+            ) : (
+              <TextInput block value={named} onChange={event => onChange({ ...block, component: event.target.value })} data-block-field="component" />
+            )}
+            <FormControl.Caption>Its code and preview are on the Components tab.</FormControl.Caption>
+          </FormControl>
+          <BlockPropsField
+            props={block.props as Record<string, unknown> | undefined}
+            onChange={props => {
+              const next = { ...block };
+              if (props) {
+                next.props = props;
+              } else {
+                delete next.props;
+              }
+              onChange(next);
+            }}
+          />
+        </>
+      )}
+      {texts.map(key => {
+        const value = typeof block[key] === 'string' ? (block[key] as string) : '';
+        const change = (text: string) => {
+          const next = { ...block };
+          if (text === '' && !BLOCK_TEXT_FIELDS[type].slice(0, 1).includes(key)) {
+            delete next[key];
+          } else {
+            next[key] = text;
+          }
+          onChange(next);
+        };
+        return (
+          <FormControl key={key}>
+            <FormControl.Label>{labelOf(key)}</FormControl.Label>
+            {MULTILINE_CELLS.has(key) ? (
+              <Textarea
+                block
+                rows={4}
+                resize="vertical"
+                value={value}
+                onChange={event => change(event.target.value)}
+                data-block-field={key}
+                sx={key === 'content' ? undefined : { fontFamily: 'mono' }}
+              />
+            ) : (
+              <TextInput block value={value} onChange={event => change(event.target.value)} data-block-field={key} />
+            )}
+          </FormControl>
+        );
+      })}
+      {/* Its points and its metrics, as a slide's own lists are edited. */}
+      {slideLists(block as unknown as SlideSpec).map(list => (
+        <ListField key={list.key} slide={block as unknown as SlideSpec} list={list} onChange={next => onChange(next as unknown as Record<string, unknown>)} />
+      ))}
+      {type === 'stack' && (
+        <>
+          {held.map((each, at) => (
+            <BlockField
+              key={at}
+              label={`Block ${at + 1}`}
+              block={each}
+              components={components}
+              onChange={next => onChange({ ...block, blocks: held.map((was, position) => (position === at ? next : was)) })}
+              onRemove={held.length > 1 ? () => onChange({ ...block, blocks: held.filter((_, position) => position !== at) }) : undefined}
+            />
+          ))}
+          <Button size="small" leadingVisual={PlusIcon} onClick={() => onChange({ ...block, blocks: [...held, switchBlock({}, 'text')] })} data-block-add="">
+            Add a block
+          </Button>
+        </>
+      )}
+    </Card>
+  );
+};
+
 type SlidePanelProps = {
   id: string;
   /** The deck the slide is of: its components, and its whole specification. */
@@ -1351,7 +1598,16 @@ const useWholeDeck = (spec: DeckSpec, load: (() => Promise<DeckSpec>) | undefine
 };
 
 /** What the slide says, as fields: the *Slide* tab. */
-const SlideFields = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: SlideSpec) => void }): JSX.Element => {
+const SlideFields = ({
+  slide,
+  components,
+  onChange,
+}: {
+  slide: SlideSpec;
+  /** The names of the deck's components. */
+  components: string[];
+  onChange: (slide: SlideSpec) => void;
+}): JSX.Element => {
   // What the last change of layout from the dropdown could not carry over, until the slide changes again.
   const [switched, setSwitched] = useState<{ from: SlideSpec; slide: SlideSpec; lost: string }>();
   const held = slide as unknown as Record<string, unknown>;
@@ -1423,6 +1679,37 @@ const SlideFields = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: 
       {slideLists(slide).map(list => (
         <ListField key={list.key} slide={slide} list={list} onChange={onChange} />
       ))}
+      {/* What the slide gives the component it names: a component slide's props, a title's visual's. */}
+      {SLIDE_PROPS_FIELDS.filter(([key, named]) => typeof held[named] === 'string' || key in held).map(([key]) => (
+        <BlockPropsField
+          key={key}
+          label={SLIDE_PROPS_LABELS[key]}
+          props={held[key] as Record<string, unknown> | undefined}
+          onChange={props => {
+            const next: Record<string, unknown> = { ...slide };
+            if (props) {
+              next[key] = props;
+            } else {
+              delete next[key];
+            }
+            onChange(next as unknown as SlideSpec);
+          }}
+        />
+      ))}
+      {/* What a column or a stack holds: its words, its points, its component. */}
+      {slideBlocks(slide).flatMap(({ key, blocks, list }) =>
+        blocks.map((block, at) => (
+          <BlockField
+            key={`${key}-${at}`}
+            label={list ? `${LIST_LABELS[key] ?? labelOf(key)} ${at + 1}` : labelOf(key)}
+            block={block}
+            components={components}
+            onChange={next =>
+              onChange({ ...slide, [key]: list ? blocks.map((was, position) => (position === at ? next : was)) : next } as SlideSpec)
+            }
+          />
+        )),
+      )}
       <FormControl>
         <FormControl.Label>Speaker notes</FormControl.Label>
         <Textarea
@@ -1470,6 +1757,7 @@ export const SlidePanel = ({
   const [tab, setTab] = useState<SlidePanelTab>('slide');
   const [specOf, setSpecOf] = useState<'slide' | 'deck'>('slide');
   const readOnly = !onChange && !onSpecChange;
+  const componentNames = (spec.components ?? []).map(component => component.name);
   // The whole deck is what Components and the deck's specification show.
   const whole = useWholeDeck(
     spec,
@@ -1491,10 +1779,10 @@ export const SlidePanel = ({
           {!slide ? (
             none
           ) : onChange ? (
-            <SlideFields slide={slide} onChange={onChange} />
+            <SlideFields slide={slide} components={componentNames} onChange={onChange} />
           ) : (
             <fieldset disabled style={READ_ONLY_FIELDS} data-slide-read-only="">
-              <SlideFields slide={slide} onChange={() => undefined} />
+              <SlideFields slide={slide} components={componentNames} onChange={() => undefined} />
             </fieldset>
           )}
         </Box>

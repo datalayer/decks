@@ -1362,7 +1362,8 @@ export const DeckView = ({
                 overflowY: 'auto',
                 zIndex: 100,
                 borderRadius: 2,
-                bg: 'canvas.default',
+                // Opaque in every theme: what floats over the slide is read without the slide showing through.
+                bg: 'canvas.overlay',
               }}
             >
               <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>

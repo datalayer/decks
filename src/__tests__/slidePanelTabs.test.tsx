@@ -153,6 +153,67 @@ describe('the tabs of Edit slide', () => {
     expect(changes[0]).toMatchObject({ type: 'bullets', title: 'Third', items: ['a', 'b'] });
   });
 
+  it('shows what a column holds on the first tab: its points, and its component with the props the slide gives it', () => {
+    const columns: DeckSpec = {
+      ...deck(),
+      slides: [
+        {
+          type: 'two-columns',
+          title: 'Sides',
+          left: { type: 'bullets', items: ['one', 'two'] },
+          right: { type: 'component', component: 'Launch', props: { label: 'Go' } },
+        } as SlideSpec,
+      ],
+    };
+    const changes: SlideSpec[] = [];
+    const { host } = mount(panel({ spec: columns, onChange: slide => changes.push(slide), onSpecChange: () => undefined }));
+    const left = host.querySelector('[data-slide-block="Left"]') as HTMLElement;
+    const right = host.querySelector('[data-slide-block="Right"]') as HTMLElement;
+    expect((left.querySelector('[data-block-field="type"]') as HTMLSelectElement).value).toBe('bullets');
+    expect((left.querySelector('textarea[data-slide-field="items"]') as HTMLTextAreaElement).value).toBe('one\ntwo');
+    // The component is chosen among the deck's own, and its props are written as YAML.
+    const chosen = right.querySelector('select[data-block-field="component"]') as HTMLSelectElement;
+    expect(chosen.value).toBe('Launch');
+    expect([...chosen.options].map(option => option.value)).toEqual(['Launch']);
+    const props = right.querySelector('textarea[data-block-field="props"]') as HTMLTextAreaElement;
+    expect(props.value).toBe('label: Go\n');
+    type(props, 'label: Start\ncount: 2\n');
+    expect(changes.at(-1)).toMatchObject({ right: { type: 'component', component: 'Launch', props: { label: 'Start', count: 2 } } });
+    // Props that are not a map change nothing, and say so.
+    const before = changes.length;
+    type(right.querySelector('textarea[data-block-field="props"]') as HTMLTextAreaElement, '- a list');
+    expect(changes.length).toBe(before);
+    expect(right.textContent).toContain('Props are names and their values');
+    type(left.querySelector('textarea[data-slide-field="items"]') as HTMLTextAreaElement, 'one\ntwo\nthree');
+    expect(changes.at(-1)).toMatchObject({ left: { type: 'bullets', items: ['one', 'two', 'three'] } });
+  });
+
+  it('shows each block of a stack, and the props of a component slide', () => {
+    const stacked: DeckSpec = {
+      ...deck(),
+      slides: [
+        {
+          type: 'two-columns',
+          title: 'Stacks',
+          left: { type: 'stack', blocks: [{ type: 'component', component: 'Launch' }, { type: 'text', content: 'Under it.' }] },
+          right: { type: 'text', content: 'Beside.' },
+        } as SlideSpec,
+        { type: 'component', title: 'Two', component: 'Launch', props: { label: 'Go' } },
+      ],
+    };
+    const changes: SlideSpec[] = [];
+    const first = mount(panel({ spec: stacked, onChange: slide => changes.push(slide), onSpecChange: () => undefined }));
+    const left = first.host.querySelector('[data-slide-block="Left"]') as HTMLElement;
+    expect([...left.querySelectorAll('[data-slide-block]')].map(each => each.getAttribute('data-slide-block'))).toEqual(['Block 1', 'Block 2']);
+    type(left.querySelector('[data-slide-block="Block 2"] textarea[data-block-field="content"]') as HTMLTextAreaElement, 'Below it.');
+    expect(changes.at(-1)).toMatchObject({ left: { type: 'stack', blocks: [{ type: 'component', component: 'Launch' }, { type: 'text', content: 'Below it.' }] } });
+    const second = mount(panel({ spec: stacked, at: 1, onChange: slide => changes.push(slide), onSpecChange: () => undefined }));
+    const props = second.host.querySelector('textarea[data-block-field="props"]') as HTMLTextAreaElement;
+    expect(props.value).toBe('label: Go\n');
+    type(props, 'label: Now\n');
+    expect(changes.at(-1)).toMatchObject({ type: 'component', component: 'Launch', props: { label: 'Now' } });
+  });
+
   it('shows the deck’s components on the second tab, in one column: code, preview, and a change of the deck', async () => {
     const changes: DeckSpec[] = [];
     const shown: number[] = [];

@@ -6,6 +6,16 @@
 
 # Changelog
 
+## 1.0.37
+
+### Added
+
+- The slide's panel, on its Slide tab, edits what a column and a stack hold: each block's kind, its words, its points, the component it draws (chosen among the deck's own) and the props the slide gives it, written as YAML. A component slide's props and a title's visual props are edited the same way.
+
+### Fixed
+
+- A floating panel is opaque in every theme: the slide no longer shows through it in Metal.
+
 ## 1.0.36
 
 ### Added
