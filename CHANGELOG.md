@@ -6,6 +6,16 @@
 
 # Changelog
 
+## 1.0.35
+
+### Added
+
+- A catalog entry may keep its deck's components out of `spec` until they are needed: `DeckEntry.loadComponents`, a loader a host gives as a dynamic `import()` (one chunk per deck), and `wholeDeckSpec(entry)`, which answers the deck with its components (one load per loader, a failed load said and tried again at the next ask). The plugin's view draws a host-first deck without loading anything, and loads the components first when the deck is drawn from its own code or names a component the host has not registered; `DeckPrintView` does the same. `DeckView` takes `wholeSpec`, awaited by Export (YAML, JSON, a slide) and Import; a load that fails is said and nothing is written. *Make a copy*, the commands that change a deck and the agents' reads of a deck and of its components read the whole deck. `useDeckSpecToDraw`, `DeckComponentsLoading`, `deckNeedsComponentsToDraw` and `deckComponentsPending` are exported for a host that draws an entry itself.
+
+### Changed
+
+- `newDeckSpec` answers a promise (a copy of an example waits for the example's components), and so do `deckDetails`, `listedComponents` and `readComponent`.
+
 ## 1.0.34
 
 ### Added

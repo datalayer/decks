@@ -31,6 +31,7 @@ import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
 import { showOnKeysOf, specShownOn } from './showOn';
 import { DeckThemeScope, useDecksTheme } from './host';
+import { DeckComponentsLoading, useDeckSpecToDraw } from './DeckSpecToDraw';
 
 const PRINT_FALLBACK_MS = 6000;
 
@@ -94,6 +95,9 @@ export const DeckPrintView = ({
       : stored.colorMode;
 
   const printed = useRef(false);
+  // Whole when the pages are drawn from the deck's own code and its entry keeps that code aside.
+  const toDraw = useDeckSpecToDraw(entry, componentOrder);
+  const drawable = Boolean(toDraw.spec);
 
   const print = useCallback(() => {
     if (printed.current) {
@@ -112,7 +116,8 @@ export const DeckPrintView = ({
     // after the deck.
     const previous = document.title;
     document.title = entry.spec.deck.title;
-    const fallback = window.setTimeout(print, PRINT_FALLBACK_MS);
+    // Nothing is printed before there is a deck to print.
+    const fallback = drawable ? window.setTimeout(print, PRINT_FALLBACK_MS) : undefined;
     return () => {
       window.clearTimeout(fallback);
       document.title = previous;
@@ -120,7 +125,7 @@ export const DeckPrintView = ({
       // canvas is not white; it is this page's, and goes with it.
       document.documentElement.style.removeProperty('background');
     };
-  }, [entry, print]);
+  }, [entry, drawable, print]);
 
   if (!entry) {
     return <p>There is no deck at this address.</p>;
@@ -143,7 +148,11 @@ export const DeckPrintView = ({
         title={entry.spec.deck.title}
         access={entry.spec.deck.access}
       >
-        <DeckRenderer spec={specShownOn(entry.spec, showOnKeysOf())} mode="print" onPdfReady={print} componentOrder={componentOrder} />
+        {toDraw.spec ? (
+          <DeckRenderer spec={specShownOn(toDraw.spec, showOnKeysOf())} mode="print" onPdfReady={print} componentOrder={componentOrder} />
+        ) : (
+          <DeckComponentsLoading problem={toDraw.problem} retry={toDraw.retry} />
+        )}
       </DeckAccess>
     </DeckThemeScope>
   );

@@ -16,7 +16,7 @@
  * @module plugin/answers
  */
 
-import { deckById, deckId, type DeckEntry } from '../registry/catalog';
+import { deckById, deckId, wholeDeckSpec, type DeckEntry } from '../registry/catalog';
 import type { DeckComponentSpec, DeckSpec } from '../types';
 import type { DeckWriteResult } from './store';
 import { findDeckComponent } from '../deckComponents/spec';
@@ -69,9 +69,10 @@ export type DeckDetails = DeckSummary & {
   outline: OutlineEntry[];
 };
 
-export const deckDetails = (entry: DeckEntry): DeckDetails => ({
+/** The deck with its components, loaded when the entry keeps them aside (`wholeDeckSpec`). */
+export const deckDetails = async (entry: DeckEntry): Promise<DeckDetails> => ({
   ...deckSummary(entry),
-  spec: entry.spec,
+  spec: await wholeDeckSpec(entry),
   outline: deckOutline(entry.spec),
 });
 
@@ -135,23 +136,24 @@ export type DeckComponentsListed = {
   imports: Record<string, '*' | readonly string[]>;
 };
 
-export const listedComponents = (entry: DeckEntry): DeckComponentsListed => ({
+export const listedComponents = async (entry: DeckEntry): Promise<DeckComponentsListed> => ({
   id: deckId(entry),
-  components: componentRows(entry.spec),
+  components: componentRows(await wholeDeckSpec(entry)),
   imports: COMPONENT_IMPORT_SURFACE,
 });
 
 /** One component, whole, and the slides (1-based) that name it. */
 export type DeckComponentRead = { id: string; component: DeckComponentSpec; slides: number[] };
 
-export const readComponent = (entry: DeckEntry, name: string): DeckComponentRead => {
-  const component = findDeckComponent(entry.spec, name);
+export const readComponent = async (entry: DeckEntry, name: string): Promise<DeckComponentRead> => {
+  const spec = await wholeDeckSpec(entry);
+  const component = findDeckComponent(spec, name);
   if (!component) {
     throw new Error(`Deck ${deckId(entry)} has no component ${name}.`);
   }
   return {
     id: deckId(entry),
     component,
-    slides: componentRows(entry.spec).find(row => row.name === name)?.slides ?? [],
+    slides: componentRows(spec).find(row => row.name === name)?.slides ?? [],
   };
 };

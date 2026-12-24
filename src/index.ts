@@ -39,6 +39,7 @@ export * from './DeckPlayback';
 export * from './narration';
 export * from './video';
 export * from './DeckPrintView';
+export * from './DeckSpecToDraw';
 export * from './DeckAccess';
 export * from './DeckIcon';
 export * from './deckThemeOverride';

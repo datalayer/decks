@@ -92,8 +92,8 @@ describe('the examples a new deck may start from', () => {
 });
 
 describe('newDeckSpec with an example', () => {
-  it('copies the example under the author’s title, and leaves the example as it is', () => {
-    const spec = newDeckSpec({ title: 'Q3 review', subtitle: 'Our quarter', example: 'examples/q2' });
+  it('copies the example under the author’s title, and leaves the example as it is', async () => {
+    const spec = await newDeckSpec({ title: 'Q3 review', subtitle: 'Our quarter', example: 'examples/q2' });
     expect(spec.deck).toEqual({ title: 'Q3 review', subtitle: 'Our quarter', template: 'datalayer-brand' });
     expect(spec.slides[0]).toEqual({ type: 'title', title: 'Q3 review', subtitle: 'Our quarter' });
     expect(spec.slides[1]).toEqual({ type: 'section', title: 'Numbers' });
@@ -101,16 +101,16 @@ describe('newDeckSpec with an example', () => {
     expect(spec.slides).not.toBe(review.spec.slides);
   });
 
-  it('keeps the example’s subtitle when none was typed, and adds none it lacks', () => {
-    expect(newDeckSpec({ title: 'Mine', example: 'examples/q2' }).deck.subtitle).toBe('Numbers first');
-    const copy = newDeckSpec({ title: 'Mine', subtitle: 'Ignored', example: 'examples/plain' });
+  it('keeps the example’s subtitle when none was typed, and adds none it lacks', async () => {
+    expect((await newDeckSpec({ title: 'Mine', example: 'examples/q2' })).deck.subtitle).toBe('Numbers first');
+    const copy = await newDeckSpec({ title: 'Mine', subtitle: 'Ignored', example: 'examples/plain' });
     expect(copy.deck).toEqual({ title: 'Mine', template: 'datalayer' });
     // No title slide to retitle: the slides are the example's.
     expect(copy.slides).toEqual(plain.spec.slides);
   });
 
-  it('keeps the example’s template over the one asked for the starter', () => {
-    expect(newDeckSpec({ title: 'X', template: 'blank', example: 'examples/q2' }).deck.template).toBe(
+  it('keeps the example’s template over the one asked for the starter', async () => {
+    expect((await newDeckSpec({ title: 'X', template: 'blank', example: 'examples/q2' })).deck.template).toBe(
       'datalayer-brand',
     );
   });

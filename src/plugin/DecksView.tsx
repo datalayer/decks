@@ -21,11 +21,13 @@ import { CheckIcon, PlusIcon } from '@primer/octicons-react';
 import { useContributions } from '@datalayer/reactor/react';
 import { DeckAccess } from '../DeckAccess';
 import { DeckView } from '../DeckView';
+import { DeckComponentsLoading, useDeckSpecToDraw } from '../DeckSpecToDraw';
 import {
   deckAccessKey,
   deckId,
   deckPrintPath,
   registerDecks,
+  wholeDeckSpec,
   type DeckEntry,
 } from '../registry/catalog';
 import { DeckCatalog } from './points';
@@ -138,6 +140,11 @@ export const DecksView = (): JSX.Element => {
   useContributedDecks();
   const entries = useDeckEntries();
   const open = useOpenDeck();
+  // The host's own components first only for a deck the host ships in its code and marked so.
+  const componentOrder = open && isExample(open) ? open.componentOrder : undefined;
+  // The open deck as it has to be to draw it: whole, when its frames need the
+  // components its entry keeps aside (`DeckEntry.loadComponents`).
+  const toDraw = useDeckSpecToDraw(open, componentOrder);
   const { slide, controls, editable, editText, wide, thumbnailsOpen, saving, error, backendUrl } = useDecksState();
   // Where the open deck's changes go: the decks server, or the space it came
   // from. A deck only on this page (no server) is the host's to save; an
@@ -257,10 +264,12 @@ export const DecksView = (): JSX.Element => {
       title={open.spec.deck.title}
       access={open.spec.deck.access}
     >
+      {toDraw.spec ? (
       <DeckView
-        spec={open.spec}
-        // The host's own components first only for a deck the host ships in its code and marked so.
-        componentOrder={example ? open.componentOrder : undefined}
+        spec={toDraw.spec}
+        componentOrder={componentOrder}
+        // Components kept aside until needed: what leaves the page is the whole deck.
+        wholeSpec={open.loadComponents ? () => wholeDeckSpec(open) : undefined}
         controls={example ? controls.filter((control) => control !== 'draw') : controls}
         wide={wide}
         thumbnailsOpen={thumbnailsOpen}
@@ -279,6 +288,9 @@ export const DecksView = (): JSX.Element => {
         slide={slide}
         onSlideChange={goToSlide}
       />
+      ) : (
+        <DeckComponentsLoading problem={toDraw.problem} retry={toDraw.retry} />
+      )}
     </DeckAccess>
   );
 };

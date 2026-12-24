@@ -385,6 +385,61 @@ gives up is the guarantee that a deck which carries its components is drawn
 by them and by nothing of the host's. Decide it from where the deck came
 from, in code, never from anything the deck says.
 
+#### Components loaded when needed: `loadComponents`
+
+The code a host's own decks carry adds up, and drawn host first none of it
+is read: it counts only when a deck leaves the page or is read as a whole (an
+export, a copy, an agent reading it). A host keeps it out of its first
+bundle by leaving `components` out of the entry's `spec` and giving the
+entry a loader, a dynamic `import()` of the module that holds them, one
+chunk per deck:
+
+```ts
+registerDecks([
+  {
+    collection: 'visitors',
+    slug: 'product',
+    spec: productDeck, // no `components`
+    source: 'bundled',
+    componentOrder: 'host-first',
+    loadComponents: () => import('./product.components').then(module => module.components),
+  },
+]);
+```
+
+`wholeDeckSpec(entry)` answers the deck with its components: `spec` as it is
+for an entry without a loader, else `spec` with what the loader gives. The
+loader is called once, whoever asks; a load that fails rejects with a
+sentence saying why, and the next ask tries again. Nothing is written
+without the components: the action that needed them fails, and says so.
+
+With the plugin there is nothing else to do. The catalog's view draws a
+host-first deck at once, loading nothing, and loads the components first
+(a spinner, then the deck) when the deck is drawn from its own code, or
+when a slide names a component the host has not registered. Export (YAML,
+JSON, a slide), Import, *Make a copy*, the commands that change a deck and
+the agents' reads (`decks_get_deck`, `decks_list_components`,
+`decks_get_component`) all read the whole deck.
+
+A host that draws an entry itself does the same with two pieces:
+
+```tsx
+const { spec, problem, retry } = useDeckSpecToDraw(entry, 'host-first');
+return spec ? (
+  <DeckView spec={spec} componentOrder="host-first" wholeSpec={() => wholeDeckSpec(entry)} />
+) : (
+  <DeckComponentsLoading problem={problem} retry={retry} />
+);
+```
+
+`useDeckSpecToDraw` answers `entry.spec` when nothing has to be loaded to
+draw it in that order, and the whole deck once loaded otherwise;
+`DeckView`'s `wholeSpec` is what Export and Import await before they write
+or read the specification. `DeckPrintView` takes the entry and loads what
+its order needs by itself. Read `wholeDeckSpec(entry)`, never `entry.spec`,
+wherever else the components count. A deck the reader may change is given
+whole to `DeckView` and the editor: load it first.
+
 The pieces are exported for a host that draws a component itself:
 `DeckComponentFrame`, `compileDeckComponent`, `COMPONENT_IMPORT_SURFACE`,
 `frameDocument`, `DeckFrameHost`, and the deck operations

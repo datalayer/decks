@@ -320,6 +320,17 @@ export type DeckViewProps = {
    * not write (see `DeckComponentOrder`).
    */
   componentOrder?: DeckComponentOrder;
+  /**
+   * The deck with its components, for a host that draws `spec` without them
+   * (a catalog entry with `loadComponents`, drawn host first: pass
+   * `() => wholeDeckSpec(entry)`). Export awaits it before it writes the
+   * specification (YAML, JSON, a slide's YAML), and Import before it reads a
+   * file into the deck; a load that fails is said where a refused file is.
+   * A picture of what is on screen (PNG, PowerPoint, video) and the print
+   * view do not ask for it. A deck that is the reader's to change
+   * (`onSpecChange`) is given whole in `spec`.
+   */
+  wholeSpec?: () => Promise<DeckSpec>;
   /** The slide to show, 1-based; the first when absent. */
   slide?: number;
   /** The reader moved to another slide. */
@@ -436,7 +447,7 @@ export const keptInView = (at: PanelPlace, width: number): PanelPlace => {
  * presentation.
  */
 export const DeckView = ({
-  spec: wholeSpec,
+  spec: givenSpec,
   controls = DECK_CONTROLS,
   thumbnailsOpen: thumbnailsInitially = true,
   wide = false,
@@ -450,6 +461,7 @@ export const DeckView = ({
   onCopy,
   status,
   componentOrder,
+  wholeSpec,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -458,8 +470,8 @@ export const DeckView = ({
   // too. A deck with slides left out is read only: its tools change slides by
   // their place in the deck, and saving the shorter deck would drop the rest.
   // The owner edits every slide from a link that says `showOn=*`.
-  const spec = useMemo(() => specShownOn(wholeSpec, showOnKeysOf()), [wholeSpec]);
-  const onSpecChange = spec === wholeSpec ? changeWholeSpec : undefined;
+  const spec = useMemo(() => specShownOn(givenSpec, showOnKeysOf()), [givenSpec]);
+  const onSpecChange = spec === givenSpec ? changeWholeSpec : undefined;
   const owner = Boolean(onSpecChange);
   const [viewerChoice, chooseForViewer] = useViewerAppearance(deckKey);
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
@@ -1047,6 +1059,7 @@ export const DeckView = ({
             deck={() => api.current}
             onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
             onProblem={setTransferProblem}
+            wholeSpec={wholeSpec}
           />
           {shows('play') &&
             narrator &&

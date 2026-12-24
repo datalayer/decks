@@ -21,6 +21,11 @@
  * exported draws the same wherever it is imported. A PowerPoint or a PNG is
  * a picture of each slide, its components drawn in it.
  *
+ * A host may keep a deck's components out of the spec it draws (`wholeSpec`):
+ * what writes the specification (the deck as YAML or JSON, a slide as YAML)
+ * and what reads a file into the deck asks for the whole deck first, and
+ * says why when it cannot be had. Nothing is written without its components.
+ *
  * Export is everybody's: a read-only deck is exported as well.
  *
  * Import's main part asks for a file (YAML or JSON) and replaces the whole
@@ -128,6 +133,13 @@ export type DeckTransferProps = {
   onImport?: (spec: DeckSpec, index: number) => void;
   /** Why a file was refused, or an export failed; `undefined` when it went well. */
   onProblem: (problem: string | undefined) => void;
+  /**
+   * The deck with its components, when `spec` is drawn without them (see
+   * `DeckEntry.loadComponents`). Awaited before the specification is written
+   * to a file or a file is read into the deck: `spec` as it is on screen,
+   * with the components this answers.
+   */
+  wholeSpec?: () => Promise<DeckSpec>;
 };
 
 export const DeckTransfer = ({
@@ -140,6 +152,7 @@ export const DeckTransfer = ({
   deck,
   onImport,
   onProblem,
+  wholeSpec,
 }: DeckTransferProps): JSX.Element => {
   const input = useRef<HTMLInputElement>(null);
   const way = useRef<DeckImportChoice>('replace');
@@ -163,21 +176,41 @@ export const DeckTransfer = ({
       setBusy(undefined);
     }
   };
+  // The deck on screen with its components: as it is, or with the ones the host kept aside.
+  const withComponents = async (): Promise<DeckSpec> => {
+    if (!wholeSpec || spec.components?.length) {
+      return spec;
+    }
+    const { components } = await wholeSpec();
+    return components?.length ? { ...spec, components } : spec;
+  };
+  // Write the specification to a file, once it is whole; a deck that cannot be had whole is not written.
+  const written = (write: (whole: DeckSpec) => void) => {
+    if (!wholeSpec || spec.components?.length) {
+      write(spec);
+      return;
+    }
+    onProblem(undefined);
+    setBusy('Loading the deck’s components…');
+    void withComponents()
+      .then(write, (error: Error) => onProblem(`The export failed: ${error.message}`))
+      .finally(() => setBusy(undefined));
+  };
   const exportAs = (choice: DeckExportWay) => {
     const slide = spec.slides[index];
     switch (choice) {
       case 'deck':
-        downloadText(deckFileName(deckId, spec), deckSpecText(spec));
+        written(whole => downloadText(deckFileName(deckId, whole), deckSpecText(whole)));
         return;
       case 'json':
-        downloadText(`${stem}.deck.json`, `${JSON.stringify(spec, null, 2)}\n`, 'application/json');
+        written(whole => downloadText(`${stem}.deck.json`, `${JSON.stringify(whole, null, 2)}\n`, 'application/json'));
         return;
       case 'pdf':
         onPdf?.();
         return;
       case 'slide':
         if (slide) {
-          downloadText(slideFileName(deckId, spec, index + 1), slideFileText(spec, slide));
+          written(whole => downloadText(slideFileName(deckId, whole, index + 1), slideFileText(whole, slide)));
         }
         return;
       case 'pptx':
@@ -229,17 +262,25 @@ export const DeckTransfer = ({
       return;
     }
     const choice = way.current;
+    // What is added is added to the whole deck: its components stay with it.
+    let whole: DeckSpec;
+    try {
+      whole = await withComponents();
+    } catch (error) {
+      onProblem(`${file.name} was not imported. ${(error as Error).message}`);
+      return;
+    }
     let result: ReturnType<typeof importDeckFile>;
     if (choice === 'pptx-replace' || choice === 'pptx-append') {
       setBusy(`Reading ${file.name}…`);
       try {
         const content = await deckOfPptx(await file.arrayBuffer(), file.name);
-        result = importDeckContent(spec, content, choice === 'pptx-replace' ? 'replace' : 'append');
+        result = importDeckContent(whole, content, choice === 'pptx-replace' ? 'replace' : 'append');
       } finally {
         setBusy(undefined);
       }
     } else {
-      result = importDeckFile(spec, await file.text(), choice);
+      result = importDeckFile(whole, await file.text(), choice);
     }
     if ('problem' in result) {
       onProblem(`${file.name} was not imported. ${result.problem}`);

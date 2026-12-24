@@ -41,6 +41,7 @@ import {
   registerDecks,
   subscribeDecks,
   unregisterDeck,
+  wholeDeckSpec,
   type DeckEntry,
 } from '../registry/catalog';
 import type { DeckSpec, SlideSpec } from '../types';
@@ -297,8 +298,9 @@ export const exampleById = (id: string): DeckEntry => {
  * opening title slide. The subtitle the author gave replaces the example's
  * where the example has one. The example itself is left as it is.
  */
-const fromExample = (example: DeckEntry, title: string, subtitle?: string): DeckSpec => {
-  const copy = JSON.parse(JSON.stringify(example.spec)) as DeckSpec;
+const fromExample = async (example: DeckEntry, title: string, subtitle?: string): Promise<DeckSpec> => {
+  // The whole example: a copy draws from its own code, the components the example may keep aside included.
+  const copy = JSON.parse(JSON.stringify(await wholeDeckSpec(example))) as DeckSpec;
   const retitle = <T extends { title?: string; subtitle?: string }>(target: T): T => ({
     ...target,
     title,
@@ -339,10 +341,11 @@ const withTitle = (value: unknown, title: string): unknown => {
  * `datalayer decks new` writes the same deck from its copy,
  * `datalayer_decks/starter_deck.json`, and a test keeps the two equal.
  *
- * Given an `example`, a copy of that example instead (`fromExample`); an id
- * that names no example throws.
+ * Given an `example`, a copy of that example instead (`fromExample`), with
+ * its components: an id that names no example rejects, and so does an
+ * example whose components cannot be loaded.
  */
-export const newDeckSpec = ({ title, subtitle, template, example }: NewDeckInput): DeckSpec => {
+export const newDeckSpec = async ({ title, subtitle, template, example }: NewDeckInput): Promise<DeckSpec> => {
   if (example !== undefined) {
     return fromExample(exampleById(example), title, subtitle);
   }
@@ -548,6 +551,7 @@ export const replaceDeck = async (
   const entry: DeckEntry = {
     collection: fixed || input.collection === undefined ? current.collection : input.collection || undefined,
     slug: !fixed && input.slug ? slugify(input.slug) : current.slug,
+    // The spec given is the deck from now on: a loader the entry had is not kept.
     spec,
     source: current.source,
     space: current.space,
@@ -616,7 +620,7 @@ export const saveOpenDeck = async (): Promise<void> => {
   if (!id || !entry) {
     return;
   }
-  await replaceDeck(id, { spec: entry.spec });
+  await replaceDeck(id, { spec: await wholeDeckSpec(entry) });
 };
 
 /**
@@ -676,10 +680,11 @@ export const renameDeck = async (id: string, input: RenameInput): Promise<DeckWr
     throw new Error(`There is no deck ${id} to rename.`);
   }
   const title = input.title?.trim() || current.spec.deck.title;
+  const whole = await wholeDeckSpec(current);
   const result = await replaceDeck(id, {
     collection: input.collection === undefined ? undefined : input.collection.trim(),
     slug: input.slug?.trim() || undefined,
-    spec: { ...current.spec, deck: { ...current.spec.deck, title } },
+    spec: { ...whole, deck: { ...whole.deck, title } },
   });
   set({ renaming: undefined });
   return result;
@@ -745,7 +750,7 @@ const changeSlides = async (
   }
   const slides = [...current.spec.slides];
   const focus = change(slides);
-  const result = await replaceDeck(id, { spec: { ...current.spec, slides } });
+  const result = await replaceDeck(id, { spec: { ...(await wholeDeckSpec(current)), slides } });
   openDeck(deckId(result.entry), Math.min(Math.max(1, focus), slides.length || 1));
   return result;
 };
@@ -795,7 +800,7 @@ const changeComponents = async (id: string, change: (spec: DeckSpec) => DeckSpec
   if (!current) {
     throw new Error(`There is no deck ${id}.`);
   }
-  return replaceDeck(id, { spec: change(current.spec) });
+  return replaceDeck(id, { spec: change(await wholeDeckSpec(current)) });
 };
 
 /** What a component is set to: all of a new one, or what changes of one the deck has. */
@@ -884,6 +889,9 @@ export const printOpenDeck = (): { path: string; opened: boolean } | undefined =
   }
   const path = deckPrintPath(entry);
   // The deck as it is here, for a tab that would not find it in its catalog.
+  // An entry that keeps its components aside (`loadComponents`) is one a
+  // host registers in its code: the print tab has it in its own catalog,
+  // which wins over what is left here, and loads the components itself.
   stashDeckForPrint(path, entry.spec);
   const opened = window.open(path, '_blank', 'noopener') !== null;
   return { path, opened };
@@ -897,7 +905,7 @@ export const createDeck = async (input: NewDeckInput): Promise<DeckEntry> => {
   const { entry } = await addDeck({
     collection: input.collection,
     slug: slugify(input.title),
-    spec: newDeckSpec(input),
+    spec: await newDeckSpec(input),
   });
   return entry;
 };

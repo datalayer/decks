@@ -402,7 +402,7 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
           const spec =
             example === undefined
               ? (argument?.spec as DeckSpec)
-              : newDeckSpec({
+              : await newDeckSpec({
                   title: textOf(argument?.title)?.trim() || exampleById(example).spec.deck.title,
                   subtitle: textOf(argument?.subtitle)?.trim() || undefined,
                   example,
