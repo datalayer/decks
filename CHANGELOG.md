@@ -6,6 +6,16 @@
 
 # Changelog
 
+## 1.0.38
+
+### Added
+
+- A floating panel is resized by its borders and corners (least 280 by 220, inside the window); it is still moved by its header, and scrolls inside its frame.
+
+### Fixed
+
+- A floating panel ends inside the window wherever it is, so its bottom border stays in reach.
+
 ## 1.0.37
 
 ### Added

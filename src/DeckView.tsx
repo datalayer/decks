@@ -438,6 +438,73 @@ const writePanelFloat = (value: { floating: boolean; at?: PanelPlace }): void =>
   }
 };
 
+/** The borders and corners a floating panel is resized by. */
+export const PANEL_EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const;
+export type PanelEdge = (typeof PANEL_EDGES)[number];
+export type PanelBox = { left: number; top: number; width: number; height: number };
+/** The least a floating panel is resized to. */
+export const MIN_PANEL_WIDTH = 280;
+export const MIN_PANEL_HEIGHT = 220;
+
+/**
+ * A floating panel's box after its border `edge` followed the pointer by
+ * (`dx`, `dy`): the opposite border stays where it is, the panel is never
+ * smaller than its least size and never leaves the window.
+ */
+export const resizedPanel = (
+  start: PanelBox,
+  edge: PanelEdge,
+  dx: number,
+  dy: number,
+  viewport: { width: number; height: number },
+): PanelBox => {
+  let { left, top, width, height } = start;
+  const right = start.left + start.width;
+  const bottom = start.top + start.height;
+  if (edge.includes('e')) {
+    width = Math.min(Math.max(start.width + dx, MIN_PANEL_WIDTH), viewport.width - start.left);
+  }
+  if (edge.includes('w')) {
+    left = Math.min(Math.max(start.left + dx, 0), right - MIN_PANEL_WIDTH);
+    width = right - left;
+  }
+  if (edge.includes('s')) {
+    height = Math.min(Math.max(start.height + dy, MIN_PANEL_HEIGHT), viewport.height - start.top);
+  }
+  if (edge.includes('n')) {
+    top = Math.min(Math.max(start.top + dy, 0), bottom - MIN_PANEL_HEIGHT);
+    height = bottom - top;
+  }
+  return { left, top, width, height };
+};
+
+const PANEL_EDGE_CURSORS: Record<PanelEdge, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+};
+
+/** Where a resize grip sits on a floating panel, and the cursor it shows: thin along a border, a square at a corner. */
+export const panelEdgeSx = (edge: PanelEdge): Record<string, unknown> => {
+  const corner = edge.length === 2;
+  const thick = corner ? 14 : 6;
+  const vertical = edge.includes('n') ? 'top' : edge.includes('s') ? 'bottom' : undefined;
+  const horizontal = edge.includes('w') ? 'left' : edge.includes('e') ? 'right' : undefined;
+  return {
+    position: 'absolute',
+    ...(vertical ? { [vertical]: 0, height: `${thick}px` } : { top: 0, bottom: 0 }),
+    ...(horizontal ? { [horizontal]: 0, width: `${thick}px` } : { left: 0, right: 0 }),
+    cursor: PANEL_EDGE_CURSORS[edge],
+    zIndex: corner ? 3 : 2,
+    touchAction: 'none',
+  };
+};
+
 /** A place that keeps the panel's header on screen. */
 export const keptInView = (at: PanelPlace, width: number): PanelPlace => {
   const maxX = Math.max(0, (typeof window === 'undefined' ? width : window.innerWidth) - Math.min(width, 120));
@@ -543,6 +610,39 @@ export const DeckView = ({
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   }, []);
+  // Floating, the panel is resized by its borders and corners; the size lasts while the view does.
+  const [floatSize, setFloatSize] = useState<{ width: number; height: number } | undefined>();
+  const startFloatResize = useCallback(
+    (edge: PanelEdge) => (event: ReactPointerEvent<HTMLElement>) => {
+      const frame = floatFrame.current;
+      if (!frame || event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const box = frame.getBoundingClientRect();
+      const start = { left: box.left, top: box.top, width: box.width, height: box.height };
+      const fromX = event.clientX;
+      const fromY = event.clientY;
+      const move = (e: PointerEvent) => {
+        const next = resizedPanel(start, edge, e.clientX - fromX, e.clientY - fromY, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        });
+        setFloatAt({ x: next.left, y: next.top });
+        setFloatSize({ width: next.width, height: next.height });
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+    [],
+  );
   // A window made smaller keeps a floating panel in sight.
   useEffect(() => {
     if (!floating) {
@@ -1356,17 +1456,26 @@ export const DeckView = ({
                 left: floatAt?.x ?? 'auto',
                 top: floatAt?.y ?? 96,
                 right: floatAt ? 'auto' : 24,
-                width: panelWidthOf(panel),
+                width: floatSize?.width ?? panelWidthOf(panel),
+                height: floatSize?.height,
                 maxWidth: 'calc(100vw - 16px)',
-                maxHeight: 'calc(100vh - 16px)',
-                overflowY: 'auto',
+                // It ends inside the window wherever it is: its bottom border stays in reach.
+                maxHeight: `calc(100vh - ${(floatAt?.y ?? 96) + 8}px)`,
+                display: 'flex',
+                flexDirection: 'column',
                 zIndex: 100,
                 borderRadius: 2,
                 // Opaque in every theme: what floats over the slide is read without the slide showing through.
                 bg: 'canvas.overlay',
               }}
             >
-              <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>
+              {/* The panel scrolls inside its frame, so the grips stay on the frame's borders. */}
+              <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', borderRadius: 2 }}>
+                <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>
+              </Box>
+              {PANEL_EDGES.map(edge => (
+                <Box key={edge} aria-hidden="true" data-deck-panel-resize={edge} onPointerDown={startFloatResize(edge)} sx={panelEdgeSx(edge)} />
+              ))}
             </Box>
         )}
       </Box>
