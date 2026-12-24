@@ -339,6 +339,12 @@ while a slide names it, and says which. Under the list, the names slides use
 that the deck does not carry: this application's own (drawn here only), and
 the ones nobody has, which *Write it* makes the deck's.
 
+The same piece is the **Components** tab of the deck view's *Edit slide*
+panel (`DeckComponentsPanel` with `narrow`: one column, whatever the window's
+width), so a deck's components are written beside the slide that draws them.
+`PlainCodeEditor` is the text area both use when the host gives no code
+editor.
+
 ### For a host
 
 Nothing to do for the deck's own components. To register the application's
@@ -584,10 +590,26 @@ choice (`localStorage`, key `dla-decks-panel-floating`). One prop says which con
   the copyright holder and first year, a note, the logo's link). Below them,
   the `deck:` part of the spec as YAML, for the fields the form leaves out.
   A change shows on the deck at once; an emptied optional field is dropped.
-- **Edit slide** (`edit`) opens the words of the current slide as fields: its
-  title and subtitle, the lines its layout has (a statement, a quote, a
-  caption, a call to action), its points one per line when they are plain
-  text, and its speaker notes. What is typed shows on the slide at once.
+- **Edit slide** (`edit`) opens a panel of three tabs, the one open kept from
+  slide to slide:
+  - **Slide**: the words of the current slide as fields: its layout, its
+    title and subtitle, the lines its layout has (a statement, a quote, a
+    caption, a call to action), its lists, and its speaker notes. What is
+    typed shows on the slide at once.
+  - **Components**: the React components the deck carries, as in the
+    editor's *Components* tab, in one column: the list, then the one
+    selected as its **Code** and as a live **Preview**, with *Add a
+    component*, rename, *Insert on a slide* and *Remove*.
+  - **Specification**: a **Slide** / **Deck** switch, then the YAML of the
+    current slide or of the whole deck (as *Export* writes it). A text that
+    reads as a valid slide or deck is applied as it is typed; one that does
+    not is kept in the field with what is wrong, and changes nothing.
+
+  Every change leaves through `onSpecChange`, like any other. With `inspect`,
+  a reader who cannot change the deck is offered the same panel as **Inspect
+  slide**: the three tabs, nothing to type in. Its *Components* tab and the
+  deck's specification await `wholeSpec` when they are first opened, for a
+  deck drawn without its components.
 - **Add slide** and **Remove slide** (`slides`): a split button whose plus
   adds a slide right after the current one in the current slide's layout (a
   bullets slide after a component slide), and whose triangle lists every

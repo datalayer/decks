@@ -23,6 +23,9 @@
  * host's own are drawn here and nowhere else (an export does not carry
  * them); the ones nobody has can be made the deck's with one click.
  *
+ * The same piece is the *Components* tab of the deck view's *Edit slide*
+ * panel, `narrow`: the list above the component selected, in one column.
+ *
  * @module editor/DeckComponentsPanel
  */
 
@@ -69,8 +72,26 @@ export type DeckComponentsPanelProps = {
   slide: number;
   /** A slide was added: show it (0-based). */
   onInserted?: (index: number) => void;
-  CodeEditor: ComponentType<ComponentCodeEditorProps>;
+  /** The editor of a component's code: a plain text area when absent. */
+  CodeEditor?: ComponentType<ComponentCodeEditorProps>;
+  /** In a side panel: the list above the component selected, whatever the window's width. */
+  narrow?: boolean;
 };
+
+/** A text area for code, when the host gave no code editor. */
+export const PlainCodeEditor = ({ value, onChange, ariaLabel, readOnly }: ComponentCodeEditorProps): JSX.Element => (
+  <Textarea
+    block
+    aria-label={ariaLabel}
+    value={value}
+    readOnly={readOnly}
+    onChange={event => onChange(event.target.value)}
+    spellCheck={false}
+    resize="vertical"
+    rows={28}
+    sx={{ fontFamily: 'mono', fontSize: 1, 'textarea, &': { whiteSpace: 'pre', overflowWrap: 'normal' } }}
+  />
+);
 
 /** A line of the list: a button with nothing of a button's look. */
 const ROW: CSSProperties = {
@@ -98,11 +119,13 @@ const ComponentPreview = ({
   name,
   code,
   props,
+  narrow,
 }: {
   spec: DeckSpec;
   name: string;
   code: string;
   props?: Record<string, unknown>;
+  narrow: boolean;
 }): JSX.Element => {
   const { theme } = useDeckLook(spec);
   const variables = cssVariables(theme) as unknown as Record<string, string | number>;
@@ -119,8 +142,8 @@ const ComponentPreview = ({
     fontFamily: 'var(--dla-deck-font)',
     fontSize: 'var(--dla-deck-body-size)',
     borderRadius: 6,
-    padding: 24,
-    minHeight: 240,
+    padding: narrow ? 12 : 24,
+    minHeight: narrow ? 160 : 240,
     overflow: 'auto',
   };
   return (
@@ -137,7 +160,8 @@ export const DeckComponentsPanel = ({
   onChange,
   slide,
   onInserted,
-  CodeEditor,
+  CodeEditor = PlainCodeEditor,
+  narrow = false,
 }: DeckComponentsPanelProps): JSX.Element => {
   const readOnly = !onChange;
   const rows = componentRows(spec);
@@ -191,8 +215,11 @@ export const DeckComponentsPanel = ({
     <Box
       display="grid"
       gap={3}
-      data-deck-components=""
-      sx={{ gridTemplateColumns: ['1fr', '1fr', 'minmax(220px, 280px) minmax(0, 1fr)'], alignItems: 'start' }}
+      data-deck-components={narrow ? 'narrow' : ''}
+      sx={{
+        gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : ['1fr', '1fr', 'minmax(220px, 280px) minmax(0, 1fr)'],
+        alignItems: 'start',
+      }}
     >
       <Box display="grid" gap={2}>
         <Card border p={2} gap={1} as="nav" aria-label="The deck's components">
@@ -282,7 +309,7 @@ export const DeckComponentsPanel = ({
                 data-deck-component-name=""
               />
             </FormControl>
-            <Box flex={1} minWidth={200}>
+            <Box flex={1} minWidth={narrow ? 0 : 200} sx={narrow ? { flexBasis: '100%' } : undefined}>
               <FormControl>
                 <FormControl.Label>What it draws</FormControl.Label>
                 <TextInput
@@ -346,7 +373,7 @@ export const DeckComponentsPanel = ({
             />
           ) : (
             <Box display="grid" gap={2}>
-              <ComponentPreview spec={spec} name={currentName} code={current.code} props={current.props} />
+              <ComponentPreview spec={spec} name={currentName} code={current.code} props={current.props} narrow={narrow} />
               <FormControl>
                 <FormControl.Label>Example props (JSON)</FormControl.Label>
                 <Textarea

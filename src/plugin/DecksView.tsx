@@ -283,6 +283,8 @@ export const DecksView = (): JSX.Element => {
         editText={changes && editText === true}
         // An example's one way to edit: a new deck started from it.
         onCopy={example && editable ? () => beginNewDeck(id) : undefined}
+        // And its one way to be read: the slide panel, changing nothing, for who may copy it.
+        inspect={example && editable}
         status={saved ? <DeckSave saving={saving} error={error} /> : undefined}
         printPath={deckPrintPath(open)}
         slide={slide}

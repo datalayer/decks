@@ -39,7 +39,7 @@
 import { DeckSaveFailure } from '../DeckSaveFailure';
 import type { ComponentType, JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Button, Flash, IconButton, SegmentedControl, Spinner, Text, Textarea } from '@primer/react';
+import { Button, Flash, IconButton, SegmentedControl, Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { ReplyIcon } from '@primer/octicons-react';
 import { DeckView } from '../DeckView';
@@ -50,7 +50,7 @@ import type { DeckSpec } from '../types';
 import { JSON_SPEC_TEXT, validateDeckText, type DeckSpecText } from './specText';
 import type { DeckStore } from './stores';
 import type { DeckComponentOrder } from '../deckComponents/scope';
-import { DeckComponentsPanel } from './DeckComponentsPanel';
+import { DeckComponentsPanel, PlainCodeEditor } from './DeckComponentsPanel';
 
 /** The tabs of the editor. */
 export type DeckEditorPane = 'slides' | 'spec' | 'components';
@@ -195,21 +195,6 @@ export const DeckIssuesList = ({ issues }: { issues: DeckIssue[] }): JSX.Element
   );
 };
 
-/** The *Specification* tab's text area when the host gave no code editor. */
-const PlainSpecEditor = ({ value, onChange, ariaLabel, readOnly }: DeckSpecEditorProps): JSX.Element => (
-  <Textarea
-    block
-    aria-label={ariaLabel}
-    value={value}
-    readOnly={readOnly}
-    onChange={event => onChange(event.target.value)}
-    spellCheck={false}
-    resize="vertical"
-    rows={28}
-    sx={{ fontFamily: 'mono', fontSize: 1, 'textarea, &': { whiteSpace: 'pre', overflowWrap: 'normal' } }}
-  />
-);
-
 /** Whether a key was pressed where text is typed: undo there is the field's own. */
 const inTextField = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -237,7 +222,7 @@ const HeldDeckEditor = ({
   componentOrder,
   videoPublisher,
   specText = JSON_SPEC_TEXT,
-  SpecEditor = PlainSpecEditor,
+  SpecEditor = PlainCodeEditor,
   aboveDeck,
   actions,
   onNotice,

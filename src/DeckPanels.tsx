@@ -8,7 +8,9 @@
  * The side panels of `DeckView`: *Appearance* (the whole deck's theme and
  * colour mode), *Template* (the whole deck's template), *Layout* (the
  * current slide's layout, as picture tiles), *New slide* (the layout a slide
- * is added in) and *Edit slide* (what the current slide says, as fields).
+ * is added in) and *Edit slide* (on three tabs: what the current slide says,
+ * as fields; the deck's React components, as code and preview; the
+ * specification of the slide or of the whole deck, as YAML).
  *
  * One panel at a time, beside the deck — under it on a narrow screen —
  * framed like the speaker notes: a primer-addons `Card` with its name and a
@@ -18,13 +20,16 @@
  * @module DeckPanels
  */
 
-import type { JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { ComponentType, JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
-import { Box, Card } from '@datalayer/primer-addons';
-import { GrabberIcon, PinIcon, PinSlashIcon, PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
+import { Box, Card, ViewTabs, type ViewTab } from '@datalayer/primer-addons';
+import { CodeIcon, FileCodeIcon, GrabberIcon, PinIcon, PinSlashIcon, PlusIcon, TrashIcon, TypographyIcon, XIcon } from '@primer/octicons-react';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { deckSpecToYaml, slideToYaml } from './specYaml';
+import { YAML_SPEC_TEXT, deckSpecToYaml, slideToYaml } from './specYaml';
+import { validateDeckText } from './editor/specText';
+import { DeckComponentsPanel, type ComponentCodeEditorProps } from './editor/DeckComponentsPanel';
+import { DeckComponentsLoading } from './DeckSpecToDraw';
 import { componentsNamedBy, mergeDeckComponents } from './deckComponents/spec';
 import {
   DECK_COLOR_MODES,
@@ -852,7 +857,7 @@ export const importDeckContent = (
  * metrics, a chart's data…), edited as YAML. Each keystroke that reads as a
  * slide shows on it at once; one that does not yet is kept here, with why.
  */
-const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: SlideSpec) => void }): JSX.Element => {
+const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange?: (slide: SlideSpec) => void }): JSX.Element => {
   const written = slideSpecText(slide);
   const [draft, setDraft] = useState(written);
   const [problem, setProblem] = useState<string>();
@@ -874,7 +879,11 @@ const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slid
         rows={Math.min(24, Math.max(8, draft.split('\n').length))}
         resize="vertical"
         value={draft}
+        readOnly={!onChange}
         onChange={event => {
+          if (!onChange) {
+            return;
+          }
           const text = event.target.value;
           setDraft(text);
           const read = slideFromSpec(text);
@@ -893,7 +902,72 @@ const SlideSpecField = ({ slide, onChange }: { slide: SlideSpec; onChange: (slid
       {problem ? (
         <FormControl.Validation variant="error">{problem}</FormControl.Validation>
       ) : (
-        <FormControl.Caption>The whole slide, as YAML: what the fields above leave out is edited here.</FormControl.Caption>
+        <FormControl.Caption>
+          {onChange
+            ? 'The whole slide, as YAML: what the fields of the Slide tab leave out is edited here.'
+            : 'The whole slide, as YAML.'}
+        </FormControl.Caption>
+      )}
+    </FormControl>
+  );
+};
+
+/**
+ * The whole deck as its specification (YAML, as *Export* writes it): its
+ * `deck`, every slide and its components. Each keystroke that reads as a
+ * valid deck is the deck at once; a text that does not is kept here with the
+ * first thing wrong with it, and the deck is left as it was.
+ */
+const DeckSpecField = ({ spec, onChange }: { spec: DeckSpec; onChange?: (spec: DeckSpec) => void }): JSX.Element => {
+  const written = deckSpecText(spec);
+  const [draft, setDraft] = useState(written);
+  const [problem, setProblem] = useState<string>();
+  // The deck as it is now, when it was changed elsewhere: the draft follows unless it is mid-typo.
+  const last = useRef(written);
+  useEffect(() => {
+    if (written !== last.current) {
+      last.current = written;
+      setDraft(written);
+      setProblem(undefined);
+    }
+  }, [written]);
+  return (
+    <FormControl>
+      <FormControl.Label>Specification</FormControl.Label>
+      <Textarea
+        block
+        rows={24}
+        resize="vertical"
+        value={draft}
+        readOnly={!onChange}
+        onChange={event => {
+          if (!onChange) {
+            return;
+          }
+          const text = event.target.value;
+          setDraft(text);
+          const read = validateDeckText(text, YAML_SPEC_TEXT);
+          if (!read.valid || !read.spec) {
+            const first = read.issues.find(issue => issue.severity !== 'warning') ?? read.issues[0];
+            setProblem(first ? `${first.where}: ${first.message}` : 'This is not a deck.');
+            return;
+          }
+          setProblem(undefined);
+          last.current = deckSpecText(read.spec);
+          onChange(read.spec);
+        }}
+        data-deck-field="spec"
+        spellCheck={false}
+        sx={{ fontFamily: 'mono', fontSize: 0, 'textarea, &': { whiteSpace: 'pre', overflowWrap: 'normal' } }}
+      />
+      {problem ? (
+        <FormControl.Validation variant="error">{problem}</FormControl.Validation>
+      ) : (
+        <FormControl.Caption>
+          {onChange
+            ? 'The whole deck, as YAML: its `deck`, every slide and its components. A text that is not a valid deck changes nothing.'
+            : 'The whole deck, as YAML: its `deck`, every slide and its components.'}
+        </FormControl.Caption>
       )}
     </FormControl>
   );
@@ -1199,39 +1273,91 @@ const ListField = ({
   );
 };
 
+/** A tab of *Edit slide*. */
+export type SlidePanelTab = 'slide' | 'components' | 'spec';
+
+const SLIDE_PANEL_TABS: ReadonlyArray<ViewTab<SlidePanelTab>> = [
+  { id: 'slide', label: 'Slide', leadingVisual: TypographyIcon, title: 'What the slide says, as fields' },
+  { id: 'components', label: 'Components', leadingVisual: CodeIcon, title: 'The deck’s React components: code and preview' },
+  { id: 'spec', label: 'Specification', leadingVisual: FileCodeIcon, title: 'The slide or the whole deck, as YAML' },
+];
+
 type SlidePanelProps = {
   id: string;
+  /** The deck the slide is of: its components, and its whole specification. */
+  spec: DeckSpec;
   slide: SlideSpec | undefined;
   /** The current slide, 1-based. */
   number: number;
-  /** The slide as edited, on every keystroke: the deck shows it at once. */
-  onChange: (slide: SlideSpec) => void;
+  /**
+   * The slide as edited, on every keystroke: the deck shows it at once.
+   * Absent, the slide is shown and not changed.
+   */
+  onChange?: (slide: SlideSpec) => void;
+  /**
+   * The deck as changed from the *Components* tab or from the deck's
+   * specification. Absent, both are shown and not changed.
+   */
+  onSpecChange?: (spec: DeckSpec) => void;
+  /** A slide was added from the *Components* tab: show it (0-based) once the deck has it. */
+  onShowSlide?: (index: number) => void;
+  /**
+   * The deck with its components, when `spec` is drawn without them
+   * (`DeckView`'s `wholeSpec`): awaited when *Components* or the deck's
+   * specification is first opened, for a deck that is not changed here. A
+   * deck that is changed here is whole in `spec`.
+   */
+  wholeSpec?: () => Promise<DeckSpec>;
+  /** The editor of a component's code: a plain text area when absent. */
+  CodeEditor?: ComponentType<ComponentCodeEditorProps>;
   onClose: () => void;
 };
 
-/**
- * What the current slide says, as fields: its title and subtitle, the lines
- * its layout has (a statement, a quote, a caption…), its points one per line
- * when they are plain text, its speaker notes, and below them the whole slide
- * as its specification (columns, metrics, a chart's data…), edited as JSON.
- */
-export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelProps): JSX.Element => {
+type WholeDeck = {
+  /** The deck with its components; absent while they load, and when they could not be. */
+  spec?: DeckSpec;
+  problem?: string;
+  retry: () => void;
+};
+
+/** `spec` as it is, or the whole deck `load` answers, asked for once `wanted`. */
+const useWholeDeck = (spec: DeckSpec, load: (() => Promise<DeckSpec>) | undefined, wanted: boolean): WholeDeck => {
+  const loader = useRef(load);
+  loader.current = load;
+  const lazy = Boolean(load);
+  const [loaded, setLoaded] = useState<{ of: DeckSpec; spec?: DeckSpec; problem?: string }>();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setLoaded(undefined);
+    setAttempt(count => count + 1);
+  };
+  useEffect(() => {
+    if (!lazy || !wanted || !loader.current) {
+      return undefined;
+    }
+    let current = true;
+    loader.current().then(
+      whole => current && setLoaded({ of: spec, spec: whole }),
+      (error: Error) => current && setLoaded({ of: spec, problem: error.message }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [lazy, wanted, spec, attempt]);
+  if (!lazy) {
+    return { spec, retry };
+  }
+  return loaded?.of === spec ? { spec: loaded.spec, problem: loaded.problem, retry } : { retry };
+};
+
+/** What the slide says, as fields: the *Slide* tab. */
+const SlideFields = ({ slide, onChange }: { slide: SlideSpec; onChange: (slide: SlideSpec) => void }): JSX.Element => {
   // What the last change of layout from the dropdown could not carry over, until the slide changes again.
   const [switched, setSwitched] = useState<{ from: SlideSpec; slide: SlideSpec; lost: string }>();
-  if (!slide) {
-    return (
-      <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
-        <Text sx={{ color: 'fg.muted', fontSize: 1 }}>There is no slide to edit.</Text>
-      </DeckSidePanel>
-    );
-  }
   const held = slide as unknown as Record<string, unknown>;
   const required = new Set(REQUIRED[slide.type] ?? []);
   return (
-    <DeckSidePanel id={id} title="Edit slide" onClose={onClose}>
-      <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
-        Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]} · live editing
-      </Text>
+    <>
       {/* The slide's layout, the current one chosen: another one shows on the slide at once. */}
       <FormControl>
         <FormControl.Label>Layout</FormControl.Label>
@@ -1309,7 +1435,107 @@ export const SlidePanel = ({ id, slide, number, onChange, onClose }: SlidePanelP
         />
         <FormControl.Caption>Shown by Notes, read aloud by Play, never printed.</FormControl.Caption>
       </FormControl>
-      <SlideSpecField slide={slide} onChange={onChange} />
+    </>
+  );
+};
+
+/** Nothing of a field set's own look: it only holds the fields of a deck that is not changed here. */
+const READ_ONLY_FIELDS = { border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 16 } as const;
+
+/**
+ * *Edit slide*, on three tabs, the one open kept from slide to slide:
+ *
+ * - **Slide**: what the current slide says, as fields: its layout, its title
+ *   and subtitle, the lines its layout has (a statement, a quote, a
+ *   caption…), its lists, its speaker notes;
+ * - **Components**: the React components the deck carries, each as its code
+ *   and as a live preview (the editor's *Components* tab, in one column);
+ * - **Specification**: the slide, or the whole deck, as YAML.
+ *
+ * With no `onChange` and no `onSpecChange` the three show the deck and
+ * change nothing.
+ */
+export const SlidePanel = ({
+  id,
+  spec,
+  slide,
+  number,
+  onChange,
+  onSpecChange,
+  onShowSlide,
+  wholeSpec,
+  CodeEditor,
+  onClose,
+}: SlidePanelProps): JSX.Element => {
+  const [tab, setTab] = useState<SlidePanelTab>('slide');
+  const [specOf, setSpecOf] = useState<'slide' | 'deck'>('slide');
+  const readOnly = !onChange && !onSpecChange;
+  // The whole deck is what Components and the deck's specification show.
+  const whole = useWholeDeck(
+    spec,
+    onSpecChange ? undefined : wholeSpec,
+    tab === 'components' || (tab === 'spec' && specOf === 'deck'),
+  );
+  const title = readOnly ? 'Inspect slide' : 'Edit slide';
+  const none = <Text sx={{ color: 'fg.muted', fontSize: 1 }}>There is no slide to {readOnly ? 'show' : 'edit'}.</Text>;
+  return (
+    <DeckSidePanel id={id} title={title} onClose={onClose}>
+      {slide ? (
+        <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
+          Slide {number}, {SLIDE_LAYOUT_LABELS[slide.type]} · {onChange ? 'live editing' : 'read only'}
+        </Text>
+      ) : null}
+      <ViewTabs tabs={SLIDE_PANEL_TABS} value={tab} onChange={setTab} label={title} mb={0} />
+      {tab === 'slide' ? (
+        <Box display="grid" gap={3} role="tabpanel" data-slide-panel-tab="slide">
+          {!slide ? (
+            none
+          ) : onChange ? (
+            <SlideFields slide={slide} onChange={onChange} />
+          ) : (
+            <fieldset disabled style={READ_ONLY_FIELDS} data-slide-read-only="">
+              <SlideFields slide={slide} onChange={() => undefined} />
+            </fieldset>
+          )}
+        </Box>
+      ) : tab === 'components' ? (
+        <Box display="grid" gap={3} minWidth={0} role="tabpanel" data-slide-panel-tab="components">
+          {whole.spec ? (
+            <DeckComponentsPanel
+              spec={whole.spec}
+              onChange={onSpecChange}
+              slide={number - 1}
+              onInserted={onShowSlide}
+              CodeEditor={CodeEditor}
+              narrow
+            />
+          ) : (
+            <DeckComponentsLoading problem={whole.problem} retry={whole.retry} />
+          )}
+        </Box>
+      ) : (
+        <Box display="grid" gap={3} minWidth={0} role="tabpanel" data-slide-panel-tab="spec">
+          <SegmentedControl aria-label="Specification of" size="small" fullWidth>
+            <SegmentedControl.Button selected={specOf === 'slide'} onClick={() => setSpecOf('slide')}>
+              Slide
+            </SegmentedControl.Button>
+            <SegmentedControl.Button selected={specOf === 'deck'} onClick={() => setSpecOf('deck')}>
+              Deck
+            </SegmentedControl.Button>
+          </SegmentedControl>
+          {specOf === 'slide' ? (
+            slide ? (
+              <SlideSpecField slide={slide} onChange={onChange} />
+            ) : (
+              none
+            )
+          ) : whole.spec ? (
+            <DeckSpecField spec={whole.spec} onChange={onSpecChange} />
+          ) : (
+            <DeckComponentsLoading problem={whole.problem} retry={whole.retry} />
+          )}
+        </Box>
+      )}
     </DeckSidePanel>
   );
 };

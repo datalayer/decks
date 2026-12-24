@@ -327,10 +327,21 @@ export type DeckViewProps = {
    * specification (YAML, JSON, a slide's YAML), and Import before it reads a
    * file into the deck; a load that fails is said where a refused file is.
    * A picture of what is on screen (PNG, PowerPoint, video) and the print
-   * view do not ask for it. A deck that is the reader's to change
+   * view do not ask for it. The slide panel of a deck shown read only
+   * (`inspect`) awaits it when its *Components* tab or the deck's
+   * specification is opened. A deck that is the reader's to change
    * (`onSpecChange`) is given whole in `spec`.
    */
   wholeSpec?: () => Promise<DeckSpec>;
+  /**
+   * A reader who cannot change the deck (no `onSpecChange`) is offered the
+   * slide panel all the same, as *Inspect slide*, where `controls` names
+   * `edit`: the slide's fields, the deck's components (code and preview) and
+   * the specification of the slide and of the deck, none of it changed.
+   * For a deck whose source is the reader's to read: an example they may
+   * copy. Absent, the panel is the owner's alone.
+   */
+  inspect?: boolean;
   /** The slide to show, 1-based; the first when absent. */
   slide?: number;
   /** The reader moved to another slide. */
@@ -395,6 +406,9 @@ export const useDeckTheme = (spec: DeckSpec, choice: DeckAppearance = AS_THE_DEC
 
 /** A floating panel's width, as its column's beside the deck. */
 const PANEL_WIDTH = 320;
+/** The slide's panel is wider: its tabs on one line, room for a component's code and the deck's YAML. */
+const SLIDE_PANEL_WIDTH = 460;
+const panelWidthOf = (panel: string | undefined): number => (panel === 'slide' ? SLIDE_PANEL_WIDTH : PANEL_WIDTH);
 type PanelPlace = { x: number; y: number };
 // Floating is the default since 1.0.28: a new key, so a docked choice made before starts afloat.
 const PANEL_FLOAT_KEY = 'dla-decks-panel-floating';
@@ -462,6 +476,7 @@ export const DeckView = ({
   status,
   componentOrder,
   wholeSpec,
+  inspect = false,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -486,8 +501,10 @@ export const DeckView = ({
   };
   const shows = (control: DeckControl): boolean => controls.includes(control);
   // Deck, Template, Layout and Edit slide change the deck: only for its owner.
+  // A reader is shown the slide panel, changing nothing, where the host says so (`inspect`).
   const offers = (control: DeckControl): boolean =>
-    shows(control) && (owner || !OWNER_DECK_CONTROLS.includes(control));
+    shows(control) && (owner || !OWNER_DECK_CONTROLS.includes(control) || (control === 'edit' && inspect));
+  const editLabel = owner ? 'Edit slide' : 'Inspect slide';
 
   // One side panel at a time, by name; the button that opened it gets the
   // focus back when it closes.
@@ -531,10 +548,10 @@ export const DeckView = ({
     if (!floating) {
       return;
     }
-    const onResize = () => setFloatAt(at => (at ? keptInView(at, PANEL_WIDTH) : at));
+    const onResize = () => setFloatAt(at => (at ? keptInView(at, panelWidthOf(panel)) : at));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [floating]);
+  }, [floating, panel]);
   const panelFloat = useMemo<DeckPanelFloat>(
     () => ({ floating, onToggle: () => setFloating(was => !was), onDragStart: startFloatDrag }),
     [floating, startFloatDrag],
@@ -816,7 +833,7 @@ export const DeckView = ({
       ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
       : []),
     ...(offers('edit')
-      ? [{ id: 'edit', group: 'panels', label: 'Edit slide', icon: FileCodeIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
+      ? [{ id: 'edit', group: 'panels', label: editLabel, icon: FileCodeIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
       : []),
     { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
   ];
@@ -874,12 +891,19 @@ export const DeckView = ({
           onClose={closePanel}
         />
       )}
-      {panel === 'slide' && owner && (
+      {panel === 'slide' && (owner || inspect) && (
         <SlidePanel
           id={deckPanelId(panelBase, 'slide')}
+          spec={spec}
           slide={spec.slides[index]}
           number={index + 1}
-          onChange={chooseLayout}
+          onChange={owner ? chooseLayout : undefined}
+          // The deck's components and its whole specification: a change like any other.
+          onSpecChange={onSpecChange}
+          onShowSlide={at => {
+            landOn.current = at;
+          }}
+          wholeSpec={wholeSpec}
           onClose={closePanel}
         />
       )}
@@ -1167,7 +1191,7 @@ export const DeckView = ({
           )}
           {/* The current slide's own panels, last of the controls. */}
           {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
-          {offers('edit') && panelButton('slide', 'Edit slide', FileCodeIcon)}
+          {offers('edit') && panelButton('slide', editLabel, FileCodeIcon)}
         </Box>
       </Box>
       {transferProblem && (
@@ -1315,7 +1339,7 @@ export const DeckView = ({
           </DeckThemeScope>
         </Box>
         {panel && !full && !floating && (
-          <Box flex="0 0 320px" width={['100%', '100%', 320]} maxWidth="100%">
+          <Box flex={`0 0 ${panelWidthOf(panel)}px`} width={['100%', '100%', panelWidthOf(panel)]} maxWidth="100%">
             <DeckPanelFloatContext.Provider value={panelFloat}>{panelContent}</DeckPanelFloatContext.Provider>
           </Box>
         )}
@@ -1332,7 +1356,7 @@ export const DeckView = ({
                 left: floatAt?.x ?? 'auto',
                 top: floatAt?.y ?? 96,
                 right: floatAt ? 'auto' : 24,
-                width: PANEL_WIDTH,
+                width: panelWidthOf(panel),
                 maxWidth: 'calc(100vw - 16px)',
                 maxHeight: 'calc(100vh - 16px)',
                 overflowY: 'auto',

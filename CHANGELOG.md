@@ -6,6 +6,20 @@
 
 # Changelog
 
+## 1.0.36
+
+### Added
+
+- *Edit slide* is three tabs, each with its icon, the one open kept from slide to slide. **Slide** holds the fields and lists the panel had. **Components** holds the deck's React components as code and live preview: the editor's `DeckComponentsPanel`, in one column (`narrow`), with add, rename, insert on a slide and remove. **Specification** has a Slide / Deck switch: the slide's YAML as before, or the whole deck's, read and validated as the editor's *Specification* tab does (`validateDeckText` with `YAML_SPEC_TEXT`); a text that is not a valid deck says why and changes nothing. Every change leaves through `onSpecChange`.
+- `DeckView` takes `inspect`: a reader who cannot change the deck is offered the panel as *Inspect slide*, where `controls` names `edit`, with nothing to type in. Its *Components* tab and the deck's specification await `wholeSpec` when first opened. The plugin's view sets it on an example, for who may make a copy of it.
+- `YAML_SPEC_TEXT`, YAML as a `DeckSpecText` (for `DeckEditor`'s `specText` too), and `PlainCodeEditor`, the text area for code when a host gives no editor.
+- The `components-in-a-deck` example carries five components in place of two: `LayersMark` (a title's `visual`), `QuarterBars` (a `component` slide, from the slide's props), `TrendLine` (a chart in SVG, in a column and in a stack), `ClickCounter` and `PlanSwitch` (state; a column, and a block of a stack). `examples/components/components.yaml` is the same deck.
+
+### Changed
+
+- `SlidePanel` takes the deck (`spec`, required) beside the slide, and `onSpecChange`, `onShowSlide`, `wholeSpec` and `CodeEditor`; `onChange` is optional (absent, the slide is shown and not changed). The slide's specification field is on the *Specification* tab, no longer under the fields.
+- `DeckComponentsPanel`'s `CodeEditor` is optional.
+
 ## 1.0.35
 
 ### Added

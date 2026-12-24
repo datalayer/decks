@@ -16,8 +16,9 @@
  * @module specYaml
  */
 
-import { Document, Scalar, isMap, isScalar, isSeq } from 'yaml';
+import { Document, Scalar, isMap, isScalar, isSeq, parse } from 'yaml';
 import { tidyComponent } from './deckComponents/spec';
+import type { DeckSpecText } from './editor/specText';
 import type { DeckComponentSpec, DeckSpec, SlideSpec } from './types';
 
 /** The deck with its keys in the order they are written. */
@@ -58,3 +59,25 @@ export const slideToYaml = (slide: SlideSpec, components: DeckComponentSpec[] = 
   components.length === 0
     ? new Document(slide).toString()
     : withCodeBlocks(new Document({ slide, components: components.map(tidyComponent) })).toString();
+
+/**
+ * YAML as a format of a deck's specification (`DeckSpecText`): written as
+ * *Export* writes it, read with the reason when it cannot be. What the
+ * *Specification* tab of *Edit slide* shows the whole deck in, and what a
+ * host gives `DeckEditor` (`specText`) to edit a deck as YAML.
+ */
+export const YAML_SPEC_TEXT: DeckSpecText = {
+  language: 'yaml',
+  stringify: deckSpecToYaml,
+  parse: text => {
+    if (!text.trim()) {
+      return { issue: { where: 'text', message: 'The specification is empty.', severity: 'error' } };
+    }
+    try {
+      return { value: parse(text) };
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).split('\n')[0];
+      return { issue: { where: 'text', message: `Not valid YAML: ${message}`, severity: 'error' } };
+    }
+  },
+};
