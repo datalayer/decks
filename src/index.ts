@@ -45,4 +45,6 @@ export * from './deckThemeOverride';
 export * from './host';
 export * from './registry/catalog';
 export * from './registry/components';
+export * from './deckComponents';
+export * from './specYaml';
 export { decksCss } from './decksCss';

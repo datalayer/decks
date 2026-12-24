@@ -9,6 +9,7 @@ Decks written as data, to show the slide library rather than any product:
 | `src/examples/everyLayout.ts` | **every** semantic slide type, one slide each — including the live-component slide, the component artifact visual and the component backdrop |
 | `src/examples/reactorInFiveSlides.ts` | title, bullets with inline markup, two columns, code, statement |
 | `src/examples/quarterlyReview.ts` | metrics, chart, timeline, comparison, section, fragments |
+| `src/examples/carriedComponents.ts`, `examples/components/components.yaml` | a deck that **carries its own React components as code** (`components`): a chart drawn from a slide's props and a live counter, each in a sandboxed frame, with nothing registered by the host |
 | `examples/welcome/welcome.yaml` | the file-based CLI flow, Mermaid slides and blocks, the principal semantic layouts, and two live components — the appearance chooser and a Jupyter cell on a Pyodide kernel |
 
 `everyLayout` is the reference deck: `src/__tests__/examples.test.ts` asserts it

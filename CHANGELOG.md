@@ -6,6 +6,23 @@
 
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A deck carries React components as code: a top-level `components` list (`name`, `code`, optional `description` and example `props`). Slides name a component as before (`type: component`, a column or block, a title's `visual`, an artifact's `visual.component`, a `backdrop`); the name is the deck's own component first, then one the host registered. An exported deck (YAML, JSON) carries the code, and an imported one draws it.
+- A deck's component is drawn in a sandboxed frame (`sandbox="allow-scripts"`, an origin of its own) with no network (`default-src 'none'`), fed the theme and its props by messages. Its code may import `react`, `@primer/octicons-react`, `Box`, `Card` and `Notice` of `@datalayer/primer-addons`, and a few of `@primer/react`; anything else, and any error, is said on the slide in its place.
+- The editor has a *Components* tab: the deck's components, each as its code and as a live preview, added, renamed (in the slides that name it too), removed (refused while a slide names it) and put on a slide.
+- Agents read and write a deck's components: `decks_list_components`, `decks_get_component`, `decks_set_component`, `decks_rename_component`, `decks_delete_component`, in the browser and on the decks server.
+- `deckSpecToYaml` writes a deck as its file is written (keys in one order, a component's code as a literal block); the decks server writes text of several lines as a literal block too.
+- The print view, PowerPoint, PNG and video exports wait for the deck's components and draw them.
+- The `components-in-a-deck` example, and `examples/components/components.yaml`.
+
+### Changed
+
+- The message for a name nobody has says so (`the deck carries no component of that name and this host registered none`) in place of naming a file of the landing.
+- `datalayer decks repair` and the decks server check a deck's `components` (a name each, once, and code).
+
 ## 1.0.16
 
 ### Added

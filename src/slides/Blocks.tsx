@@ -8,7 +8,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, ReactElement } from 'react';
 import { Code, Fragment } from '@revealjs/react';
 import { DownloadIcon, StarIcon } from '@primer/octicons-react';
-import { deckComponent } from '../registry/components';
+import { NamedDeckComponent } from '../deckComponents/DeckComponentsContext';
+import type { FrameFit } from '../deckComponents/protocol';
 import { EditableText, TextEditScope } from '../EditableText';
 import type { SpecPath } from '../textEdit';
 import { paragraphs } from '../inline';
@@ -273,28 +274,35 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
 /**
  * A component named by a spec, or a visible complaint that it does not exist.
  *
- * The complaint is on the slide rather than in the console because a deck is
- * usually being fixed minutes before it is presented, and a blank column is
- * not a symptom anyone reads as "that name is not in the registry".
+ * The name is the deck's own component (code it carries, drawn in a
+ * sandboxed frame) or one the host registered, the deck's first
+ * (`NamedDeckComponent`). The complaint is on the slide rather than in the
+ * console because a deck is usually being fixed minutes before it is
+ * presented, and a blank column is not a symptom anyone reads as "nobody has
+ * a component of that name".
  */
-const NamedComponent = ({
+export const NamedComponent = ({
   name,
   props,
+  fit,
 }: {
   name: string;
   props?: Record<string, unknown>;
-}): JSX.Element => {
-  const Component = deckComponent(name);
-  if (!Component) {
-    return (
+  /** How a component of the deck is fitted in its frame. */
+  fit?: FrameFit;
+}): JSX.Element => (
+  <NamedDeckComponent
+    name={name}
+    props={props}
+    fit={fit}
+    unknown={
       <div className="dla-slide-error">
-        Unknown component <code>{name}</code>. Register it in
-        <code> registry/componentsRegistry.ts</code>.
+        Unknown component <code>{name}</code>: the deck carries no component of that name and this host registered
+        none.
       </div>
-    );
-  }
-  return <Component {...(props ?? {})} />;
-};
+    }
+  />
+);
 
 export const Block = ({
   block,

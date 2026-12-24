@@ -9,7 +9,7 @@ import { DeckFooter } from '../chrome/DeckFooter';
 import { SlideBackdrop } from '../chrome/SlideBackdrop';
 import { inline } from '../inline';
 import { EditableText } from '../EditableText';
-import { deckComponent } from '../registry/components';
+import { NamedDeckComponent, useResolvedDeckComponent } from '../deckComponents/DeckComponentsContext';
 import type {
   ClosingSlideSpec,
   SectionSlideSpec,
@@ -70,7 +70,7 @@ export const TitleSlide = ({
   index,
   total,
 }: SlideComponentProps<TitleSlideSpec>): JSX.Element => {
-  const Visual = slide.visual ? deckComponent(slide.visual) : undefined;
+  const visual = useResolvedDeckComponent(slide.visual);
   return (
     <div className="dla-slide dla-slide--title">
       <SlideBackdrop name={slide.backdrop} />
@@ -79,11 +79,12 @@ export const TitleSlide = ({
         <h1 className="dla-slide-hero-title"><EditableText at="title" text={slide.title} /></h1>
         {slide.subtitle && <p className="dla-slide-hero-subtitle"><EditableText at="subtitle" text={slide.subtitle} /></p>}
         {slide.meta && <div className="dla-slide-hero-meta"><EditableText at="meta" text={slide.meta} /></div>}
-        {Visual && (
+        {visual && (
           // Under the words, in their column: the title is the slide and the
           // visual is its signature, not a second subject beside it.
-          <div className="dla-slide-hero-visual">
-            <Visual {...(slide.visualProps ?? {})} />
+          // A component of the deck's own is a frame: it takes the column's width, and its content's height.
+          <div className="dla-slide-hero-visual" style={visual.kind === 'deck' ? { alignSelf: 'stretch' } : undefined}>
+            <NamedDeckComponent name={slide.visual} props={slide.visualProps} />
           </div>
         )}
       </div>

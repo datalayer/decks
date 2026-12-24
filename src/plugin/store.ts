@@ -24,7 +24,14 @@
 
 import starterDeck from './starterDeck.json';
 import { useSyncExternalStore } from 'react';
-import { stringify as stringifyYaml } from 'yaml';
+import { deckSpecToYaml } from '../specYaml';
+import {
+  addDeckComponent,
+  findDeckComponent,
+  removeDeckComponent,
+  renameDeckComponent,
+  updateDeckComponent,
+} from '../deckComponents/spec';
 import type { OpenArtifactRequest } from '@datalayer/reactor';
 import {
   deckById,
@@ -445,7 +452,7 @@ const persist = async (
     const response = await fetch(`${base}${path}`, {
       method,
       headers: spec === undefined ? undefined : { 'content-type': DECK_CONTENT_TYPE },
-      body: spec === undefined ? undefined : stringifyYaml(spec),
+      body: spec === undefined ? undefined : deckSpecToYaml(spec),
     });
     if (!response.ok) {
       throw new Error(await refusalOf(response));
@@ -775,6 +782,52 @@ export const deleteSlide = (id: string, slide: number): Promise<DeckWriteResult>
     slides.splice(slide - 1, 1);
     return Math.max(1, slide - 1);
   });
+
+/**
+ * Change the components a deck carries as code, and save the deck. The
+ * change is one of `deckComponents/spec`: it throws, with a sentence, what
+ * it refuses (a name taken, a component a slide still names).
+ */
+const changeComponents = async (id: string, change: (spec: DeckSpec) => DeckSpec): Promise<DeckWriteResult> => {
+  const current = deckById(id);
+  if (!current) {
+    throw new Error(`There is no deck ${id}.`);
+  }
+  return replaceDeck(id, { spec: change(current.spec) });
+};
+
+/** What a component is set to: all of a new one, or what changes of one the deck has. */
+export type DeckComponentInput = {
+  name: string;
+  code?: string;
+  description?: string | null;
+  props?: Record<string, unknown> | null;
+};
+
+/** Add a component to a deck, or change the one of that name. */
+export const setDeckComponent = (id: string, input: DeckComponentInput): Promise<DeckWriteResult> =>
+  changeComponents(id, spec =>
+    findDeckComponent(spec, input.name)
+      ? updateDeckComponent(spec, input.name, {
+          code: input.code,
+          description: input.description,
+          props: input.props,
+        })
+      : addDeckComponent(spec, {
+          name: input.name,
+          code: input.code as string,
+          description: input.description ?? undefined,
+          props: input.props ?? undefined,
+        }),
+  );
+
+/** Rename a deck's component, in the slides that name it too. */
+export const renameComponentOfDeck = (id: string, from: string, to: string): Promise<DeckWriteResult> =>
+  changeComponents(id, spec => renameDeckComponent(spec, from, to));
+
+/** Remove a deck's component; refused while a slide names it. */
+export const removeComponentOfDeck = (id: string, name: string): Promise<DeckWriteResult> =>
+  changeComponents(id, spec => removeDeckComponent(spec, name));
 
 /** What presenting came to. Browsers grant fullscreen only from a person's click. */
 export type PresentOutcome = 'entered' | 'exited' | 'blocked' | 'none';

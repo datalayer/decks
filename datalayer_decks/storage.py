@@ -152,9 +152,45 @@ def directory_lock(directory: Path, timeout: float = LOCK_TIMEOUT) -> Iterator[N
             handle.close()
 
 
+class _DeckDumper(yaml.SafeDumper):
+    """YAML as a deck is stored: text over several lines as a literal block (``code: |``)."""
+
+
+def _text(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    # Asked for as a literal block: a component's code reads in the file as it was typed.
+    # Where YAML cannot write one (a line ending in a space), it quotes the text itself.
+    if "\n" in value:
+        return dumper.represent_scalar("tag:yaml.org,2002:str", value, style="|")
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value)
+
+
+_DeckDumper.add_representer(str, _text)
+
+
+def ordered_deck(spec: dict[str, Any]) -> dict[str, Any]:
+    """A deck with its keys in the order they are written: ``deck``, ``slides``, the rest, then its ``components``."""
+    first = {key: spec[key] for key in ("deck", "slides") if key in spec}
+    rest = {key: value for key, value in spec.items() if key not in ("deck", "slides", "components")}
+    ordered = {**first, **rest}
+    components = spec.get("components")
+    if isinstance(components, list) and components:
+        ordered["components"] = [
+            {
+                **{key: each[key] for key in ("name", "description", "props", "code") if key in each},
+                **{key: value for key, value in each.items() if key not in ("name", "description", "props", "code")},
+            }
+            if isinstance(each, dict)
+            else each
+            for each in components
+        ]
+    elif components is not None and not isinstance(components, list):
+        ordered["components"] = components
+    return ordered
+
+
 def dump_deck(spec: dict[str, Any]) -> str:
     """A deck as the store writes it: YAML, its keys in their order, its text as written."""
-    return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=1000)
+    return yaml.dump(ordered_deck(spec), Dumper=_DeckDumper, sort_keys=False, allow_unicode=True, width=1000)
 
 
 class InvalidDeck(ValueError):

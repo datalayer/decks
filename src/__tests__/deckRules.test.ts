@@ -10,7 +10,7 @@
  * `datalayer decks repair` checks every stored deck the way the interface does
  * (`validation.ts`). Python cannot import from `src/`, so the rules it needs
  * (the slide types, the templates, the icons, the required fields, the
- * limits) are kept in `datalayer_decks/deck_rules.json`, and this test fails
+ * limits, a component's name and what it may import) are kept in `datalayer_decks/deck_rules.json`, and this test fails
  * when that file and the TypeScript differ. `DECK_RULES_WRITE=1` rewrites it.
  */
 
@@ -23,6 +23,8 @@ import { POINTS_MAX_ITEMS, ROWS_MAX_ITEMS } from '../slides/OpenSlides';
 import { STEP_ICONS } from '../slides/StepIcon';
 import { deckTemplates } from '../templates';
 import { REQUIRED } from '../validation';
+import { COMPONENT_NAME } from '../deckComponents/spec';
+import { COMPONENT_IMPORT_SURFACE } from '../deckComponents/surface';
 
 const target = resolve(__dirname, '../../datalayer_decks/deck_rules.json');
 
@@ -35,6 +37,9 @@ const rules = {
   gridMaxItems: GRID_MAX_ITEMS,
   pointsMaxItems: POINTS_MAX_ITEMS,
   rowsMaxItems: ROWS_MAX_ITEMS,
+  // The components a deck carries as code: what one may be named, and what one may import.
+  componentName: COMPONENT_NAME.source,
+  componentImports: COMPONENT_IMPORT_SURFACE,
 };
 
 describe('the deck rules the Python half checks by', () => {

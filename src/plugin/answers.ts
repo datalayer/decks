@@ -17,8 +17,11 @@
  */
 
 import { deckById, deckId, type DeckEntry } from '../registry/catalog';
-import type { DeckSpec } from '../types';
+import type { DeckComponentSpec, DeckSpec } from '../types';
 import type { DeckWriteResult } from './store';
+import { findDeckComponent } from '../deckComponents/spec';
+import { COMPONENT_IMPORT_SURFACE } from '../deckComponents/surface';
+import { componentRows } from '../editor/componentList';
 
 /** A deck in a list: enough to choose it and to address it. */
 export type DeckSummary = {
@@ -114,3 +117,41 @@ export const existingDeck = (id: string): DeckEntry => {
 /** A string argument, or nothing: what an optional `slug` or `collection` reads as. */
 export const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
+
+/** The `name` of a command's argument: which component. */
+export const componentNameOf = (argument: { name?: unknown } | undefined): string => {
+  const name = argument?.name;
+  if (typeof name !== 'string' || !name) {
+    throw new Error('Which component? Pass its `name`, as listed by decks_list_components.');
+  }
+  return name;
+};
+
+/** The components a deck carries, to choose one from, and what one may import. */
+export type DeckComponentsListed = {
+  id: string;
+  components: { name: string; description?: string; slides: number[]; lines: number }[];
+  /** The modules a component may import, each with its names (`*` is all of them). */
+  imports: Record<string, '*' | readonly string[]>;
+};
+
+export const listedComponents = (entry: DeckEntry): DeckComponentsListed => ({
+  id: deckId(entry),
+  components: componentRows(entry.spec),
+  imports: COMPONENT_IMPORT_SURFACE,
+});
+
+/** One component, whole, and the slides (1-based) that name it. */
+export type DeckComponentRead = { id: string; component: DeckComponentSpec; slides: number[] };
+
+export const readComponent = (entry: DeckEntry, name: string): DeckComponentRead => {
+  const component = findDeckComponent(entry.spec, name);
+  if (!component) {
+    throw new Error(`Deck ${deckId(entry)} has no component ${name}.`);
+  }
+  return {
+    id: deckId(entry),
+    component,
+    slides: componentRows(entry.spec).find(row => row.name === name)?.slides ?? [],
+  };
+};

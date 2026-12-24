@@ -23,6 +23,10 @@
  * `onChange` is the whole story. Datalayer as the backend is the same
  * component under `@datalayer/decks/datalayer`.
  *
+ * The *Components* tab holds the React components the deck carries as code
+ * (`DeckComponentsPanel`): each as its code and as a live preview, added,
+ * renamed, removed and put on a slide there.
+ *
  * The *Specification* tab shows the deck as text (`specText`: JSON unless the
  * host gives a format) in a plain text area, or in the host's code editor
  * (`SpecEditor`). Its text is kept across tabs; leaving the tab applies it, so
@@ -45,9 +49,10 @@ import { validateDeckSpec, type DeckIssue } from '../validation';
 import type { DeckSpec } from '../types';
 import { JSON_SPEC_TEXT, validateDeckText, type DeckSpecText } from './specText';
 import type { DeckStore } from './stores';
+import { DeckComponentsPanel } from './DeckComponentsPanel';
 
-/** The two tabs of the editor. */
-export type DeckEditorPane = 'slides' | 'spec';
+/** The tabs of the editor. */
+export type DeckEditorPane = 'slides' | 'spec' | 'components';
 
 /** What the editor tells its host as it changes, for a header that shows it. */
 export type DeckEditorState = {
@@ -81,11 +86,11 @@ export type DeckEditorHandle = {
   showPane: (pane: DeckEditorPane) => void;
 };
 
-/** What a code editor for the *Specification* tab is given. */
+/** What a code editor is given: for the *Specification* tab's text, and for a component's code (`tsx`). */
 export type DeckSpecEditorProps = {
   value: string;
   onChange: (text: string) => void;
-  /** `json`, `yaml`: the format's name. */
+  /** `json`, `yaml`: the format's name; `tsx` for a component's code. */
   language: string;
   ariaLabel: string;
   readOnly: boolean;
@@ -127,7 +132,7 @@ export type DeckEditorProps = {
   videoPublisher?: DeckVideoPublisher;
   /** The format of the *Specification* tab: JSON when absent. */
   specText?: DeckSpecText;
-  /** A code editor for the *Specification* tab: a plain text area when absent. */
+  /** A code editor for the *Specification* tab and for a component's code: a plain text area when absent. */
   SpecEditor?: ComponentType<DeckSpecEditorProps>;
   /** Drawn between the editor's bar and the deck, on the *Slides* tab. */
   aboveDeck?: ReactNode;
@@ -509,6 +514,9 @@ const HeldDeckEditor = ({
           <SegmentedControl.Button selected={pane === 'slides'} onClick={() => showPane('slides')}>
             Slides
           </SegmentedControl.Button>
+          <SegmentedControl.Button selected={pane === 'components'} onClick={() => showPane('components')}>
+            Components
+          </SegmentedControl.Button>
           <SegmentedControl.Button selected={pane === 'spec'} onClick={() => showPane('spec')}>
             Specification
           </SegmentedControl.Button>
@@ -579,6 +587,21 @@ const HeldDeckEditor = ({
             onSlideChange={moved}
             videoPublisher={videoPublisher}
             editText={editText && !readOnly}
+          />
+        </Box>
+      ) : pane === 'components' ? (
+        <Box display="grid" gap={2}>
+          <DeckIssuesList issues={issues.filter(issue => issue.where.startsWith('components'))} />
+          <DeckComponentsPanel
+            spec={spec}
+            onChange={readOnly ? undefined : change}
+            slide={shownSlide - 1}
+            onInserted={index => {
+              // The slide that draws the component, on the Slides tab.
+              moved(index + 1);
+              setPane('slides');
+            }}
+            CodeEditor={SpecEditor}
           />
         </Box>
       ) : (

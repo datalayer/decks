@@ -7,8 +7,10 @@
 The rules are the interface's (``src/validation.ts``): the slide types, the
 templates, the icons, the fields each slide type needs and the limits come
 from ``deck_rules.json``, which a test keeps equal to the TypeScript. What
-the interface only warns about — a component, visual or backdrop its host
-has not registered — needs a browser's registry and is not checked here.
+the interface only warns about — a component, visual or backdrop that neither
+the deck carries (``components``) nor its host registered — needs a browser's
+registry and is not checked here. The deck's own components are checked
+(``components.py``): a name each, once, and code.
 
 An issue says where (``deck``, ``slides[3]``, ``slides[3].items[1]``) and
 what, the way the interface shows it, so a person can find it in the file.
@@ -107,6 +109,10 @@ def validate_deck(data: Any) -> list[DeckIssue]:
         issues.append(DeckIssue("deck", f'Unknown deck `icon` "{deck["icon"]}". Known: {", ".join(rules["icons"])}.'))
     if "emoji" in deck and not _is_one_emoji(deck["emoji"]):
         issues.append(DeckIssue("deck", "A deck’s `emoji` is one emoji (`🚀`), not words."))
+    # The components the deck carries as code: a name each, once, and code.
+    from .components import validate_components
+
+    issues.extend(validate_components(data.get("components")))
     if not data["slides"]:
         issues.append(DeckIssue("slides", "A deck needs at least one slide."))
         return issues

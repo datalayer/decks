@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -57,7 +57,7 @@
     "clean": "rm -rf lib",
     "extension:build": "rsbuild build -c extension/rsbuild.config.ts",
     "extension:dev": "rsbuild dev -c extension/rsbuild.config.ts",
-    "generate": "node scripts/css-to-ts.mjs && node scripts/agent-tools-json.mjs",
+    "generate": "node scripts/css-to-ts.mjs && node scripts/agent-tools-json.mjs && node scripts/frame-runtime.mjs",
     "prebuild": "npm run generate",
     "prebuild:lib": "npm run generate",
     "prewatch:lib": "npm run generate",
@@ -72,6 +72,7 @@
     "mediabunny": "^1.65.0",
     "mermaid": "^10.9.8",
     "reveal.js": "^6.0.1",
+    "sucrase": "^3.35.1",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
@@ -97,6 +98,7 @@
     "@rsbuild/plugin-react": "^1.4.6",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
+    "esbuild": "^0.25.12",
     "jsdom": "^26.0.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",

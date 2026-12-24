@@ -7,7 +7,7 @@
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
 import { EditableText } from '../EditableText';
-import { deckComponent } from '../registry/components';
+import { NamedDeckComponent } from '../deckComponents/DeckComponentsContext';
 import { Bullets, CodeBlock, stepped } from './Blocks';
 import type {
   ArtifactSlideSpec,
@@ -30,7 +30,6 @@ export const ArtifactSlide = ({
   total,
 }: SlideComponentProps<ArtifactSlideSpec>): JSX.Element => {
   const visual = slide.visual;
-  const Visual = visual.component ? deckComponent(visual.component) : undefined;
   const classes = ['dla-artifact'];
   if (slide.layout === 'wide-right') {
     classes.push('dla-artifact--wide-right');
@@ -58,12 +57,16 @@ export const ArtifactSlide = ({
               alt={visual.alt ?? slide.title}
               className={visual.fit === 'cover' ? 'dla-artifact-image--cover' : undefined}
             />
-          ) : Visual ? (
-            <Visual {...(visual.props ?? {})} />
           ) : (
-            <div className="dla-slide-error">
-              Unknown component <code>{visual.component}</code>.
-            </div>
+            <NamedDeckComponent
+              name={visual.component}
+              props={visual.props}
+              unknown={
+                <div className="dla-slide-error">
+                  Unknown component <code>{visual.component}</code>.
+                </div>
+              }
+            />
           )}
           {visual.caption && <figcaption><EditableText at={['visual', 'caption']} text={visual.caption} /></figcaption>}
         </figure>

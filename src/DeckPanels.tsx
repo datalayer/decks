@@ -24,6 +24,8 @@ import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedCon
 import { Box, Card } from '@datalayer/primer-addons';
 import { GrabberIcon, PinIcon, PinSlashIcon, PlusIcon, TrashIcon, XIcon } from '@primer/octicons-react';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { deckSpecToYaml, slideToYaml } from './specYaml';
+import { componentsNamedBy, mergeDeckComponents } from './deckComponents/spec';
 import {
   DECK_COLOR_MODES,
   deckThemeOptions,
@@ -33,9 +35,9 @@ import {
 import { deckTemplates } from './templates';
 import { SLIDE_LAYOUT_LABELS, slideLayoutChoices, slideLayouts, switchSlide } from './slideLayouts';
 import { NEW_SLIDE_LAYOUTS } from './slideOps';
-import { validateDeckSpec } from './validation';
+import { validateDeckComponents, validateDeckSpec } from './validation';
 import type { ColorMode, ThemeVariant } from '@datalayer/primer-addons';
-import type { BlockSpec, DeckSpec, SlideSpec, SlideType } from './types';
+import type { BlockSpec, DeckComponentSpec, DeckSpec, SlideSpec, SlideType } from './types';
 
 /** A panel `DeckView` opens beside the deck. */
 export type DeckPanel = 'appearance' | 'deck' | 'template' | 'layout' | 'new-slide' | 'slide';
@@ -704,7 +706,7 @@ export const slideFromSpec = (text: string): { slide: SlideSpec } | { problem: s
 };
 
 /** A whole deck written as its specification: YAML, as a deck's file is (what *Export* downloads). */
-export const deckSpecText = (spec: DeckSpec): string => stringifyYaml(spec);
+export const deckSpecText = (spec: DeckSpec): string => deckSpecToYaml(spec);
 
 /** The stem a deck's files are named by: its id, or its title made a slug when it has none. */
 export const deckFileStem = (id: string | undefined, spec: DeckSpec): string =>
@@ -721,7 +723,17 @@ export const slideFileName = (id: string | undefined, spec: DeckSpec, number: nu
   `${deckFileStem(id, spec)}-slide-${number}.slide.yaml`;
 
 /** What a file read as a deck's specification holds: a deck, one slide, or neither (and why). */
-export type DeckFileContent = { deck: DeckSpec } | { slide: SlideSpec } | { problem: string };
+export type DeckFileContent =
+  | { deck: DeckSpec }
+  | { slide: SlideSpec; components?: DeckComponentSpec[] }
+  | { problem: string };
+
+/**
+ * One slide of a deck as a slide file's text: the slide, and with it the
+ * deck's own components it names, so the file draws wherever it is imported.
+ */
+export const slideFileText = (spec: DeckSpec, slide: SlideSpec): string =>
+  slideToYaml(slide, componentsNamedBy(spec, [slide]));
 
 /**
  * A file's text, read: YAML (JSON reads as YAML too). A mapping with `deck`
@@ -747,11 +759,20 @@ export const readDeckFile = (text: string): DeckFileContent => {
     }
     return { deck: result.spec };
   }
-  const slide = slideFromSpec(text);
+  // A slide written with the components it names: `slide: …` and `components: …`.
+  const carried = 'slide' in record && record.slide && typeof record.slide === 'object';
+  const slide = slideFromSpec(carried ? stringifyYaml(record.slide) : text);
   if ('problem' in slide) {
     return { problem: `The file's slide is not valid: ${slide.problem}` };
   }
-  return slide;
+  if (!carried || record.components === undefined) {
+    return slide;
+  }
+  const wrong = validateDeckComponents(record.components)[0];
+  if (wrong) {
+    return { problem: `The file's components are not valid: ${wrong.where}: ${wrong.message}` };
+  }
+  return { slide: slide.slide, components: record.components as DeckComponentSpec[] };
 };
 
 /**
@@ -792,7 +813,11 @@ export const importDeckContent = (
         problem: `This file holds a whole deck (${read.deck.slides.length} slides), not one slide: import it with Replace the deck or Add its slides.`,
       };
     }
-    next = { ...spec, slides: [...spec.slides, read.slide] };
+    try {
+      next = mergeDeckComponents({ ...spec, slides: [...spec.slides, read.slide] }, read.components ?? []);
+    } catch (error) {
+      return { problem: (error as Error).message };
+    }
     index = spec.slides.length;
   } else {
     if (!('deck' in read)) {
@@ -802,7 +827,15 @@ export const importDeckContent = (
       next = read.deck;
       index = 0;
     } else {
-      next = { ...spec, slides: [...spec.slides, ...read.deck.slides] };
+      // The slides added bring the components they name: the file's deck carries them.
+      try {
+        next = mergeDeckComponents(
+          { ...spec, slides: [...spec.slides, ...read.deck.slides] },
+          componentsNamedBy(read.deck, read.deck.slides),
+        );
+      } catch (error) {
+        return { problem: (error as Error).message };
+      }
       index = spec.slides.length;
     }
   }

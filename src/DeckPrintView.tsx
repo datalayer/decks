@@ -25,6 +25,7 @@ import {
   type ThemeVariant,
 } from '@datalayer/primer-addons';
 import { DeckRenderer } from './runtime/DeckRenderer';
+import { deckFramesSettled } from './deckComponents/DeckComponentFrame';
 import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
 import { showOnKeysOf, specShownOn } from './showOn';
@@ -89,7 +90,8 @@ export const DeckPrintView = ({
       return;
     }
     printed.current = true;
-    window.print();
+    // The deck's own components are drawn in frames, a moment after the pages are laid out.
+    void deckFramesSettled(document).then(() => window.print());
   }, []);
 
   useEffect(() => {

@@ -22,6 +22,7 @@ import { validateDeck } from '../validation';
 import type { DeckFooterSpec, DeckSpec, DeckTemplate, DeckTheme } from '../types';
 import { SlideRenderer } from './SlideRenderer';
 import type { SpecPath } from '../textEdit';
+import { DeckComponentsProvider } from '../deckComponents/scope';
 
 // Reveal's stylesheet, imported the ordinary way: it lives in reveal's own
 // package, whose policy keeps it.
@@ -410,10 +411,21 @@ export const DeckRenderer = ({
     />
   ));
 
+  // The deck's own components and its theme, for the slides that name one.
+  const scoped = (deck: JSX.Element): JSX.Element => (
+    <DeckComponentsProvider
+      components={spec.components}
+      variables={cssVariables(theme) as unknown as Record<string, string | number>}
+      eager={printing}
+    >
+      {deck}
+    </DeckComponentsProvider>
+  );
+
   if (printing) {
     // No frame: the print view sizes the body itself, and a 16:9 box capped
     // at the window would be a second opinion. The tokens go on the deck.
-    return (
+    return scoped(
       <Deck
         className="dla-deck dla-deck--print"
         style={cssVariables(theme)}
@@ -444,11 +456,11 @@ export const DeckRenderer = ({
         }}
       >
         {slides}
-      </Deck>
+      </Deck>,
     );
   }
 
-  return (
+  return scoped(
     <>
       {issues.length > 0 && (
         <div className="dla-deck-issues" style={cssVariables(theme)} role="alert">
@@ -495,7 +507,7 @@ export const DeckRenderer = ({
           {slides}
         </Deck>
       </div>
-    </>
+    </>,
   );
 };
 

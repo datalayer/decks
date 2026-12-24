@@ -175,5 +175,27 @@
   "gridMaxColumns": 6,
   "gridMaxItems": 12,
   "pointsMaxItems": 5,
-  "rowsMaxItems": 7
+  "rowsMaxItems": 7,
+  "componentName": "^[A-Z][A-Za-z0-9]*$",
+  "componentImports": {
+    "react": "*",
+    "@primer/octicons-react": "*",
+    "@datalayer/primer-addons": [
+      "Box",
+      "Card",
+      "Notice"
+    ],
+    "@primer/react": [
+      "Text",
+      "Heading",
+      "Label",
+      "Button",
+      "IconButton",
+      "CounterLabel",
+      "StateLabel",
+      "ProgressBar",
+      "Spinner",
+      "Truncate"
+    ]
+  }
 }

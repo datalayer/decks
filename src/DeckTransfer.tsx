@@ -16,6 +16,11 @@
  * - the slide on screen alone as YAML (`<deck id>-slide-<n>.slide.yaml`), as
  *   PowerPoint, or as a PNG picture.
  *
+ * The YAML carries the deck's own components as code (`components`), the
+ * whole deck's or, for one slide, the ones that slide names: what is
+ * exported draws the same wherever it is imported. A PowerPoint or a PNG is
+ * a picture of each slide, its components drawn in it.
+ *
  * Export is everybody's: a read-only deck is exported as well.
  *
  * Import's main part asks for a file (YAML or JSON) and replaces the whole
@@ -49,7 +54,7 @@ import {
   importDeckContent,
   importDeckFile,
   slideFileName,
-  slideSpecText,
+  slideFileText,
   type DeckImportWay,
 } from './DeckPanels';
 import { deckOfPptx, pptxOfPictures } from './pptx';
@@ -172,7 +177,7 @@ export const DeckTransfer = ({
         return;
       case 'slide':
         if (slide) {
-          downloadText(slideFileName(deckId, spec, index + 1), slideSpecText(slide));
+          downloadText(slideFileName(deckId, spec, index + 1), slideFileText(spec, slide));
         }
         return;
       case 'pptx':

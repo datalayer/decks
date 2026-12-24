@@ -160,7 +160,9 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
   `blank`),
   `DeckRenderer`, `DeckView`, `DeckPrintView`, `DeckAccess`, and two
   registries the host fills — the deck catalog (`registerDecks`) and the
-  components a spec may name (`registerDeckComponents`).
+  application's own components a spec may name (`registerDeckComponents`).
+  A deck also carries components of its own, as code: see
+  [Components a deck carries](#components-a-deck-carries).
 - **`@datalayer/decks/plugin`** — `DecksPlugin`: a list in the `sidebar` slot,
   the open deck in `main`, a "Decks" entry in the shell's view selector, and
   commands with keystrokes.
@@ -196,6 +198,157 @@ there takes it off the list only: the space keeps it.
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
+
+## Components a deck carries
+
+A slide may draw a React component by naming it: a slide of `type: component`,
+a column or block of `type: component`, a title's `visual`, an artifact's
+`visual.component`, any slide's `backdrop`. The name is looked up in two
+places, in this order:
+
+1. **the deck's own `components`**: React components written in the deck, as
+   code. They are part of the specification, so they are in every export,
+   every stored copy and every shared link of the deck, and are drawn
+   wherever the deck is opened;
+2. **the host's registry** (`registerDeckComponents`): components of the
+   application that shows the deck. They are drawn there only: an exported
+   deck names them and does not carry them.
+
+```yaml
+deck:
+  title: Q4 review
+  template: datalayer
+slides:
+  - type: component
+    title: Revenue per quarter
+    component: QuarterBars
+    props:
+      unit: k
+      bars:
+        - { label: Q3, value: 27 }
+        - { label: Q4, value: 41 }
+components:
+  - name: QuarterBars
+    description: Bars from `bars`, the last one in the accent.
+    props:
+      bars:
+        - { label: Q1, value: 12 }
+    code: |
+      import { Box } from '@datalayer/primer-addons';
+
+      export default function QuarterBars({ bars = [], unit = '' }) {
+        const most = Math.max(1, ...bars.map(bar => bar.value));
+        return (
+          <Box display="flex" alignItems="flex-end" gap={4} style={{ height: 360 }}>
+            {bars.map(bar => (
+              <div key={bar.label} style={{ flex: 1, textAlign: 'center' }}>
+                {bar.value}{unit}
+                <div style={{ height: (bar.value / most) * 260, background: 'var(--dla-deck-accent)' }} />
+                {bar.label}
+              </div>
+            ))}
+          </Box>
+        );
+      }
+```
+
+A component is:
+
+| Key | What |
+| --- | --- |
+| `name` | What slides name it by: a React component's name (`QuarterBars`), used once in the deck |
+| `code` | Its source, TSX: one module whose **default export** is the component |
+| `description` | Optional. What it draws, in a sentence (the editor's list, an agent reading the deck) |
+| `props` | Optional. Example props (JSON data), drawn by the editor's preview. A slide gives its own `props` |
+
+`examples/components/components.yaml` (the `components-in-a-deck` example) is
+a whole deck written this way.
+
+### What a component's code may do
+
+A deck is data that travels: shared, published, imported from a file, written
+by an agent. Its code therefore **never runs in the page that shows the
+deck**. Each component is compiled as text (types off, JSX to calls) and drawn
+inside a frame of its own:
+
+- the frame is `sandbox="allow-scripts"` and nothing more, so its document
+  has an origin of its own: it reads no cookie, no storage and nothing of the
+  page, and cannot navigate the page, open a window or submit a form;
+- the frame's content security policy is `default-src 'none'`: **no
+  network**. No `fetch`, no remote script, stylesheet, font, frame or image.
+  Pictures are inline SVG or `data:` URLs;
+- the page and the frame speak by messages alone: the theme and the props go
+  in (props are JSON data: a function does not cross), the content's size and
+  what went wrong come out.
+
+The code may import these modules, and no other:
+
+| Module | What of it |
+| --- | --- |
+| `react` | everything (hooks, `Fragment`…); JSX needs no import |
+| `@primer/octicons-react` | every Octicon |
+| `@datalayer/primer-addons` | `Box`, `Card`, `Notice` |
+| `@primer/react` | `Text`, `Heading`, `Label`, `Button`, `IconButton`, `CounterLabel`, `StateLabel`, `ProgressBar`, `Spinner`, `Truncate` |
+
+Anything else (a drawing, an icon of another set, a table of figures, a
+helper) is written in the component's own code. An import of another module,
+a syntax error, a missing default export or an error thrown while drawing is
+shown on the slide, in the component's place, as a sentence.
+
+The frame wears the theme of the page: the colour mode, the design system's
+CSS variables (`--fgColor-default`, `--bgColor-muted`…) and the deck's own
+(`--dla-deck-accent`, `--dla-deck-foreground`, `--dla-deck-muted`,
+`--dla-deck-surface`, `--dla-deck-border`, `--dla-deck-success`,
+`--dla-deck-danger`, `--dla-deck-warning`, the fonts and sizes), sent again
+whenever the theme changes. The frame's background is the slide, seen through.
+A slide is 1280 by 720: the frame is laid out in those coordinates, as wide as
+its place and as tall as its content; a slide of `type: component` and a
+`backdrop` give the component the whole box (`height: 100%` fills it).
+
+What this does not do: the page's web fonts are not in the frame (text falls
+back to the next font of the stack); a link in a component opens nothing; and
+each frame carries its own copy of React and the design system (about 1.1 MB
+of script), made when its slide first shows.
+
+### In exports
+
+| Export | The deck's components |
+| --- | --- |
+| YAML, JSON (the whole deck) | carried, as code |
+| YAML (one slide) | the slide, with the components it names (`slide:` and `components:`) |
+| PDF (the print view) | drawn: frames print |
+| PowerPoint, PNG, video | drawn: each frame gives a picture of what it drew, which stands in its place while the slide is drawn |
+| Import (replace the deck) | the file's components come with it |
+| Import (add slides, add a slide) | the components those slides name come with them; a name both decks have with different code is refused, by name |
+
+### In the editor
+
+`DeckEditor` has a **Components** tab beside *Slides* and *Specification*. On
+the left, the deck's components, each with the slides that name it, and *Add
+a component*. The one selected shows its name (renaming it renames it in the
+slides that name it), what it draws, and two tabs: **Code** (its source, in
+the code editor the host gave for the specification, asked for `tsx`) and
+**Preview** (the component drawn as a slide draws it, in the same sandboxed
+frame, with its example props, edited as JSON under it). *Insert on a slide*
+adds a slide that draws it after the slide on screen; *Remove* is refused
+while a slide names it, and says which. Under the list, the names slides use
+that the deck does not carry: this application's own (drawn here only), and
+the ones nobody has, which *Write it* makes the deck's.
+
+### For a host
+
+Nothing to do for the deck's own components. To register the application's
+own, as before: `registerDeckComponents({ Name: Component })`. The frame's
+document is a `srcdoc` and takes the page's content security policy too: a
+page whose policy forbids inline scripts must allow `'unsafe-inline'` or the
+frame's nonce for the frame to start (when it does not, the slide says so).
+
+The pieces are exported for a host that draws a component itself:
+`DeckComponentFrame`, `compileDeckComponent`, `COMPONENT_IMPORT_SURFACE`,
+`frameDocument`, `DeckFrameHost`, and the deck operations
+(`addDeckComponent`, `updateDeckComponent`, `renameDeckComponent`,
+`removeDeckComponent`, `componentUses`). `deckSpecToYaml` writes a deck as its
+file is written: the keys in one order, a component's code as a literal block.
 
 ## The editor
 
@@ -598,7 +751,10 @@ Everything an agent may do with decks is declared by this plugin, as one
 [`AgentTools`](https://reactor.datalayer.tech/agent-tools) bundle
 (`src/plugin/agentTools.json`): the data — `decks_list_decks`,
 `decks_get_deck`, `decks_create_deck`, `decks_update_deck`, the per-slide
-edits, `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_slide`,
+edits, the deck's own components (`decks_list_components`,
+`decks_get_component`, `decks_set_component`, `decks_rename_component`,
+`decks_delete_component`: an agent reads, writes, renames and removes a React
+component the deck carries as code), `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_slide`,
 `decks_next_slide`, `decks_previous_slide`, `decks_present`, `decks_print`,
 `decks_list`. Each is a command the plugin registers (`DECKS_DATA_COMMANDS`,
 `DECKS_COMMANDS`), run on the page against the catalog and the store — saved

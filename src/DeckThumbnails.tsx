@@ -31,6 +31,7 @@ import { Box } from '@datalayer/primer-addons';
 import { DeckThemeScope, type DecksTheme } from './host';
 import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
+import { DeckComponentsProvider } from './deckComponents/scope';
 import type { DeckSpec, SlideSpec } from './types';
 
 /** The local-storage key under which the reader's choice is remembered: `open` or `closed`. */
@@ -144,15 +145,20 @@ const Vignette = ({ spec, slide, number, root }: VignetteProps): JSX.Element => 
         <div className="dla-deck dla-deck-vignette" style={painted} aria-hidden="true" inert>
           <div className="dla-deck-vignette-slides" style={{ width: '100%', height: '100%' }}>
             <section style={{ height: '100%', textAlign: 'left' }}>
-              <SlideContent
-                slide={slide}
-                template={template}
-                theme={theme}
-                footer={footer}
-                index={number}
-                total={spec.slides.length}
-                watermark={spec.deck?.watermark}
-              />
+              <DeckComponentsProvider
+                components={spec.components}
+                variables={cssVariables(theme) as unknown as Record<string, string | number>}
+              >
+                <SlideContent
+                  slide={slide}
+                  template={template}
+                  theme={theme}
+                  footer={footer}
+                  index={number}
+                  total={spec.slides.length}
+                  watermark={spec.deck?.watermark}
+                />
+              </DeckComponentsProvider>
             </section>
           </div>
         </div>

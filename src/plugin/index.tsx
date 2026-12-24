@@ -63,6 +63,11 @@ import {
   type DeckDetails,
   type DeckSummary,
   type DeckWritten,
+  componentNameOf,
+  listedComponents,
+  readComponent,
+  type DeckComponentRead,
+  type DeckComponentsListed,
 } from './answers';
 import {
   addDeck,
@@ -87,6 +92,9 @@ import {
   removeDeck,
   replaceDeck,
   updateSlide,
+  removeComponentOfDeck,
+  renameComponentOfDeck,
+  setDeckComponent,
 } from './store';
 
 /**
@@ -513,6 +521,71 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
           );
           return { ...describeWrite(result), slide: result.entry.spec.slides.length };
         },
+      }),
+      /*
+       * The components a deck carries as code: read, written, renamed and
+       * removed by name, on the open deck unless told otherwise. A component
+       * is drawn in a sandboxed frame wherever the deck is, so what an agent
+       * writes here is in every export of the deck.
+       */
+      registerCommand<{ id?: string } | undefined, DeckComponentsListed>({
+        id: DECKS_DATA_COMMANDS.listComponents,
+        name: 'List the components',
+        description: 'The React components the open deck (or the one named) carries as code, and what one may import',
+        category: 'Decks',
+        execute: (argument) => listedComponents(existingDeck(idOrOpen(argument))),
+      }),
+      registerCommand<{ id?: string; name: string } | undefined, DeckComponentRead>({
+        id: DECKS_DATA_COMMANDS.getComponent,
+        name: 'Read a component',
+        description: 'One component of the open deck (or the one named): its code, and the slides that name it',
+        category: 'Decks',
+        execute: (argument) => readComponent(existingDeck(idOrOpen(argument)), componentNameOf(argument)),
+      }),
+      registerCommand<
+        | {
+            id?: string;
+            name: string;
+            code?: string;
+            description?: string | null;
+            props?: Record<string, unknown> | null;
+          }
+        | undefined,
+        DeckWritten & { component: string }
+      >({
+        id: DECKS_DATA_COMMANDS.setComponent,
+        name: 'Write a component',
+        description: 'Add a component to the open deck (or the one named), or change the one of that name',
+        category: 'Decks',
+        execute: async (argument) => {
+          const name = componentNameOf(argument);
+          const result = await setDeckComponent(idOrOpen(argument), {
+            name,
+            code: textOf(argument?.code),
+            description: argument?.description === null ? null : textOf(argument?.description),
+            props: argument?.props,
+          });
+          return { ...describeWrite(result), component: name };
+        },
+      }),
+      registerCommand<{ id?: string; name: string; to: string } | undefined, DeckWritten & { component: string }>({
+        id: DECKS_DATA_COMMANDS.renameComponent,
+        name: 'Rename a component',
+        description: 'A component of the open deck (or the one named), in the slides that name it too',
+        category: 'Decks',
+        execute: async (argument) => {
+          const to = textOf(argument?.to) ?? '';
+          const result = await renameComponentOfDeck(idOrOpen(argument), componentNameOf(argument), to);
+          return { ...describeWrite(result), component: to };
+        },
+      }),
+      registerCommand<{ id?: string; name: string } | undefined, DeckWritten>({
+        id: DECKS_DATA_COMMANDS.deleteComponent,
+        name: 'Remove a component',
+        description: 'A component of the open deck (or the one named); refused while a slide names it',
+        category: 'Decks',
+        execute: async (argument) =>
+          describeWrite(await removeComponentOfDeck(idOrOpen(argument), componentNameOf(argument))),
       }),
       registerCommand<{ id: string } | undefined, { ok: true; id: string }>({
         id: DECKS_DATA_COMMANDS.deleteDeck,
