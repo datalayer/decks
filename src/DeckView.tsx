@@ -272,6 +272,12 @@ export type DeckViewProps = {
    */
   wide?: boolean;
   /**
+   * The toolbar goes on to further lines where it does not fit, every button
+   * keeping its word. Without it the toolbar keeps to one line and shows each
+   * button's mark alone where the words do not fit.
+   */
+  wrapControls?: boolean;
+  /**
    * The deck is the reader's to change: *Appearance*, *Template*, *Layout*,
    * *Edit slide* and the Thumbnails sidebar's slide tools hand the changed
    * spec here, for the host to show and save. Absent, the deck is read only —
@@ -533,6 +539,7 @@ export const DeckView = ({
   wholeSpec,
   inspect = false,
   toolbar = DECK_TOOLBAR_ITEMS,
+  wrapControls = false,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -1045,13 +1052,14 @@ export const DeckView = ({
 
   // The controls keep to one line: where their words do not fit (a deck beside
   // a list of decks, a narrow window), each shows its mark alone, its word
-  // kept for a screen reader and said on hover.
+  // kept for a screen reader and said on hover. A host that asked for
+  // `wrapControls` gets further lines instead, and nothing is measured.
   const controlsRef = useRef<HTMLDivElement>(null);
   const controlsFull = useRef(0);
   const [compact, setCompact] = useState(false);
   useLayoutEffect(() => {
     const row = controlsRef.current;
-    if (!row || compact) {
+    if (!row || compact || wrapControls) {
       return;
     }
     controlsFull.current = row.scrollWidth;
@@ -1061,7 +1069,7 @@ export const DeckView = ({
   });
   useEffect(() => {
     const row = controlsRef.current;
-    if (!row || typeof ResizeObserver === 'undefined') {
+    if (!row || wrapControls || typeof ResizeObserver === 'undefined') {
       return;
     }
     const observer = new ResizeObserver(() => {
@@ -1076,7 +1084,7 @@ export const DeckView = ({
     });
     observer.observe(row);
     return () => observer.disconnect();
-  }, [compact]);
+  }, [compact, wrapControls]);
 
   return (
     // The same column the header and the home page keep to: 1280 wide,
@@ -1121,12 +1129,12 @@ export const DeckView = ({
         </Box>
         <Box
           ref={controlsRef}
-          data-deck-controls={compact ? 'compact' : 'full'}
+          data-deck-controls={wrapControls ? 'wrap' : compact ? 'compact' : 'full'}
           sx={{
             display: 'flex',
             alignItems: 'center',
             gap: wide ? 1 : 2,
-            flexWrap: 'nowrap',
+            flexWrap: wrapControls ? 'wrap' : 'nowrap',
             flex: '1 1 100%',
             minWidth: 0,
             overflow: 'hidden',
@@ -1134,7 +1142,7 @@ export const DeckView = ({
             p: '3px',
             m: '-3px',
             '& > *': { flexShrink: 0 },
-            ...(compact
+            ...(compact && !wrapControls
               ? {
                   '& [data-component="text"]': {
                     position: 'absolute',

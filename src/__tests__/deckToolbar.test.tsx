@@ -141,6 +141,20 @@ describe('the toolbar’s items', () => {
     expect(toolbar.offers('edit')).toBe(false);
   });
 
+  it('keep to one line, and go on to further lines for a host that asks', async () => {
+    const row = (host: HTMLElement) => host.querySelector('[data-deck-controls]') as HTMLElement;
+    const oneLine = mount(createElement(DeckView, { spec, onSpecChange: () => undefined }));
+    await ready();
+    expect(row(oneLine).getAttribute('data-deck-controls')).toBe('full');
+    expect(getComputedStyle(row(oneLine)).flexWrap).toBe('nowrap');
+    const wrapped = mount(createElement(DeckView, { spec, onSpecChange: () => undefined, wrapControls: true }));
+    await ready();
+    expect(row(wrapped).getAttribute('data-deck-controls')).toBe('wrap');
+    expect(getComputedStyle(row(wrapped)).flexWrap).toBe('wrap');
+    // Every button keeps its word.
+    expect(words(wrapped)).toEqual(words(oneLine));
+  });
+
   it('draws no button for an empty toolbar', async () => {
     const host = mount(createElement(DeckView, { spec, toolbar: [] }));
     await ready();

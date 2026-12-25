@@ -164,6 +164,8 @@ export type DeckEditorProps = {
 const UNDO_COALESCE_MS = 700;
 /** How many steps back the editor remembers. */
 const UNDO_DEPTH = 100;
+/** A grid of one column that takes the width it is given, whatever it holds. */
+const ONE_COLUMN = 'minmax(0, 1fr)';
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -505,7 +507,9 @@ const HeldDeckEditor = ({
   const specLabel = useMemo(() => `Deck specification (${specText.language.toUpperCase()})`, [specText.language]);
 
   return (
-    <Box display="grid" gap={2} data-deck-editor="" onKeyDown={onKeyDown}>
+    // One column no wider than the host gives: a grid's own column would grow
+    // to the widest thing in the deck and scroll the host sideways.
+    <Box display="grid" gap={2} data-deck-editor="" onKeyDown={onKeyDown} sx={{ gridTemplateColumns: ONE_COLUMN }}>
       <Box role="toolbar" aria-label="Deck editor" display="flex" alignItems="center" gap={2} sx={{ flexWrap: 'wrap' }}>
         <SegmentedControl aria-label="Deck pane" size="small">
           <SegmentedControl.Button selected={pane === 'slides'} onClick={() => showPane('slides')}>
@@ -571,7 +575,7 @@ const HeldDeckEditor = ({
           showing, at its real size: a deck kept behind `display: none` measured
           itself at nothing and came back wherever Reveal left it. */}
       {pane === 'slides' ? (
-        <Box display="grid" gap={2}>
+        <Box display="grid" gap={2} sx={{ gridTemplateColumns: ONE_COLUMN }}>
           <DeckIssuesList issues={issues} />
           {aboveDeck}
           <DeckView
@@ -582,6 +586,9 @@ const HeldDeckEditor = ({
             printPath={printPath}
             componentOrder={componentOrder}
             toolbar={toolbar}
+            // An editor is often a narrow pane (a file's tab beside a side bar):
+            // every button stays in reach, on a second line where it must.
+            wrapControls
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}

@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.42
+
+- The deck editor (`DeckEditor`) no longer grows wider than its host: its toolbar goes on to a second line where it does not fit, every button keeping its word, and the slide takes the width left. Before, a narrow host (a VS Code editor beside its side bars) scrolled sideways and the last buttons were out of reach. `DeckView` takes `wrapControls` for this; without it nothing changes (one line, icons alone where the words do not fit).
+
 ## 1.0.41
 
 - The releases of 1.0.39 and 1.0.40 did not publish (a Reveal timer fired after a test's window was gone, which fails the run); 1.0.41 is their content.

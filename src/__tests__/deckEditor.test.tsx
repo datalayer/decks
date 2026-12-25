@@ -99,6 +99,17 @@ describe('the editor with no backend', () => {
     expect(html).not.toContain('data-deck-save');
   });
 
+  it('fits the width it is given: one column that does not grow, a toolbar that wraps', async () => {
+    const host = mount(createElement(DeckEditor, { defaultValue: spec }));
+    await settle();
+    const editor = host.querySelector('[data-deck-editor]') as HTMLElement;
+    expect(getComputedStyle(editor).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    const controls = host.querySelector('[data-deck-controls]') as HTMLElement;
+    expect(controls.getAttribute('data-deck-controls')).toBe('wrap');
+    expect(getComputedStyle(controls).flexWrap).toBe('wrap');
+    expect(getComputedStyle(controls.closest('[data-deck-editor] > *') as HTMLElement).gridTemplateColumns).toBe('minmax(0, 1fr)');
+  });
+
   it('refuses to draw without a deck', () => {
     expect(() => renderToStaticMarkup(createElement(DeckEditor, {}))).toThrow(
       'DeckEditor needs a deck: `value`, `defaultValue` or `store`.',
