@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.41
+
+- The releases of 1.0.39 and 1.0.40 did not publish (a Reveal timer fired after a test's window was gone, which fails the run); 1.0.41 is their content.
+
 ## 1.0.40
 
 ### Added

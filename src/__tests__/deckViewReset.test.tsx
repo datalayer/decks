@@ -14,7 +14,7 @@
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { DeckView } from '../DeckView';
 import type { DeckSpec } from '../types';
 
@@ -38,6 +38,10 @@ afterEach(() => {
   roots.splice(0).forEach(root => act(() => root.unmount()));
   document.body.innerHTML = '';
 });
+
+// Reveal fits its text on a delayed timer that asks the window for an animation frame: let it run
+// while the window is still there, or it throws after the environment is torn down.
+afterAll(() => new Promise<void>(done => setTimeout(done, 1200)));
 
 const spec = (): DeckSpec => ({
   deck: { title: 'Deck', template: 'datalayer' },
