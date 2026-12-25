@@ -50,6 +50,7 @@ import type { DeckSpec } from '../types';
 import { JSON_SPEC_TEXT, validateDeckText, type DeckSpecText } from './specText';
 import type { DeckStore } from './stores';
 import type { DeckComponentOrder } from '../deckComponents/scope';
+import type { DeckToolbarItem } from '../toolbar/types';
 import { DeckComponentsPanel, PlainCodeEditor } from './DeckComponentsPanel';
 
 /** The tabs of the editor. */
@@ -136,6 +137,8 @@ export type DeckEditorProps = {
    * previews the deck's own code, in its frame.
    */
   componentOrder?: DeckComponentOrder;
+  /** The toolbar's items on the *Slides* tab (`DeckView`'s `toolbar`): the engine's own when absent. */
+  toolbar?: readonly DeckToolbarItem[];
   videoPublisher?: DeckVideoPublisher;
   /** The format of the *Specification* tab: JSON when absent. */
   specText?: DeckSpecText;
@@ -220,6 +223,7 @@ const HeldDeckEditor = ({
   deckKey,
   printPath,
   componentOrder,
+  toolbar,
   videoPublisher,
   specText = JSON_SPEC_TEXT,
   SpecEditor = PlainCodeEditor,
@@ -577,6 +581,7 @@ const HeldDeckEditor = ({
             deckKey={deckKey}
             printPath={printPath}
             componentOrder={componentOrder}
+            toolbar={toolbar}
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}

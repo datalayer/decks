@@ -23,6 +23,7 @@ export * from './runtime/DeckRenderer';
 export * from './runtime/SlideRenderer';
 export * from './deckControls';
 export * from './DeckView';
+export * from './toolbar';
 export * from './showOn';
 export * from './DeckPanels';
 export * from './DeckDrawing';

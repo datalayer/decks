@@ -121,10 +121,13 @@ def test_backups_are_neither_decks_nor_repaired(tmp_path: Path, monkeypatch) -> 
     monkeypatch.setattr(storage, "BACKUP_EVERY", 0.0)
     store.put("talks", "q3", _deck("v1"))
     store.put("talks", "q3", _deck("v2"))
-    # A stray JSON and a broken file in the backups are not the repair's business.
+    # A stray JSON and a broken file in the backups are not the repair's to
+    # convert or check; a backup named .yaml is only renamed, as a deck is.
     (tmp_path / ".backups" / "talks" / "q3" / "old.json").write_text("{not json")
     (tmp_path / ".backups" / "talks" / "q3" / "broken.yaml").write_text("deck: [")
     assert [record.id for record in store.list()] == ["talks/q3"]
     report = repair(tmp_path)
     assert report.ok and report.converted == []
-    assert report.checked == [tmp_path / "talks" / "q3.yaml"]
+    assert report.checked == [tmp_path / "talks" / "q3.deck"]
+    assert report.backups_renamed == 1 and (tmp_path / ".backups" / "talks" / "q3" / "broken.deck").is_file()
+    assert (tmp_path / ".backups" / "talks" / "q3" / "old.json").is_file()

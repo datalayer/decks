@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks",
-  "version": "1.0.39",
+  "version": "1.0.40",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -21,6 +21,14 @@
     "./plugin": {
       "types": "./lib/plugin/index.d.ts",
       "import": "./lib/plugin/index.js"
+    },
+    "./plugin/design-svg": {
+      "types": "./lib/plugins/designSvg/index.d.ts",
+      "import": "./lib/plugins/designSvg/index.js"
+    },
+    "./plugin/design-svg/eager": {
+      "types": "./lib/plugins/designSvg/plugin.d.ts",
+      "import": "./lib/plugins/designSvg/plugin.js"
     },
     "./theme": {
       "types": "./lib/deckThemeOverride.d.ts",
@@ -109,6 +117,12 @@
     "*": {
       "plugin": [
         "lib/plugin/index.d.ts"
+      ],
+      "plugin/design-svg": [
+        "lib/plugins/designSvg/index.d.ts"
+      ],
+      "plugin/design-svg/eager": [
+        "lib/plugins/designSvg/plugin.d.ts"
       ],
       "theme": [
         "lib/deckThemeOverride.d.ts"

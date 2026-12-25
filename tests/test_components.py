@@ -187,7 +187,7 @@ def test_the_store_keeps_the_components_and_repair_checks_them(tmp_path):
     store = DeckStore(tmp_path)
     store.put("local", "talk", a_deck())
     assert store.get("local/talk").spec == a_deck()
-    assert "  code: |" in (tmp_path / "local" / "talk.yaml").read_text()
+    assert "  code: |" in (tmp_path / "local" / "talk.deck").read_text()
     assert repair(tmp_path).ok
     broken = a_deck()
     broken["components"].append({"name": "Launch", "code": "x"})

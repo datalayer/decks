@@ -7,8 +7,8 @@
 /**
  * *Export* and *Import*, two split buttons of the deck's toolbar.
  *
- * Export's main part downloads the whole deck's specification as YAML
- * (`<deck id>.deck.yaml`). Its menu has the other ways out:
+ * Export's main part downloads the whole deck's specification as YAML,
+ * in a deck file (`<deck id>.deck`). Its menu has the other ways out:
  *
  * - the whole deck as JSON, as a PDF (the print view, when the host has
  *   one), or as PowerPoint (`<deck id>.pptx`: each slide the picture the
@@ -113,7 +113,8 @@ export const IMPORT_OPTIONS: SplitButtonOption<DeckImportChoice>[] = [
   { value: 'pptx-append', label: "Add a PowerPoint's slides", icon: FileMediaIcon, description: "A .pptx's slides, after the last slide", action: true, group: 'pptx' },
 ];
 
-const SPEC_FILES = '.yaml,.yml,.json,application/yaml,text/yaml,application/json';
+// What the file chooser offers; a file is read by its content (YAML or JSON), whatever its name.
+const SPEC_FILES = '.deck,.yaml,.yml,.json,application/yaml,text/yaml,application/json';
 const PPTX_FILES = '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export type DeckTransferProps = {

@@ -34,8 +34,7 @@ import type { DeckSpec } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const NO_CONTRIBUTIONS: never[] = [];
-vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => NO_CONTRIBUTIONS }));
+vi.mock('@datalayer/reactor/react', async () => (await import('./support/reactorReact')).reactorReact);
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
@@ -153,9 +152,9 @@ describe('export', () => {
   it('writes the deck and a slide as YAML, under the deck id', () => {
     expect(parse(deckSpecText(two))).toEqual(two);
     expect(parse(slideSpecText(two.slides[1]))).toEqual(two.slides[1]);
-    expect(deckFileName('talks/two', two)).toBe('talks-two.deck.yaml');
+    expect(deckFileName('talks/two', two)).toBe('talks-two.deck');
     expect(slideFileName('talks/two', two, 2)).toBe('talks-two-slide-2.slide.yaml');
-    expect(deckFileName(undefined, two)).toBe('two.deck.yaml');
+    expect(deckFileName(undefined, two)).toBe('two.deck');
   });
 
   it('downloads the deck from the main part, the slide on screen from the menu', async () => {
@@ -173,7 +172,7 @@ describe('export', () => {
     const host = mount(createElement(ThemeProvider, null, createElement(DeckView, { spec: two, deckKey: 'talks/two', slide: 2 })));
     await ready();
     act(() => buttonNamed(host, 'Export')!.click());
-    expect(saved.map(each => each.name)).toEqual(['talks-two.deck.yaml']);
+    expect(saved.map(each => each.name)).toEqual(['talks-two.deck']);
     expect(parse(await blobText(lastBlob!))).toEqual(two);
     // Primer's IconButton is named by its tooltip.
     const caret = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
@@ -184,7 +183,7 @@ describe('export', () => {
       each => each.textContent?.includes('Current slide'),
     )!;
     act(() => item.click());
-    expect(saved.map(each => each.name)).toEqual(['talks-two.deck.yaml', 'talks-two-slide-2.slide.yaml']);
+    expect(saved.map(each => each.name)).toEqual(['talks-two.deck', 'talks-two-slide-2.slide.yaml']);
     expect(parse(await blobText(lastBlob!))).toEqual(two.slides[1]);
   });
 
@@ -272,10 +271,14 @@ describe('import', () => {
     await ready();
     act(() => buttonNamed(host, 'Import')!.click());
     expect(picked).toHaveBeenCalled();
-    await pickFile(host, deckFile, 'two.deck.yaml');
+    await pickFile(host, deckFile, 'two.deck');
     expect(changed).toHaveBeenLastCalledWith(two);
+    // A file is read by what it holds, whatever its name.
+    await pickFile(host, deckFile, 'two.yaml');
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(host.querySelector<HTMLInputElement>('[data-deck-import-file]')!.accept.split(',')).toContain('.deck');
     await pickFile(host, slideFile, 'one.slide.yaml');
-    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledTimes(2);
     expect(host.querySelector('[data-deck-import-problem]')!.textContent).toContain(
       'one.slide.yaml was not imported. This file holds one slide, not a deck',
     );

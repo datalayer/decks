@@ -34,7 +34,7 @@ import type { DeckComponentSpec, DeckSpec } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => [] }));
+vi.mock('@datalayer/reactor/react', async () => (await import('./support/reactorReact')).reactorReact);
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({

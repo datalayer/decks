@@ -19,9 +19,14 @@
  * *Insert on a slide* adds a slide that draws it after the slide on screen;
  * *Remove* is refused while a slide names it, and says which.
  *
- * Under the list: the names slides use that the deck does not carry. The
- * host's own are drawn here and nowhere else (an export does not carry
- * them); the ones nobody has can be made the deck's with one click.
+ * Under the list: the components the application registered (its own, and
+ * those its plugins contribute), chosen from a dropdown by who provides
+ * them. One selected shows what it draws, a preview with its example props
+ * and the props examples it gives; *Insert on a slide* names it on a new
+ * slide, and *Carry in the deck* makes it the deck's own when it gives code.
+ * Then the names slides use that the deck does not carry: a registered one
+ * is drawn here and nowhere else (an export does not carry it); the ones
+ * nobody has can be made the deck's with one click.
  *
  * The same piece is the *Components* tab of the deck view's *Edit slide*
  * panel, `narrow`: the list above the component selected, in one column.
@@ -29,32 +34,43 @@
  * @module editor/DeckComponentsPanel
  */
 
-import type { ComponentType, CSSProperties, JSX } from 'react';
-import { useEffect, useState } from 'react';
-import { Button, Flash, FormControl, IconButton, Label, SegmentedControl, Text, TextInput, Textarea } from '@primer/react';
+import type { ComponentType, CSSProperties, JSX, ReactNode } from 'react';
+import { Component as ReactComponent, useEffect, useState, useSyncExternalStore } from 'react';
+import { Button, Flash, FormControl, IconButton, Label, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card, Notice } from '@datalayer/primer-addons';
-import { CodeIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
+import { CodeIcon, DownloadIcon, PlusIcon, TrashIcon } from '@primer/octicons-react';
 import { stringify as stringifyYaml } from 'yaml';
 import { DeckComponentFrame } from '../deckComponents/DeckComponentFrame';
 import { DeckComponentsProvider } from '../deckComponents/scope';
 import { findDeckComponent } from '../deckComponents/spec';
 import { COMPONENT_IMPORT_MODULES } from '../deckComponents/surface';
+import {
+  deckComponentDefinition,
+  deckComponentDefinitions,
+  subscribeDeckComponents,
+  type DeckComponentDefinition,
+} from '../registry/components';
 import { cssVariables, useDeckLook } from '../runtime/DeckRenderer';
 import type { DeckSpec } from '../types';
 import {
+  APPLICATION_PROVIDER,
   addComponent,
+  carryComponent,
   changeComponent,
+  componentChoices,
   componentRows,
   insertComponentSlide,
   namedElsewhere,
   propsExamples,
   propsText,
   readPropsText,
+  registeredComponentRows,
   removalRefusal,
   removeComponent,
   renameComponent,
   typeComponentCode,
   type ComponentChange,
+  type PropsExample,
 } from './componentList';
 
 /** What a code editor is given: the *Specification* tab's, asked for TSX. */
@@ -157,6 +173,121 @@ const ComponentPreview = ({
   );
 };
 
+/**
+ * What keeps a registered component's failure its own: one that throws while
+ * drawing is replaced by a notice saying so, and the panel around it stays.
+ * Keyed by the component it draws, so choosing another starts afresh.
+ */
+class RegisteredPreviewBoundary extends ReactComponent<
+  { name: string; provider: string; children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: unknown): { error: Error } {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  render(): ReactNode {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    return (
+      <Notice tone="danger" data-deck-component-preview-failed={this.props.name}>
+        <Box display="grid" gap={1}>
+          <Text sx={{ fontSize: 1, fontWeight: 'semibold' }}>
+            {this.props.name} could not be drawn: {this.props.provider} is who provides it.
+          </Text>
+          <Text sx={{ fontFamily: 'mono', fontSize: 0, wordBreak: 'break-word' }}>{error.message || error.name}</Text>
+        </Box>
+      </Notice>
+    );
+  }
+}
+
+/** A registered component drawn as a slide draws it: in the page, on the deck's own surface. */
+const RegisteredPreview = ({
+  spec,
+  definition,
+  narrow,
+}: {
+  spec: DeckSpec;
+  definition: DeckComponentDefinition;
+  narrow: boolean;
+}): JSX.Element => {
+  const { theme } = useDeckLook(spec);
+  const { Component } = definition;
+  const surface: CSSProperties = {
+    ...(cssVariables(theme) as unknown as CSSProperties),
+    background: 'var(--dla-deck-background)',
+    color: 'var(--dla-deck-foreground)',
+    fontFamily: 'var(--dla-deck-font)',
+    fontSize: 'var(--dla-deck-body-size)',
+    borderRadius: 6,
+    padding: narrow ? 12 : 24,
+    minHeight: narrow ? 160 : 240,
+    overflow: 'auto',
+  };
+  return (
+    <RegisteredPreviewBoundary key={definition.name} name={definition.name} provider={definition.provider ?? APPLICATION_PROVIDER}>
+      <div style={surface} data-deck-component-preview={definition.name}>
+        <Component {...(definition.props ?? {})} />
+      </div>
+    </RegisteredPreviewBoundary>
+  );
+};
+
+/** The examples of the props a component is given, each as the lines a slide writes. */
+const PropsExamples = ({
+  examples,
+  onShow,
+  onUse,
+}: {
+  examples: PropsExample[];
+  /** Show the slide an example is from (0-based). */
+  onShow?: (slide: number) => void;
+  /** Preview with a slide's props; offered where this answers a function for the example. */
+  onUse?: (example: PropsExample) => (() => void) | undefined;
+}): JSX.Element => (
+  <Box display="grid" gap={2} data-deck-component-props-examples="">
+    {examples.length === 0 ? (
+      <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
+        No example yet: the component has no example props, and no slide gives it any. Write some under Preview,
+        or name the component on a slide.
+      </Text>
+    ) : (
+      examples.map((example, at) => {
+        const isExample = example.slide === undefined;
+        const use = isExample ? undefined : onUse?.(example);
+        return (
+          <Card key={at} border shadow="none" p={2} gap={2} data-deck-component-props-example={isExample ? 'example' : example.slide}>
+            <Box display="flex" alignItems="center" justifyContent="space-between" gap={2} sx={{ flexWrap: 'wrap' }}>
+              <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>{example.label}</Text>
+              <Box display="flex" gap={1}>
+                {!isExample && onShow && (
+                  <Button size="small" variant="invisible" onClick={() => onShow(example.slide as number)}>
+                    Show the slide
+                  </Button>
+                )}
+                {use && (
+                  <Button size="small" onClick={use} data-deck-component-props-use="">
+                    Preview with these
+                  </Button>
+                )}
+              </Box>
+            </Box>
+            <Box
+              as="pre"
+              sx={{ m: 0, p: 2, fontFamily: 'mono', fontSize: 0, bg: 'canvas.inset', borderRadius: 2, overflowX: 'auto', whiteSpace: 'pre' }}
+            >
+              {example.written}
+            </Box>
+          </Card>
+        );
+      })
+    )}
+  </Box>
+);
+
 export const DeckComponentsPanel = ({
   spec,
   onChange,
@@ -168,11 +299,22 @@ export const DeckComponentsPanel = ({
   const readOnly = !onChange;
   const rows = componentRows(spec);
   const elsewhere = namedElsewhere(spec);
+  // What the application registered, again when a plugin registers or withdraws one.
+  const definitions = useSyncExternalStore(subscribeDeckComponents, deckComponentDefinitions, deckComponentDefinitions);
+  const registeredRows = registeredComponentRows(spec, definitions);
   const [selected, setSelected] = useState<string | undefined>(rows[0]?.name);
   const [tab, setTab] = useState<'code' | 'preview' | 'props'>('code');
   const [problem, setProblem] = useState<string | undefined>();
-  const current = (selected && findDeckComponent(spec, selected)) || findDeckComponent(spec, rows[0]?.name ?? '');
+  // A registered component selected, when the deck carries none of that name.
+  const registered =
+    selected && !findDeckComponent(spec, selected) && registeredRows.some(row => row.name === selected)
+      ? deckComponentDefinition(selected)
+      : undefined;
+  const current = registered
+    ? undefined
+    : (selected && findDeckComponent(spec, selected)) || findDeckComponent(spec, rows[0]?.name ?? '');
   const currentName = current?.name;
+  const [registeredTab, setRegisteredTab] = useState<'preview' | 'props'>('preview');
 
   // The name and the example props as typed: kept here until they read as what they are.
   const [nameText, setNameText] = useState(currentName ?? '');
@@ -260,6 +402,35 @@ export const DeckComponentsPanel = ({
             Add a component
           </Button>
         )}
+        {registeredRows.length > 0 && (
+          <FormControl>
+            <FormControl.Label>Registered components</FormControl.Label>
+            <Select
+              block
+              value={registered?.name ?? ''}
+              onChange={event => {
+                setProblem(undefined);
+                setSelected(event.target.value || rows[0]?.name);
+              }}
+              data-deck-components-registered=""
+            >
+              <Select.Option value="">Choose one…</Select.Option>
+              {componentChoices([], definitions.filter(definition => registeredRows.some(row => row.name === definition.name))).map(group => (
+                <Select.OptGroup key={group.label} label={group.label}>
+                  {group.names.map(name => (
+                    <Select.Option key={name} value={name}>
+                      {name}
+                    </Select.Option>
+                  ))}
+                </Select.OptGroup>
+              ))}
+            </Select>
+            <FormControl.Caption>
+              Drawn by this application and its plugins, where the deck is opened with them. A slide names one as it
+              names a component of the deck.
+            </FormControl.Caption>
+          </FormControl>
+        )}
         {elsewhere.length > 0 && (
           <Notice tone="attention" data-deck-components-elsewhere="">
             <Box display="grid" gap={2}>
@@ -268,7 +439,7 @@ export const DeckComponentsPanel = ({
                 <Box key={each.name} display="flex" alignItems="center" gap={2} sx={{ flexWrap: 'wrap' }}>
                   <Text sx={{ fontFamily: 'mono', fontSize: 1 }}>{each.name}</Text>
                   <Label variant={each.registered ? 'secondary' : 'danger'}>
-                    {each.registered ? 'this application’s' : 'nobody’s'}
+                    {each.registered ? (each.provider ? `provided by ${each.provider}` : 'this application’s') : 'nobody’s'}
                   </Label>
                   <Text sx={{ fontSize: 0, color: 'fg.muted' }}>{slidesWord(each.slides)}</Text>
                   {!readOnly && !each.registered && (
@@ -281,10 +452,21 @@ export const DeckComponentsPanel = ({
                       Write it
                     </Button>
                   )}
+                  {!readOnly && each.carriable && (
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      onClick={() => apply(carryComponent(spec, each.name))}
+                      data-deck-component-carry={each.name}
+                    >
+                      Carry in the deck
+                    </Button>
+                  )}
                 </Box>
               ))}
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
-                A component of this application is drawn here only: an exported deck names it and does not carry it.
+                A component of this application or of one of its plugins is drawn here only: an exported deck names it
+                and does not carry it.
               </Text>
             </Box>
           </Notice>
@@ -379,51 +561,18 @@ export const DeckComponentsPanel = ({
               readOnly={readOnly}
             />
           ) : tab === 'props' ? (
-            <Box display="grid" gap={2} data-deck-component-props-examples="">
-              {propsExamples(spec, currentName, value => stringifyYaml(value)).length === 0 ? (
-                <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                  No example yet: the component has no example props, and no slide gives it any. Write some under
-                  Preview, or name the component on a slide.
-                </Text>
-              ) : (
-                propsExamples(spec, currentName, value => stringifyYaml(value)).map((example, at) => {
-                  const isExample = example.slide === undefined;
-                  const same = JSON.stringify(example.props) === JSON.stringify(current.props ?? {});
-                  return (
-                    <Card key={at} border shadow="none" p={2} gap={2} data-deck-component-props-example={isExample ? 'example' : example.slide}>
-                      <Box display="flex" alignItems="center" justifyContent="space-between" gap={2} sx={{ flexWrap: 'wrap' }}>
-                        <Text sx={{ fontWeight: 'semibold', fontSize: 1 }}>{example.label}</Text>
-                        <Box display="flex" gap={1}>
-                          {!isExample && onInserted && (
-                            <Button size="small" variant="invisible" onClick={() => onInserted(example.slide as number)}>
-                              Show the slide
-                            </Button>
-                          )}
-                          {!isExample && !readOnly && !same && (
-                            <Button
-                              size="small"
-                              onClick={() => {
-                                apply(changeComponent(spec, currentName, { props: example.props }));
-                                setTab('preview');
-                              }}
-                              data-deck-component-props-use=""
-                            >
-                              Preview with these
-                            </Button>
-                          )}
-                        </Box>
-                      </Box>
-                      <Box
-                        as="pre"
-                        sx={{ m: 0, p: 2, fontFamily: 'mono', fontSize: 0, bg: 'canvas.inset', borderRadius: 2, overflowX: 'auto', whiteSpace: 'pre' }}
-                      >
-                        {example.written}
-                      </Box>
-                    </Card>
-                  );
-                })
-              )}
-            </Box>
+            <PropsExamples
+              examples={propsExamples(spec, currentName, value => stringifyYaml(value))}
+              onShow={onInserted}
+              onUse={example =>
+                readOnly || JSON.stringify(example.props) === JSON.stringify(current.props ?? {})
+                  ? undefined
+                  : () => {
+                      apply(changeComponent(spec, currentName, { props: example.props }));
+                      setTab('preview');
+                    }
+              }
+            />
           ) : (
             <Box display="grid" gap={2}>
               <ComponentPreview spec={spec} name={currentName} code={current.code} props={current.props} narrow={narrow} />
@@ -454,6 +603,62 @@ export const DeckComponentsPanel = ({
                 )}
               </FormControl>
             </Box>
+          )}
+        </Box>
+      ) : registered ? (
+        <Box display="grid" gap={2} minWidth={0} data-deck-component-registered={registered.name}>
+          <Box display="flex" alignItems="center" gap={2} sx={{ flexWrap: 'wrap' }}>
+            <CodeIcon size={16} />
+            <Text sx={{ fontFamily: 'mono', fontSize: 1, fontWeight: 'semibold' }}>{registered.name}</Text>
+            <Label variant="secondary" data-deck-component-provider="">
+              {registered.provider ? `provided by ${registered.provider}` : APPLICATION_PROVIDER}
+            </Label>
+          </Box>
+          {registered.description ? <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{registered.description}</Text> : null}
+          {!readOnly && (
+            <Box display="flex" gap={2} sx={{ flexWrap: 'wrap' }}>
+              <Button
+                size="small"
+                leadingVisual={PlusIcon}
+                onClick={() => apply(insertComponentSlide(spec, registered.name, slide))}
+                data-deck-component-insert=""
+              >
+                Insert on a slide
+              </Button>
+              {registered.code ? (
+                <Button
+                  size="small"
+                  leadingVisual={DownloadIcon}
+                  onClick={() => apply(carryComponent(spec, registered.name))}
+                  data-deck-component-carry={registered.name}
+                >
+                  Carry in the deck
+                </Button>
+              ) : null}
+            </Box>
+          )}
+          <Text sx={{ fontSize: 0, color: 'fg.muted' }} data-deck-component-travels="">
+            {registered.code
+              ? 'Drawn here by its provider. An exported deck names it and does not carry it, until it is carried in the deck: its code then travels with the deck.'
+              : `Drawn here by ${registered.provider ?? 'this application'}, in the page. An exported deck names it and does not carry it: it is drawn where ${registered.provider ?? 'this application'} is.`}
+          </Text>
+          {problem !== undefined && (
+            <Flash variant="danger" data-deck-component-problem="">
+              {problem}
+            </Flash>
+          )}
+          <SegmentedControl aria-label="Registered component pane" size="small">
+            <SegmentedControl.Button selected={registeredTab === 'preview'} onClick={() => setRegisteredTab('preview')}>
+              Preview
+            </SegmentedControl.Button>
+            <SegmentedControl.Button selected={registeredTab === 'props'} onClick={() => setRegisteredTab('props')}>
+              Props
+            </SegmentedControl.Button>
+          </SegmentedControl>
+          {registeredTab === 'preview' ? (
+            <RegisteredPreview spec={spec} definition={registered} narrow={narrow} />
+          ) : (
+            <PropsExamples examples={propsExamples(spec, registered.name, value => stringifyYaml(value))} onShow={onInserted} />
           )}
         </Box>
       ) : (

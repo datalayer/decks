@@ -5,8 +5,11 @@
  */
 
 /**
- * The Decks shell: the reactor shell plugin, the decks plugin, and the two
+ * The Decks shell: the reactor shell plugin, the decks extension (the decks
+ * plugin and the toolbar of the open deck, a plugin of its own), and the two
  * plugins every Reactor host is better with — the manager and the palette.
+ * The design SVG plugin adds the Datalayer illustrations to the components a
+ * slide may name.
  *
  * The layout is three slots: `header` for the shell's view selector and, at
  * its right edge, the appearance menu — color mode, theme, description and
@@ -63,8 +66,10 @@ import {
   resolvePrintEntry,
   resolveSlide,
 } from '@datalayer/decks';
+import { DecksDesignSvgPlugin } from '@datalayer/decks/plugin/design-svg';
 import {
   AppSidebarToggle,
+  DecksExtension,
   DecksPlugin,
   closeDeck,
   configureDeckControls,
@@ -239,7 +244,14 @@ function createReactor(config: DecksHostConfig) {
     // selector stays out of the header until an extension contributes a
     // second view, and the cycle command wraps among the views there are.
     configurePlugin(ShellPlugin, { defaultView: 'decks', allowNone: false }),
+    // The decks and the toolbar of the open deck: two plugins, delivered as
+    // one extension, each switched off on its own in the plugins manager.
+    DecksExtension,
     configurePlugin(DecksPlugin, { backendUrl: BACKEND_URL }),
+    // The Datalayer design illustrations as components a slide may name:
+    // an entry of the decks package, fetched when a deck first opens, offered
+    // by the Edit slide panel.
+    DecksDesignSvgPlugin,
     // The service, in order: what the server was started with, what the app
     // was built with, else core's own address for it.
     configurePlugin(DecksAiAgentsPlugin, {

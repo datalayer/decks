@@ -16,28 +16,9 @@ import type { JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DECK_SHOW_ON_PARAM, showOnKeysOf, specShownOn } from './showOn';
 import { createPortal } from 'react-dom';
-import { ActionList, ActionMenu, Button, ButtonGroup, Flash, Heading, IconButton, Text } from '@primer/react';
+import { Button, Flash, Heading, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import {
-  ColumnsIcon,
-  CopyIcon,
-  DashIcon,
-  NoteIcon,
-  PaintbrushIcon,
-  FileCodeIcon,
-  GearIcon,
-  ProjectTemplateIcon,
-  PauseIcon,
-  PlayIcon,
-  PlusIcon,
-  ScreenFullIcon,
-  ScreenNormalIcon,
-  SidebarCollapseIcon,
-  SidebarExpandIcon,
-  SquareFillIcon,
-  TriangleDownIcon,
-  VideoIcon,
-} from '@primer/octicons-react';
+import { ScreenNormalIcon } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
 import { DeckIcon } from './DeckIcon';
@@ -73,7 +54,6 @@ import {
 } from './DeckPanels';
 import { DeckSettingsPanel } from './DeckSettingsPanel';
 import {
-  NEW_SLIDE_LAYOUTS,
   addSlideAfter,
   duplicateSlideAt,
   layoutAfter,
@@ -81,7 +61,6 @@ import {
   removeSlideAt,
   type SlidesChange,
 } from './slideOps';
-import { SLIDE_LAYOUT_LABELS } from './slideLayouts';
 import { DrawControl, DrawingOverlay, useDeckDrawing } from './DeckDrawing';
 import { DeckThumbnails, VIGNETTE_WIDTH, useThumbnails, type ThumbnailsEdit } from './DeckThumbnails';
 import { inDeckChrome } from './deckChrome';
@@ -93,7 +72,7 @@ import {
   type PresentMenuPosition,
 } from './PresentMenu';
 import { stashDeckForPrint } from './printStash';
-import { DeckTransfer } from './DeckTransfer';
+import { DECK_TOOLBAR_ITEMS, publishDeckToolbar, type DeckToolbarContext, type DeckToolbarItem } from './toolbar';
 import { applyTemplate } from './templates';
 import type { DeckComponentOrder } from './deckComponents/scope';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
@@ -372,6 +351,15 @@ export type DeckViewProps = {
    * such as whether its changes are saved (the decks plugin's Save).
    */
   status?: ReactNode;
+  /**
+   * The toolbar's items, drawn in this order, each where its `shown` says so
+   * for the deck on screen (`controls` still says which of the engine's own
+   * are shown). The engine's own when absent (`DECK_TOOLBAR_ITEMS`). A
+   * Reactor host gives what its plugins contributed to the
+   * `datalayer.decks.toolbar` point, which is what the decks plugin's view
+   * does.
+   */
+  toolbar?: readonly DeckToolbarItem[];
 };
 
 /**
@@ -544,6 +532,7 @@ export const DeckView = ({
   componentOrder,
   wholeSpec,
   inspect = false,
+  toolbar = DECK_TOOLBAR_ITEMS,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -896,59 +885,68 @@ export const DeckView = ({
     return () => deckElement.removeEventListener('contextmenu', onContextMenu);
   }, [deckElement, full]);
   const closeMenu = useCallback(() => setMenu(undefined), []);
-  // The overlay's actions: the toolbar's, as the host allows them, in its order.
   const openPanel = (name: DeckPanel) => {
     // Opened from the overlay: no button to give the focus back to.
     opener.current = null;
     setPanel(name);
   };
+  // What every item of the toolbar is handed: the deck on screen, and what a button may do with it.
+  const toolbarContext: DeckToolbarContext = {
+    spec,
+    deckKey,
+    index,
+    owner,
+    shows,
+    offers,
+    changeSpec: onSpecChange,
+    presenting: full,
+    togglePresent: toggleFullscreen,
+    thumbnails: { id: thumbnailsId, open: thumbnailsOpen, toggle: () => setThumbnailsOpen(!thumbnailsOpen) },
+    notes: { shown: notesShown, toggle: () => setNotesShown(shown => !shown) },
+    playback: {
+      available: Boolean(narrator),
+      playing,
+      paused,
+      play: onPlay,
+      pause: playback.pause,
+      resume: playback.resume,
+      stop: playback.stop,
+    },
+    video: {
+      available: Boolean(narrator?.synthesize),
+      label: publisher?.label ?? 'Video',
+      making,
+      start: onVideo,
+    },
+    drawing,
+    panel: { open: panel, idOf: name => deckPanelId(panelBase, name), toggle: togglePanel, show: openPanel },
+    editLabel,
+    slides: {
+      currentLayout,
+      last: lastSlide,
+      addAfter: type => changeSlides(addSlideAfter(spec, index, type)),
+      removeCurrent,
+    },
+    transfer: {
+      onPdf: printPath ? onPdf : undefined,
+      deck: () => api.current,
+      onImport: onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined,
+      onProblem: setTransferProblem,
+      wholeSpec,
+    },
+    copy: onCopy,
+  };
+  // The items offered for this deck, in the order they were given.
+  const toolbarItems = toolbar.filter(item => item.shown?.(toolbarContext) ?? true);
+  // The deck on screen, for what drives its toolbar without a click (a command, an agent).
+  const toolbarNow = useRef(toolbarContext);
+  toolbarNow.current = toolbarContext;
+  useEffect(() => publishDeckToolbar(() => toolbarNow.current), []);
+  // The overlay's actions: what each item of the toolbar puts there, in the toolbar's order.
   const menuItems: PresentMenuItem[] = [
-    ...(shows('thumbnails')
-      ? [{ id: 'thumbnails', group: 'deck', label: thumbnailsOpen ? 'Hide thumbnails' : 'Thumbnails', icon: thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon, active: thumbnailsOpen, onSelect: () => setThumbnailsOpen(!thumbnailsOpen) }]
-      : []),
-    ...(shows('notes')
-      ? [{ id: 'notes', group: 'deck', label: notesShown ? 'Hide notes' : 'Notes', icon: NoteIcon, active: notesShown, onSelect: () => setNotesShown(shown => !shown) }]
-      : []),
-    ...(shows('play') && narrator
-      ? playing || paused
-        ? [
-            { id: 'play', group: 'deck', label: paused ? 'Resume' : 'Pause', icon: paused ? PlayIcon : PauseIcon, onSelect: paused ? playback.resume : playback.pause },
-            { id: 'stop', group: 'deck', label: 'Stop', icon: SquareFillIcon, onSelect: playback.stop },
-          ]
-        : [{ id: 'play', group: 'deck', label: 'Play', icon: PlayIcon, disabled: making, onSelect: onPlay }]
-      : []),
-    ...(shows('video') && narrator?.synthesize
-      ? [{ id: 'video', group: 'deck', label: publisher?.label ?? 'Video', icon: VideoIcon, disabled: making || playing || paused, onSelect: onVideo }]
-      : []),
-    ...(offers('appearance')
-      ? [{ id: 'appearance', group: 'panels', label: 'Appearance', icon: PaintbrushIcon, active: panel === 'appearance', onSelect: () => openPanel('appearance') }]
-      : []),
-    ...(offers('deck')
-      ? [{ id: 'deck', group: 'panels', label: 'Deck', icon: GearIcon, active: panel === 'deck', onSelect: () => openPanel('deck') }]
-      : []),
-    ...(offers('template')
-      ? [{ id: 'template', group: 'panels', label: 'Template', icon: ProjectTemplateIcon, active: panel === 'template', onSelect: () => openPanel('template') }]
-      : []),
-    ...(offers('layout')
-      ? [{ id: 'layout', group: 'panels', label: 'Layout', icon: ColumnsIcon, active: panel === 'layout', onSelect: () => openPanel('layout') }]
-      : []),
-    ...(offers('edit')
-      ? [{ id: 'edit', group: 'panels', label: editLabel, icon: FileCodeIcon, active: panel === 'slide', onSelect: () => openPanel('slide') }]
-      : []),
+    ...toolbarItems.flatMap(item => item.menu?.(toolbarContext) ?? []),
     { id: 'exit', group: 'exit', label: 'Exit fullscreen', icon: ScreenNormalIcon, onSelect: toggleFullscreen },
   ];
-
-  const panelButton = (name: DeckPanel, label: string, icon: typeof NoteIcon) => (
-    <Button
-      title={label}
-      leadingVisual={icon}
-      aria-expanded={panel === name}
-      aria-controls={panel === name ? deckPanelId(panelBase, name) : undefined}
-      onClick={event => togglePanel(name, event.currentTarget)}
-    >
-      {label}
-    </Button>
-  );
 
   // The open panel: beside the deck in the page, over its right edge when
   // presenting — fullscreen shows the deck alone.
@@ -1151,147 +1149,9 @@ export const DeckView = ({
               : {}),
           }}
         >
-          {shows('thumbnails') && (
-            <Button
-              title="Thumbnails"
-              leadingVisual={thumbnailsOpen ? SidebarCollapseIcon : SidebarExpandIcon}
-              aria-expanded={thumbnailsOpen}
-              aria-controls={thumbnailsOpen ? thumbnailsId : undefined}
-              onClick={() => setThumbnailsOpen(!thumbnailsOpen)}
-            >
-              Thumbnails
-            </Button>
-          )}
-          {shows('notes') && (
-            <Button
-              title={notesShown ? 'Hide notes' : 'Notes'}
-              leadingVisual={NoteIcon}
-              aria-pressed={notesShown}
-              onClick={() => setNotesShown(shown => !shown)}
-            >
-              {notesShown ? 'Hide notes' : 'Notes'}
-            </Button>
-          )}
-          {/* Export and Import: the deck as a file (YAML, JSON, PDF, PowerPoint, PNG), and back. */}
-          <DeckTransfer
-            spec={spec}
-            deckId={deckKey}
-            index={index}
-            exports={shows('export')}
-            imports={shows('import')}
-            onPdf={printPath ? onPdf : undefined}
-            deck={() => api.current}
-            onImport={onSpecChange ? (next, at) => changeSlides({ spec: next, index: at }) : undefined}
-            onProblem={setTransferProblem}
-            wholeSpec={wholeSpec}
-          />
-          {shows('play') &&
-            narrator &&
-            (playing || paused ? (
-              <>
-                <Button
-                  title={paused ? 'Resume' : 'Pause'}
-                  leadingVisual={paused ? PlayIcon : PauseIcon}
-                  onClick={paused ? playback.resume : playback.pause}
-                >
-                  {paused ? 'Resume' : 'Pause'}
-                </Button>
-                <Button title="Stop" leadingVisual={SquareFillIcon} onClick={playback.stop}>
-                  Stop
-                </Button>
-              </>
-            ) : (
-              <Button title="Play" leadingVisual={PlayIcon} onClick={onPlay} disabled={making}>
-                Play
-              </Button>
-            ))}
-          {shows('video') && narrator?.synthesize && (
-            <Button
-              title={publisher?.label ?? 'Video'}
-              leadingVisual={VideoIcon}
-              onClick={onVideo}
-              disabled={making || playing || paused}
-            >
-              {publisher?.label ?? 'Video'}
-            </Button>
-          )}
-          {(shows('present') || full) && (
-            <Button
-              title={full ? 'Exit' : 'Present'}
-              leadingVisual={full ? ScreenNormalIcon : ScreenFullIcon}
-              onClick={toggleFullscreen}
-            >
-              {full ? 'Exit' : 'Present'}
-            </Button>
-          )}
-          {shows('draw') && <DrawControl drawing={drawing} index={index} />}
-          {offers('appearance') && panelButton('appearance', 'Appearance', PaintbrushIcon)}
-          {offers('deck') && panelButton('deck', 'Deck', GearIcon)}
-          {offers('template') && panelButton('template', 'Template', ProjectTemplateIcon)}
-          {offers('slides') && currentLayout && (
-            <>
-              {/* A split button: the plus adds a slide in the current one's
-                  layout, the triangle lists the layouts to choose from. */}
-              <ButtonGroup data-deck-add-slide="">
-                <IconButton
-                  icon={PlusIcon}
-                  aria-label="Add slide"
-                  description={`Add a ${SLIDE_LAYOUT_LABELS[currentLayout]} slide after slide ${index + 1}`}
-                  onClick={() => changeSlides(addSlideAfter(spec, index))}
-                  data-deck-add-slide-same=""
-                />
-                <ActionMenu>
-                  <ActionMenu.Anchor>
-                    <IconButton
-                      icon={TriangleDownIcon}
-                      aria-label="Add slide in a layout"
-                      data-deck-add-slide-layouts=""
-                    />
-                  </ActionMenu.Anchor>
-                  <ActionMenu.Overlay width="small">
-                    <ActionList data-deck-add-slide-menu="">
-                      <ActionList.Group>
-                        <ActionList.GroupHeading>{`New slide after slide ${index + 1}`}</ActionList.GroupHeading>
-                        {NEW_SLIDE_LAYOUTS.map(({ type, label }) => (
-                          <ActionList.Item
-                            key={type}
-                            data-deck-add-slide-layout={type}
-                            onSelect={() => changeSlides(addSlideAfter(spec, index, type))}
-                          >
-                            {label}
-                          </ActionList.Item>
-                        ))}
-                      </ActionList.Group>
-                    </ActionList>
-                  </ActionMenu.Overlay>
-                </ActionMenu>
-              </ButtonGroup>
-              <IconButton
-                icon={DashIcon}
-                aria-label="Remove slide"
-                description={lastSlide ? 'A deck keeps at least one slide' : `Remove slide ${index + 1}`}
-                aria-disabled={lastSlide || undefined}
-                inactive={lastSlide}
-                onClick={removeCurrent}
-                data-deck-remove-slide=""
-              />
-            </>
-          )}
-          {/* A read-only deck the reader may start one from: the way to edit it, where its editing would be. */}
-          {!owner && onCopy && (
-            <Button
-              title="Make a copy to edit"
-              variant="primary"
-              leadingVisual={CopyIcon}
-              onClick={onCopy}
-              data-deck-make-copy=""
-            >
-              Make a copy
-            </Button>
-          )}
-          {/* The current slide's own panels, last of the controls. */}
-          {offers('layout') && panelButton('layout', 'Layout', ColumnsIcon)}
-          {offers('edit') && panelButton('slide', editLabel, FileCodeIcon)}
+          {toolbarItems.map(item => (
+            <item.Component key={item.id} toolbar={toolbarContext} />
+          ))}
         </Box>
       </Box>
       {transferProblem && (

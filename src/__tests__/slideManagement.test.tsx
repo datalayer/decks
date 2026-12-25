@@ -532,8 +532,9 @@ describe('the Edit slide button', () => {
   it('has an icon of its own, not the drawing pencil', async () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');
-    const view = readFileSync(join(__dirname, '..', 'DeckView.tsx'), 'utf8');
-    expect(view).not.toContain('PencilIcon');
-    expect(view).toContain("panelButton('slide', editLabel, FileCodeIcon)");
+    // The toolbar's items: where the deck's buttons are.
+    const items = readFileSync(join(__dirname, '..', 'toolbar', 'items.tsx'), 'utf8');
+    expect(items).not.toContain('PencilIcon');
+    expect(items).toContain("panelItem('edit', 'slide', FileCodeIcon, toolbar => toolbar.editLabel)");
   });
 });

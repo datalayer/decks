@@ -6,6 +6,28 @@
 
 # Changelog
 
+## 1.0.40
+
+### Added
+
+- The deck's toolbar is a plugin. Every button above an open deck is a `DeckToolbarItem` (`DECK_TOOLBAR_ITEMS`: an id, a component handed the deck on screen as a `DeckToolbarContext`, `shown`, and its entries in the presenting overlay), and `DeckView` draws the `toolbar` it is given, the engine's own when absent. In a Reactor host the buttons are the contributions of `DecksToolbarPlugin` (`@datalayer/decks-toolbar`) to the decks plugin's new `DeckToolbar` point (`datalayer.decks.toolbar`), ten apart in order (`DECK_TOOLBAR_ORDER`), so another plugin places a button of its own among them; the decks view draws what is contributed. The toolbar looks and works as it did.
+- `DecksExtension` delivers the decks plugin and the toolbar plugin together; each is still switched off on its own.
+- The toolbar's buttons as commands, registered by the toolbar plugin (`DECKS_TOOLBAR_COMMANDS`): `decks.toolbar.thumbnails`, `.notes`, `.play`, `.stop`, `.draw`, `.panel`, `.addSlide`, `.removeSlide`, each on the deck on screen (`deckToolbarOnScreen`) and answering `{ ok, error? }`.
+- A component registry other plugins contribute to: the `DeckComponents` point (`datalayer.decks.components`) takes a `DeckComponentDefinition` (name, the React component, a description, example props, more `examples`, a `propsSchema`, a `provider`, and the `code` a deck may carry). The engine's registry holds the same (`registerDeckComponentDefinitions`, `deckComponentDefinition`, `deckComponentDefinitions`); `registerDeckComponents` is unchanged.
+- *Edit slide* lists registered components: the component dropdowns group the deck's own (*This deck*) and the registered ones under who provides them, and the *Components* tab has *Registered components*, each with who provides it, a preview, its props examples, *Insert on a slide* and, for one that gives code, *Carry in the deck*, which makes it a component of the deck. A registered component a deck names is otherwise drawn where its provider is, and an export names it without carrying it: the tab says so, by the provider's name.
+- `@datalayer/decks/plugin/design-svg`, a new entry of this package: `DecksDesignSvgPlugin` (`@datalayer/decks-design-svg`), the Datalayer design illustrations as deck components, one per SVG of `@datalayer/design` under its own name (`SvgDeckArtifact`, `SvgAgentsHero`…), with `width`, `height`, `maxWidth` and `colors` props. A lazy plugin: the entry imports no illustration, and the module that does is fetched when a deck first opens (`@datalayer/decks/plugin/design-svg/eager` has the plugin that loads at startup). The decks interface lists it, and the decks work without it.
+- A registered component that throws in the *Components* tab's preview is replaced by a notice naming it and who provides it; the panel stays.
+- `useDeckToolbarItems` and `useContributedDeckComponents`, for a host that draws `DeckView` or `DeckEditor` itself inside a Reactor platform; `DeckEditor` takes `toolbar`.
+
+### Changed
+
+- A deck is kept in a `.deck` file, its content still YAML: the store writes and reads `<collection>/<slug>.deck` (and its backups, `.backups/…/<UTC time>.deck`), and nothing else. A `.yaml` file in the store is no longer read or listed; `server` says how many there are.
+- `datalayer decks repair` renames every `.yaml` and `.yml` deck of a folder `.deck`, its backups too, without changing a byte; a `.deck` file already there is never overwritten (the same bytes: the `.yaml` is removed; anything else: the repair stops there). A JSON deck is converted to a `.deck` file. Running it again changes nothing.
+- *Export* downloads `<deck id>.deck` (was `<deck id>.deck.yaml`), and `from-pptx` writes `<name>.deck`. *Import* offers `.deck` files and still reads a file by what it holds, YAML or JSON, whatever its name.
+- `datalayer decks new` writes a file when the name ends in `.deck`, and refuses a name ending in `.yaml`, `.yml` or `.json`.
+- A Reactor host lists `DecksToolbarPlugin` beside `DecksPlugin`, or `DecksExtension` in place of it: the decks view draws the toolbar contributed to `DeckToolbar` and no longer one of its own, so a host that lists the decks plugin alone shows an open deck with no button. `DeckView` and `DeckEditor` used on their own are unchanged.
+- A registered component's name is checked when it is registered: a capital letter, then letters, digits and underscores.
+
 ## 1.0.39
 
 ### Added

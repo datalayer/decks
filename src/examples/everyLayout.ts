@@ -415,7 +415,7 @@ export const everyLayout: DeckSpec = {
         { title: 'Print', status: 'Available', detail: 'The same frame, paginated.' },
         { title: 'Catalog', status: 'Available', detail: 'Decks a host lists and opens.' },
         { title: 'Plugin', status: 'Available', detail: 'Decks inside a Reactor shell.' },
-        { title: 'CLI', status: 'Available', detail: '`datalayer decks server deck.yaml`.' },
+        { title: 'CLI', status: 'Available', detail: '`datalayer decks server talk.deck`.' },
       ],
       channels: ['Browser', 'CLI', 'Reactor shell'],
     },

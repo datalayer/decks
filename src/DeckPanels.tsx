@@ -21,7 +21,7 @@
  */
 
 import type { ComponentType, JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, Flash, FormControl, IconButton, Radio, RadioGroup, SegmentedControl, Select, Text, TextInput, Textarea } from '@primer/react';
 import { Box, Card, ViewTabs, type ViewTab } from '@datalayer/primer-addons';
 import { CodeIcon, FileCodeIcon, GrabberIcon, PinIcon, PinSlashIcon, PlusIcon, TrashIcon, TypographyIcon, XIcon } from '@primer/octicons-react';
@@ -29,6 +29,8 @@ import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { YAML_SPEC_TEXT, deckSpecToYaml, slideToYaml } from './specYaml';
 import { validateDeckText } from './editor/specText';
 import { DeckComponentsPanel, type ComponentCodeEditorProps } from './editor/DeckComponentsPanel';
+import { DECK_CHOICES, NAMED_CHOICE, componentChoices, type ComponentChoiceGroup } from './editor/componentList';
+import { deckComponentDefinitions, subscribeDeckComponents, type DeckComponentDefinition } from './registry/components';
 import { DeckComponentsLoading } from './DeckSpecToDraw';
 import { componentsNamedBy, mergeDeckComponents } from './deckComponents/spec';
 import {
@@ -720,8 +722,8 @@ export const deckFileStem = (id: string | undefined, spec: DeckSpec): string =>
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'deck';
 
-/** The file *Export* downloads the whole deck as: `<deck id>.deck.yaml`. */
-export const deckFileName = (id: string | undefined, spec: DeckSpec): string => `${deckFileStem(id, spec)}.deck.yaml`;
+/** The file *Export* downloads the whole deck as: `<deck id>.deck`, its content YAML. */
+export const deckFileName = (id: string | undefined, spec: DeckSpec): string => `${deckFileStem(id, spec)}.deck`;
 
 /** The file *Export* downloads one slide as: `<deck id>-slide-<n>.slide.yaml`, `n` 1-based. */
 export const slideFileName = (id: string | undefined, spec: DeckSpec, number: number): string =>
@@ -1396,6 +1398,40 @@ const BlockPropsField = ({
   );
 };
 
+/** What the application registered for every deck, again when a plugin registers or withdraws a component. */
+const useRegisteredDeckComponents = (): readonly DeckComponentDefinition[] =>
+  useSyncExternalStore(subscribeDeckComponents, deckComponentDefinitions, deckComponentDefinitions);
+
+/**
+ * The options of a component dropdown: the deck's own alone as a plain
+ * list, as it always was; with registered components, each group under who
+ * provides it.
+ */
+const ComponentOptions = ({ groups }: { groups: ComponentChoiceGroup[] }): JSX.Element =>
+  groups.every(group => group.label === DECK_CHOICES || group.label === NAMED_CHOICE) ? (
+    <>
+      {groups
+        .flatMap(group => group.names)
+        .map(name => (
+          <Select.Option key={name} value={name}>
+            {name}
+          </Select.Option>
+        ))}
+    </>
+  ) : (
+    <>
+      {groups.map(group => (
+        <Select.OptGroup key={group.label} label={group.label}>
+          {group.names.map(name => (
+            <Select.Option key={name} value={name}>
+              {name}
+            </Select.Option>
+          ))}
+        </Select.OptGroup>
+      ))}
+    </>
+  );
+
 /**
  * One block of a slide, edited: its kind, its texts, its points, the
  * component it draws with the props it gives it, and, for a stack, each block
@@ -1423,7 +1459,8 @@ const BlockField = ({
     }
   }
   const named = typeof block.component === 'string' ? block.component : '';
-  const choices = named && !components.includes(named) ? [named, ...components] : components;
+  const registered = useRegisteredDeckComponents();
+  const choices = componentChoices(components, registered, named);
   const held = Array.isArray(block.blocks) ? (block.blocks as unknown[]).filter(isBlock) : [];
   return (
     <Card border shadow="none" p={2} gap={2} data-slide-block={label}>
@@ -1452,16 +1489,12 @@ const BlockField = ({
             <FormControl.Label>Component</FormControl.Label>
             {choices.length > 0 ? (
               <Select block value={named} onChange={event => onChange({ ...block, component: event.target.value })} data-block-field="component">
-                {choices.map(name => (
-                  <Select.Option key={name} value={name}>
-                    {name}
-                  </Select.Option>
-                ))}
+                <ComponentOptions groups={choices} />
               </Select>
             ) : (
               <TextInput block value={named} onChange={event => onChange({ ...block, component: event.target.value })} data-block-field="component" />
             )}
-            <FormControl.Caption>Its code and preview are on the Components tab.</FormControl.Caption>
+            <FormControl.Caption>Its preview, and its code when the deck carries it, are on the Components tab.</FormControl.Caption>
           </FormControl>
           <BlockPropsField
             props={block.props as Record<string, unknown> | undefined}
@@ -1615,6 +1648,7 @@ const SlideFields = ({
   const [switched, setSwitched] = useState<{ from: SlideSpec; slide: SlideSpec; lost: string }>();
   const held = slide as unknown as Record<string, unknown>;
   const required = new Set(REQUIRED[slide.type] ?? []);
+  const registered = useRegisteredDeckComponents();
   return (
     <>
       {/* The slide's layout, the current one chosen: another one shows on the slide at once. */}
@@ -1661,20 +1695,16 @@ const SlideFields = ({
         const value = typeof held[key] === 'string' ? (held[key] as string) : '';
         const change = (text: string) => onChange(withField(slide, key, text, required.has(key)));
         // The component a slide names is chosen among the deck's own, as a block's is.
-        if (COMPONENT_NAME_FIELDS.has(key) && components.length > 0) {
-          const choices = value && !components.includes(value) ? [value, ...components] : components;
+        const choices = COMPONENT_NAME_FIELDS.has(key) ? componentChoices(components, registered, value) : [];
+        if (choices.length > 0) {
           return (
             <FormControl key={key} required={required.has(key)}>
               <FormControl.Label>{labelOf(key)}</FormControl.Label>
               <Select block value={value} onChange={event => change(event.target.value)} data-slide-field={key}>
                 {!required.has(key) && <Select.Option value="">None</Select.Option>}
-                {choices.map(name => (
-                  <Select.Option key={name} value={name}>
-                    {name}
-                  </Select.Option>
-                ))}
+                <ComponentOptions groups={choices} />
               </Select>
-              <FormControl.Caption>Its code and preview are on the Components tab.</FormControl.Caption>
+              <FormControl.Caption>Its preview, and its code when the deck carries it, are on the Components tab.</FormControl.Caption>
             </FormControl>
           );
         }

@@ -26,7 +26,7 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
         headers={"content-type": "application/yaml"},
     )
     assert created.status_code == 201
-    assert (tmp_path / "t" / "one.yaml").is_file()
+    assert (tmp_path / "t" / "one.deck").is_file()
     assert [d["id"] for d in client.get("/decks").json()] == ["t/one"]
     assert client.get("/plugins/frontend-extensions").json() == []
     assert [record["name"] for record in platform.list_plugins()] == ["decks"]

@@ -11,13 +11,13 @@ which package a feature ships in. On its own, ``decks`` runs the
 same group.
 
     datalayer decks server          # the API and the interface, one origin
-    datalayer decks server talk.yaml  # load and open one YAML deck
-    datalayer decks pdf talk.yaml    # the deck's print view saved as talk.pdf
-    datalayer decks collage talk.yaml  # every slide on one page: talk-collage.png and .pdf
-    datalayer decks pptx talk.yaml   # one picture a slide, with its notes: talk.pptx
-    datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.yaml
+    datalayer decks server talk.deck  # load and open one deck file
+    datalayer decks pdf talk.deck    # the deck's print view saved as talk.pdf
+    datalayer decks collage talk.deck  # every slide on one page: talk-collage.png and .pdf
+    datalayer decks pptx talk.deck   # one picture a slide, with its notes: talk.pptx
+    datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.deck
     datalayer decks ls             # what the store holds
-    datalayer decks repair         # JSON decks made YAML, every deck checked
+    datalayer decks repair         # .yaml and JSON decks made .deck files, every deck checked
     datalayer decks show <id>
     datalayer decks delete <id>
 """
@@ -43,7 +43,7 @@ import yaml
 from reactor import PluginManifest
 
 from .__version__ import __version__
-from .storage import DeckNotFound, DeckStore, InvalidDeckId, split_id
+from .storage import DECK_SUFFIX, EARLIER_SUFFIXES, DeckNotFound, DeckStore, InvalidDeckId, split_id
 
 if TYPE_CHECKING:
     from rich.console import Console
@@ -63,7 +63,7 @@ def _store(decks_dir: Optional[Path]) -> DeckStore:
 
 
 def _load_deck(path: Path) -> dict[str, Any]:
-    """Read a YAML (or JSON, which is YAML) deck and reject obvious mistakes."""
+    """Read a deck file, whatever its name: YAML (or JSON, which is YAML); reject obvious mistakes."""
     try:
         value = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as error:
@@ -152,7 +152,7 @@ def server(
         dir_okay=False,
         readable=True,
         resolve_path=True,
-        help="A YAML deck to serve directly.",
+        help="A .deck file to serve directly.",
     ),
     port: int = typer.Option(DEFAULT_PORT, help="Port to listen on."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind."),
@@ -163,7 +163,7 @@ def server(
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
 ) -> None:
-    """Serve the decks API and interface, optionally opening one YAML deck.
+    """Serve the decks API and interface, optionally opening one deck file.
 
     The agent beside the decks gets a code sandbox: a Jupyter kernel on this
     machine, working in the folder the command runs in; and an MCP
@@ -192,7 +192,7 @@ def server(
             raise typer.BadParameter(str(error), param_hint="DECK") from error
 
     # A directly served file is copied to an ephemeral store unless the caller
-    # explicitly chose a persistent one. This keeps `server talk.yaml` from
+    # explicitly chose a persistent one. This keeps `server talk.deck` from
     # quietly modifying ~/.datalayer/decks.
     temporary: tempfile.TemporaryDirectory[str] | None = None
     selected_dir = decks_dir
@@ -213,10 +213,11 @@ def server(
             # The agent's MCP server works in the sandbox's folder: loopback only, as it.
             application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
             typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
-            unrepaired = DeckStore(selected_dir).json_decks()
+            unrepaired = DeckStore(selected_dir).earlier_decks()
             if unrepaired:
                 typer.secho(
-                    f"{len(unrepaired)} deck(s) stored as JSON are not listed: `datalayer decks repair` makes them YAML.",
+                    f"{len(unrepaired)} deck(s) stored as .yaml or JSON are not listed: "
+                    "`datalayer decks repair` makes them .deck files.",
                     fg=typer.colors.YELLOW,
                     err=True,
                 )
@@ -451,10 +452,10 @@ def from_pptx(
         ..., exists=True, dir_okay=False, readable=True, resolve_path=True, help="The PowerPoint file (.pptx)."
     ),
     output: Optional[Path] = typer.Option(
-        None, "--output", "-o", help="The YAML deck to write (else the file's name with .yaml, beside it)."
+        None, "--output", "-o", help="The deck file to write (else the file's name with .deck, beside it)."
     ),
 ) -> None:
-    """Import a PowerPoint file as a YAML deck, with its speaker notes.
+    """Import a PowerPoint file as a .deck file, with its speaker notes.
 
     Each slide becomes a title, bullets, image or section slide.
 
@@ -468,7 +469,7 @@ def from_pptx(
         raise typer.BadParameter("python-pptx is needed: pip install 'datalayer_decks[pptx]'") from error
     except Exception as error:  # python-pptx raises its own errors on a file that is not a .pptx
         raise typer.BadParameter(f"Not a PowerPoint file: {error}", param_hint="PRESENTATION") from error
-    target = (output or presentation.with_suffix(".yaml")).resolve()
+    target = (output or presentation.with_suffix(DECK_SUFFIX)).resolve()
     target.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
     typer.echo(f"{target}: {len(spec['slides'])} slides")
 
@@ -509,12 +510,14 @@ def repair(
     ),
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
 ) -> None:
-    """Make every deck of a folder YAML, and check each one.
+    """Make every deck of a folder a .deck file, and check each one.
 
-    Each JSON deck is converted to YAML (read back to prove it is the same
-    deck) and its JSON removed. A JSON file that cannot be read stops the
-    repair, with where and why. Then every YAML deck is parsed and checked as
-    the interface checks a deck, and each issue is printed.
+    Each JSON deck is converted (read back to prove it is the same deck) and
+    its JSON removed. A JSON file that cannot be read stops the repair, with
+    where and why. Each .yaml or .yml deck is renamed .deck, and the store's
+    backups with it; a .deck file already there is never overwritten. Then
+    every deck is parsed and checked as the interface checks a deck, and each
+    issue is printed. Running it again changes nothing.
     """
     from datalayer_decks.repair import repair as run_repair
 
@@ -529,7 +532,8 @@ def repair(
         for line in report.stopped.issues:
             typer.secho(f"  {line}", fg=typer.colors.RED, err=True)
         typer.secho(
-            f"{len(report.converted)} deck(s) converted before it; nothing after it was touched. "
+            f"{len(report.converted)} deck(s) converted and {len(report.renamed)} renamed before it; "
+            "nothing after it was touched. "
             "Fix that file (or move it away), then repair again.",
             err=True,
         )
@@ -539,7 +543,12 @@ def repair(
         for line in problem.issues:
             typer.secho(f"  {line}", err=True)
     sound = len(report.checked) - len(report.problems)
-    summary = f"{len(report.converted)} converted from JSON, {len(report.checked)} checked, {sound} sound"
+    summary = (
+        f"{len(report.converted)} converted from JSON, {len(report.renamed)} renamed to {DECK_SUFFIX}"
+        + (f" ({report.backups_renamed} backups too)" if report.backups_renamed else "")
+        + (f", {len(report.removed)} .yaml removed (same as their {DECK_SUFFIX})" if report.removed else "")
+        + f", {len(report.checked)} checked, {sound} sound"
+    )
     if report.problems:
         typer.secho(f"{summary}, {len(report.problems)} with issues.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
@@ -582,18 +591,18 @@ def _title_of(name: str) -> str:
 @app.command()
 def new(
     deck: str = typer.Argument(
-        ..., help="A YAML file (a name ending in .yaml or .yml), or a deck id in the store (`collection/slug` or `slug`)."
+        ..., help="A deck file (a name ending in .deck), or a deck id in the store (`collection/slug` or `slug`)."
     ),
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
     subtitle: Optional[str] = typer.Option(None, "--subtitle", help="Its subtitle, on the cover too."),
     template: Optional[str] = typer.Option(None, "--template", help="Its template (else datalayer)."),
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
 ) -> None:
-    """Create the deck New deck creates in the interface: a YAML file, or a deck in the store.
+    """Create the deck New deck creates in the interface: a .deck file, or a deck in the store.
 
     An existing one is refused.
     """
-    if deck.endswith((".yaml", ".yml")):
+    if deck.endswith(DECK_SUFFIX):
         path = Path(deck)
         if path.exists():
             typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
@@ -602,6 +611,11 @@ def new(
         path.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
         typer.echo(f"Created {path}. Open it with `datalayer decks server {path}`.")
         return
+    if deck.endswith(EARLIER_SUFFIXES):
+        typer.secho(
+            f"A deck file is named {DECK_SUFFIX}: {Path(deck).with_suffix(DECK_SUFFIX)}.", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1)
     store = _store(decks_dir)
     try:
         collection, slug = split_id(deck)

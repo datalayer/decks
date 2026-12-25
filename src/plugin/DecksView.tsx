@@ -9,6 +9,10 @@
  * a button for a new one — so "show the decks" shows decks wherever the
  * list is not otherwise on screen.
  *
+ * The open deck's toolbar is what plugins contributed to the `DeckToolbar`
+ * point (the toolbar plugin's buttons, and any other plugin's), and the
+ * components contributed to `DeckComponents` are nameable by its slides.
+ *
  * @module plugin/DecksView
  */
 
@@ -30,6 +34,7 @@ import {
   wholeDeckSpec,
   type DeckEntry,
 } from '../registry/catalog';
+import { useContributedDeckComponents, useDeckToolbarItems } from './contributed';
 import { DeckCatalog } from './points';
 import { deckSections, isExample } from './sections';
 import {
@@ -138,6 +143,10 @@ export const DeckSave = ({ saving, error }: { saving?: 'saving' | 'saved' | 'fai
 
 export const DecksView = (): JSX.Element => {
   useContributedDecks();
+  // The components plugins contributed, nameable by every deck while they are.
+  useContributedDeckComponents();
+  // The open deck's toolbar: what plugins contributed to it, and nothing else.
+  const toolbar = useDeckToolbarItems();
   const entries = useDeckEntries();
   const open = useOpenDeck();
   // The host's own components first only for a deck the host ships in its code and marked so.
@@ -271,6 +280,7 @@ export const DecksView = (): JSX.Element => {
         // Components kept aside until needed: what leaves the page is the whole deck.
         wholeSpec={open.loadComponents ? () => wholeDeckSpec(open) : undefined}
         controls={example ? controls.filter((control) => control !== 'draw') : controls}
+        toolbar={toolbar}
         wide={wide}
         thumbnailsOpen={thumbnailsOpen}
         deckKey={id}

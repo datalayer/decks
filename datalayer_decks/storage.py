@@ -2,7 +2,7 @@
 #
 # Datalayer License
 
-"""Where decks live on disk: one YAML file per deck, in one directory.
+"""Where decks live on disk: one ``.deck`` file per deck, in one directory.
 
 A deck is data, so its storage is the plainest thing that holds data: a file
 named after the deck, in a directory the operator can back up, version and
@@ -10,14 +10,15 @@ read with ``cat``. No database, because a presentation does not need one and
 a dependency it does not need is one more thing to install before the first
 slide is on screen.
 
-Addresses follow the frontend's: a deck of a family is ``family/slug.yaml``,
-a standalone one ``slug.yaml``. The id the API speaks is the address without
+Addresses follow the frontend's: a deck of a family is ``family/slug.deck``,
+a standalone one ``slug.deck``. The id the API speaks is the address without
 the extension.
 
-YAML, because a deck is written and read by people as much as by programs:
-the same format the CLI loads (``datalayer decks server talk.yaml``) and the
-interface exports. A deck stored as JSON by an earlier version is not read
-here; ``datalayer decks repair`` turns it into YAML (``repair.py``).
+A ``.deck`` file holds YAML, because a deck is written and read by people as
+much as by programs: the same format the CLI loads (``datalayer decks server
+talk.deck``) and the interface exports. Only ``.deck`` files are decks here: a
+deck stored as ``.yaml`` or as JSON by an earlier version is not read;
+``datalayer decks repair`` makes it a ``.deck`` file (``repair.py``).
 
 Writes are serialised: every write takes the store's lock (``.decks.lock`` in
 its directory, an OS file lock, so two processes on one folder wait for each
@@ -28,7 +29,7 @@ then delete, a repair) does not lock itself out. Reads take no lock: a deck is
 written beside and renamed over, so a reader never sees half of one.
 
 Saving keeps backups: before a deck is replaced, the version being replaced
-is copied to ``.backups/<collection or ->/<slug>/<UTC time>.yaml`` when its
+is copied to ``.backups/<collection or ->/<slug>/<UTC time>.deck`` when its
 last backup is a minute old or more (`BACKUP_EVERY`), and before a deck is
 deleted it is always copied there. The newest `BACKUP_KEEP` of a deck are
 kept. ``.``-names are never deck addresses, so neither the lock nor the
@@ -58,8 +59,11 @@ DEFAULT_DECKS_DIR = Path(os.environ.get("DATALAYER_DECKS_DIR", "~/.datalayer/dec
 _SEGMENT = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
-#: The extension a stored deck has.
-DECK_SUFFIX = ".yaml"
+#: The extension a stored deck has. The file holds YAML.
+DECK_SUFFIX = ".deck"
+#: The extensions earlier versions stored a deck under: not read, and made
+#: ``.deck`` by ``datalayer decks repair``.
+EARLIER_SUFFIXES = (".yaml", ".yml", ".json")
 
 #: The store's lock file, in its directory.
 LOCK_NAME = ".decks.lock"
@@ -361,12 +365,16 @@ class DeckStore:
             self._backup(identifier, path, always=True)
             path.unlink()
 
-    def json_decks(self) -> list[Path]:
-        """Decks an earlier version stored as JSON: ``datalayer decks repair`` makes them YAML."""
+    def earlier_decks(self) -> list[Path]:
+        """Decks an earlier version stored as ``.yaml`` or JSON: not listed, and
+        made ``.deck`` files by ``datalayer decks repair``."""
         if not self.directory.is_dir():
             return []
         return [
             path
-            for path in sorted(self.directory.rglob("*.json"))
-            if not _in_hidden_folder(self.directory, path) and _address_of(self.directory, path) is not None
+            for path in sorted(self.directory.rglob("*"))
+            if path.suffix in EARLIER_SUFFIXES
+            and path.is_file()
+            and not _in_hidden_folder(self.directory, path)
+            and _address_of(self.directory, path) is not None
         ]

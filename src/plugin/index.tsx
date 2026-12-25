@@ -26,6 +26,15 @@
  * spaces plugin hands an artifact to. The deck joins the list under "From
  * your spaces", and every change to it is saved back to its space.
  *
+ * It opens three contribution points. `DeckCatalog` takes decks. `DeckToolbar`
+ * takes the buttons above the open deck: the view draws what is contributed
+ * there and nothing else, and the decks' own buttons are the contribution of
+ * `DecksToolbarPlugin` (`./toolbar`), a plugin of its own that
+ * `DecksExtension` delivers with this one. `DeckComponents` takes the
+ * components a slide may name beside the ones its deck carries: a plugin
+ * contributes a definition, and it draws in slides and is listed by the
+ * *Edit slide* panel.
+ *
  * Where decks come from is not the plugin's business, and it accepts them
  * three ways: a host registers them (`registerDecks`), another plugin
  * contributes them (`DeckCatalog`), or a backend lists them (`backendUrl`,
@@ -39,6 +48,7 @@ import {
   AgentTools,
   ArtifactOpeners,
   contribution,
+  defineExtension,
   definePlugin,
   type ArtifactOpener,
 } from '@datalayer/reactor';
@@ -46,7 +56,8 @@ import type { ReactorReactOutput } from '@datalayer/reactor/react';
 import { DeckList } from './DeckList';
 import { DeckDialogs } from './DeckDialogs';
 import { DecksView } from './DecksView';
-import { DeckCatalog, ShellView } from './points';
+import { DeckCatalog, DeckComponents, DeckToolbar, ShellView } from './points';
+import { DecksToolbarPlugin } from './toolbar';
 import { DECKS_COMMANDS, DECKS_DATA_COMMANDS } from './commands';
 import { DECKS_AGENT_TOOLS } from './agentTools';
 import { deckById, deckId, listDecks } from '../registry/catalog';
@@ -197,7 +208,7 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
       print: 'Mod+Shift+P',
     },
   },
-  contributionPoints: [DeckCatalog],
+  contributionPoints: [DeckCatalog, DeckToolbar, DeckComponents],
   // What an agent may do with this plugin, declared by the plugin: see
   // `agentTools.ts`. A host reads the reactor's `AgentTools` point; the agent's
   // own spec names no deck command.
@@ -642,7 +653,29 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
   },
 });
 
-export { DeckCatalog, ShellView } from './points';
+export const DECKS_EXTENSION_NAME = '@datalayer/decks-extension';
+
+/**
+ * The decks as one thing to install: the decks plugin and the toolbar of
+ * the open deck. Each is still switched off on its own.
+ *
+ * ```ts
+ * buildReactorFromPlugins([DecksExtension, configurePlugin(DecksPlugin, { backendUrl })]);
+ * ```
+ */
+export const DecksExtension = defineExtension({
+  name: DECKS_EXTENSION_NAME,
+  version: '1.0.0',
+  displayName: 'Decks',
+  description: 'Presentations described as data: the decks, and the toolbar of the open deck.',
+  octicon: 'file-media',
+  emoji: '\u{1F4CA}',
+  plugins: [DecksPlugin, DecksToolbarPlugin],
+});
+
+export { DeckCatalog, DeckComponents, DeckToolbar, ShellView } from './points';
+export * from './toolbar';
+export * from './contributed';
 export { DECKS_COMMANDS, DECKS_DATA_COMMANDS } from './commands';
 export { DECKS_AGENT_TOOLS } from './agentTools';
 export * from './answers';

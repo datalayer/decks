@@ -74,8 +74,8 @@ describe('what the Components tab lists', () => {
   it('tells apart the names the host has from the ones nobody has', () => {
     const undo = registerDeckComponents({ HostsOwn: () => null });
     expect(namedElsewhere(deck())).toEqual([
-      { name: 'HostsOwn', slides: [3], registered: true },
-      { name: 'Nobodys', slides: [4], registered: false },
+      { name: 'HostsOwn', slides: [3], registered: true, provider: undefined, carriable: false },
+      { name: 'Nobodys', slides: [4], registered: false, provider: undefined, carriable: false },
     ]);
     undo();
     expect(namedElsewhere(deck()).map(each => each.registered)).toEqual([false, false]);
@@ -120,7 +120,9 @@ describe('what the Components tab does', () => {
     expect(inserted.slide).toBe(1);
     expect((inserted.spec as DeckSpec).slides[1]).toEqual({ type: 'component', title: 'Launch', component: 'Launch', props: { label: 'Go' } });
     expect((inserted.spec as DeckSpec).slides).toHaveLength(5);
-    expect(insertComponentSlide(deck(), 'Nope', 0).problem).toBe('The deck has no component Nope.');
+    expect(insertComponentSlide(deck(), 'Nope', 0).problem).toBe(
+      'The deck has no component Nope, and none is registered under that name.',
+    );
   });
 
   it('changes a description and example props, and keeps code as typed, empty included', () => {

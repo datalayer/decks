@@ -21,10 +21,9 @@ import type { DeckSpec } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// No other plugin contributes decks here. The reactor's React hooks are left
-// out: run from its source, the reactor would bring a React of its own.
-const NO_CONTRIBUTIONS: never[] = [];
-vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => NO_CONTRIBUTIONS }));
+// The reactor's React hooks, answered from a platform with the toolbar plugin
+// alone: no other plugin contributes decks here.
+vi.mock('@datalayer/reactor/react', async () => (await import('./support/reactorReact')).reactorReact);
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({

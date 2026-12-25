@@ -24,8 +24,7 @@ import { validateDeck } from '../validation';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const NO_CONTRIBUTIONS: never[] = [];
-vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => NO_CONTRIBUTIONS }));
+vi.mock('@datalayer/reactor/react', async () => (await import('./support/reactorReact')).reactorReact);
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({

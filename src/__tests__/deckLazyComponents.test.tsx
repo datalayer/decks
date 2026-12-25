@@ -41,8 +41,7 @@ import type { DeckComponentSpec, DeckSpec } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const NO_CONTRIBUTIONS: never[] = [];
-vi.mock('@datalayer/reactor/react', () => ({ useContributions: () => NO_CONTRIBUTIONS }));
+vi.mock('@datalayer/reactor/react', async () => (await import('./support/reactorReact')).reactorReact);
 
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
@@ -237,7 +236,7 @@ describe('export of a deck drawn without its components', () => {
 
     act(() => buttonNamed(host, 'Export')!.click());
     await ready();
-    expect(saved).toEqual(['tests-shipped.deck.yaml']);
+    expect(saved).toEqual(['tests-shipped.deck']);
     expect(parse(await blobText(last.blob!))).toEqual({ ...bare, components: [carried, alone] });
 
     const json = exportMenuItem(host, 'JSON');
@@ -280,7 +279,7 @@ describe('export of a deck drawn without its components', () => {
     );
     act(() => buttonNamed(host, 'Export')!.click());
     await ready();
-    expect(saved).toEqual(['tests-shipped.deck.yaml']);
+    expect(saved).toEqual(['tests-shipped.deck']);
     expect(parse(await blobText(last.blob!)).components).toEqual([carried]);
     expect(host.querySelector('[data-deck-import-problem]')).toBeNull();
   });
@@ -302,7 +301,7 @@ describe('the plugin’s view of an entry with a loader', () => {
 
     act(() => buttonNamed(host, 'Export')!.click());
     await ready();
-    expect(saved).toEqual(['tests-shipped.deck.yaml']);
+    expect(saved).toEqual(['tests-shipped.deck']);
     expect(parse(await blobText(last.blob!)).components).toEqual([carried]);
     expect(loadComponents).toHaveBeenCalledTimes(1);
   });

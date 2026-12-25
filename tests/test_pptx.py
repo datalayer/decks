@@ -132,17 +132,17 @@ def test_pptx_from_pictures_round_trips() -> None:
     assert deck["slides"][0]["src"].startswith("data:image/png;base64,")
 
 
-def test_from_pptx_command_writes_yaml(tmp_path: Path) -> None:
+def test_from_pptx_command_writes_a_deck_file(tmp_path: Path) -> None:
     source = tmp_path / "review.pptx"
     source.write_bytes(_presentation())
     result = runner.invoke(app, ["from-pptx", str(source)])
     assert result.exit_code == 0, result.output
-    target = tmp_path / "review.yaml"
+    target = tmp_path / "review.deck"
     assert result.output.strip() == f"{target}: 4 slides"
     spec = yaml.safe_load(target.read_text(encoding="utf-8"))
     assert spec == deck_from_pptx(source.read_bytes(), source.name)
 
-    chosen = tmp_path / "out" / "talk.yaml"
+    chosen = tmp_path / "out" / "talk.deck"
     chosen.parent.mkdir()
     result = runner.invoke(app, ["from-pptx", str(source), "-o", str(chosen)])
     assert result.exit_code == 0, result.output
@@ -154,4 +154,4 @@ def test_from_pptx_command_refuses_another_file(tmp_path: Path) -> None:
     source.write_text("not a presentation", encoding="utf-8")
     result = runner.invoke(app, ["from-pptx", str(source)])
     assert result.exit_code != 0
-    assert not (tmp_path / "notes.yaml").exists()
+    assert not (tmp_path / "notes.deck").exists()

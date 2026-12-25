@@ -300,7 +300,7 @@ export const removeDeckComponent = (spec: DeckSpec, name: string): DeckSpec => {
  * A slide that draws a component: a `component` slide, with the component's
  * example props when it has some.
  */
-export const componentSlide = (component: DeckComponentSpec): SlideSpec => ({
+export const componentSlide = (component: Pick<DeckComponentSpec, 'name'> & Partial<DeckComponentSpec>): SlideSpec => ({
   type: 'component',
   title: component.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2'),
   component: component.name,

@@ -33,7 +33,7 @@ def test_a_deck_round_trips(tmp_path: Path) -> None:
     created = api.post("/decks", params={"collection": "talks", "slug": "hello"}, content=as_yaml(SPEC), headers=YAML)
     assert created.status_code == 201
     assert created.json()["id"] == "talks/hello"
-    assert (tmp_path / "talks" / "hello.yaml").is_file()
+    assert (tmp_path / "talks" / "hello.deck").is_file()
 
     assert [d["id"] for d in api.get("/decks").json()] == ["talks/hello"]
     assert api.get("/decks/talks/hello").json()["spec"] == SPEC
@@ -49,7 +49,7 @@ def test_a_deck_round_trips(tmp_path: Path) -> None:
 def test_a_standalone_deck_has_a_flat_address(tmp_path: Path) -> None:
     api = client(tmp_path)
     api.post("/decks", params={"slug": "investors"}, content=as_yaml(SPEC), headers=YAML)
-    assert (tmp_path / "investors.yaml").is_file()
+    assert (tmp_path / "investors.deck").is_file()
     assert api.get("/decks/investors").json()["collection"] == ""
 
 
@@ -58,7 +58,7 @@ def test_ids_cannot_leave_the_directory(tmp_path: Path) -> None:
     assert api.get("/decks/../etc/passwd").status_code in (400, 404)
     assert api.post("/decks", params={"slug": "../escape"}, content=as_yaml(SPEC), headers=YAML).status_code == 400
     assert api.post("/decks", params={"collection": "a/b", "slug": "x"}, content=as_yaml(SPEC), headers=YAML).status_code == 400
-    assert not (tmp_path.parent / "escape.yaml").exists()
+    assert not (tmp_path.parent / "escape.deck").exists()
 
 
 def test_a_deck_is_written_as_yaml_and_stored_as_sent(tmp_path: Path) -> None:
@@ -69,7 +69,7 @@ def test_a_deck_is_written_as_yaml_and_stored_as_sent(tmp_path: Path) -> None:
         assert sent.json()["spec"] == SPEC
         assert api.delete("/decks/typed").status_code == 204
     api.post("/decks", params={"collection": "talks", "slug": "hello"}, content=as_yaml(SPEC), headers=YAML)
-    assert yaml.safe_load((tmp_path / "talks" / "hello.yaml").read_text()) == SPEC
+    assert yaml.safe_load((tmp_path / "talks" / "hello.deck").read_text()) == SPEC
 
 
 def test_a_deck_sent_as_anything_but_yaml_is_refused(tmp_path: Path) -> None:
@@ -125,8 +125,8 @@ def test_a_put_to_another_address_moves_the_deck(tmp_path: Path) -> None:
         headers=YAML,
     )
     assert moved.status_code == 200 and moved.json()["id"] == "archive/new"
-    assert not (tmp_path / "talks" / "old.yaml").exists()
-    assert (tmp_path / "archive" / "new.yaml").is_file()
+    assert not (tmp_path / "talks" / "old.deck").exists()
+    assert (tmp_path / "archive" / "new.deck").is_file()
     assert client.get("/decks/talks/old").status_code == 404
     assert [d["id"] for d in client.get("/decks").json()] == ["archive/new"]
 
