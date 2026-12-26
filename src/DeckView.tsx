@@ -278,6 +278,12 @@ export type DeckViewProps = {
    */
   wrapControls?: boolean;
   /**
+   * Every button of the toolbar shows its mark alone, whatever room there is:
+   * its word stays its name for a screen reader and its tooltip. With
+   * `wrapControls` the marks still go on to further lines where they must.
+   */
+  markControls?: boolean;
+  /**
    * The deck is the reader's to change: *Appearance*, *Template*, *Layout*,
    * *Edit slide* and the Thumbnails sidebar's slide tools hand the changed
    * spec here, for the host to show and save. Absent, the deck is read only —
@@ -540,6 +546,7 @@ export const DeckView = ({
   inspect = false,
   toolbar = DECK_TOOLBAR_ITEMS,
   wrapControls = false,
+  markControls = false,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -1130,6 +1137,7 @@ export const DeckView = ({
         <Box
           ref={controlsRef}
           data-deck-controls={wrapControls ? 'wrap' : compact ? 'compact' : 'full'}
+          data-deck-controls-marks={markControls || (compact && !wrapControls) ? '' : undefined}
           sx={{
             display: 'flex',
             alignItems: 'center',
@@ -1142,7 +1150,7 @@ export const DeckView = ({
             p: '3px',
             m: '-3px',
             '& > *': { flexShrink: 0 },
-            ...(compact && !wrapControls
+            ...(markControls || (compact && !wrapControls)
               ? {
                   '& [data-component="text"]': {
                     position: 'absolute',

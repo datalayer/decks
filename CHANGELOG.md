@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.43
+
+- The deck editor (`DeckEditor`) takes `thumbnailsOpen` (false: the thumbnails start closed, until the reader opens them) and `markControls` (every button of the deck's toolbar shows its mark alone, its word kept as its name and tooltip), both handed to `DeckView`, which takes `markControls` too. Without them nothing changes.
+
 ## 1.0.42
 
 - The deck editor (`DeckEditor`) no longer grows wider than its host: its toolbar goes on to a second line where it does not fit, every button keeping its word, and the slide takes the width left. Before, a narrow host (a VS Code editor beside its side bars) scrolled sideways and the last buttons were out of reach. `DeckView` takes `wrapControls` for this; without it nothing changes (one line, icons alone where the words do not fit).

@@ -120,6 +120,10 @@ export type DeckEditorProps = {
    * its header say, on `onStateChange` and the handle's `save`. Ctrl+S still saves.
    */
   hideSave?: boolean;
+  /** Whether the thumbnails start open, until this browser chooses (`DeckView`'s `thumbnailsOpen`); they do when absent. */
+  thumbnailsOpen?: boolean;
+  /** The deck's buttons show their mark alone (`DeckView`'s `markControls`): for a host whose pane is narrow. */
+  markControls?: boolean;
   /** Show the deck and its specification, and change neither. */
   readOnly?: boolean;
   /** The slide to show, 1-based, when the host holds it. */
@@ -218,6 +222,8 @@ const HeldDeckEditor = ({
   savedValue,
   onSave,
   hideSave = false,
+  thumbnailsOpen,
+  markControls,
   readOnly = false,
   slide,
   onSlideChange,
@@ -589,6 +595,8 @@ const HeldDeckEditor = ({
             // An editor is often a narrow pane (a file's tab beside a side bar):
             // every button stays in reach, on a second line where it must.
             wrapControls
+            markControls={markControls}
+            thumbnailsOpen={thumbnailsOpen}
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}
