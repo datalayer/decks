@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.46
+
+- A deck in a theme of its own paints nothing around the slide: the theme's page background (a gradient, a texture) showed on each side of the slide where the page is wider than the 16:9 frame.
+
 ## 1.0.45
 
 - *Present* works where the page may not take the screen (an editor's panel such as VS Code's, a frame with no `allow="fullscreen"`): the deck fills the window with the presenting chrome, and Escape or *Exit* leaves. Nothing the host forbids is asked for.

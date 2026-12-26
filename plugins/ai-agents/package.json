@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks-plugin-ai-agents",
-  "version": "1.0.45",
+  "version": "1.0.46",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"

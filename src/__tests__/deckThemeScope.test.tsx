@@ -91,6 +91,14 @@ describe('the deck’s appearance, scoped to the deck', () => {
     expect(getDeckThemeOverride()).toEqual({});
   });
 
+  it('paints nothing around the slide: the scope is wider than the 16:9 frame', () => {
+    const host = page(deck({ theme: 'matrix', colorMode: 'dark' }), true);
+    const scope = host.querySelector('.dla-deck-frame')?.parentElement?.closest('[data-color-mode]') as HTMLElement;
+    expect(scope).not.toBeNull();
+    expect(scope.style.backgroundImage).toBe('none');
+    expect(scope.style.backgroundColor).toBe('transparent');
+  });
+
   it('follows the site when the deck asks nothing', () => {
     const host = page(deck(), true);
     expect(modeAround(host.querySelector('.dla-deck-frame'))).toBe('light');
