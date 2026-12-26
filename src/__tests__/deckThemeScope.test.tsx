@@ -8,7 +8,7 @@
  * A deck's appearance is the deck's alone (the user, 30 November 2026): the
  * deck is drawn in its own theme and colour mode, and the page around it —
  * the host's provider, the document's root, the page-wide override — keeps
- * the host's. Follow the site wears the host's theme.
+ * the host's. Follow the host wears the host's theme.
  */
 
 import { act, createElement } from 'react';

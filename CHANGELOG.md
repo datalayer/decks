@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.44
+
+- The *Appearance* panel's first choice is *Follow the host*: the theme and colour mode of where the deck is shown, the site or the editor it is opened in (it was *Follow the site*). A host gives its theme with `DecksHostProvider`'s `useTheme`.
+
 ## 1.0.43
 
 - The deck editor (`DeckEditor`) takes `thumbnailsOpen` (false: the thumbnails start closed, until the reader opens them) and `markControls` (every button of the deck's toolbar shows its mark alone, its word kept as its name and tooltip), both handed to `DeckView`, which takes `markControls` too. Without them nothing changes.

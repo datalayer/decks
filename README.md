@@ -712,7 +712,8 @@ pressed in what is drawn over the deck (`data-deck-chrome`: the overlay, a
 panel) are left alone by Reveal.
 
 **Appearance** — the theme and colour mode of the whole deck: *Follow the
-site* (the theme and mode the reader picked for the site), *As the deck was
+host* (the theme and mode of where the deck is shown: the site, or the editor
+it is opened in), *As the deck was
 made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody
 chose), or a theme and mode picked in the panel. The deck's owner saves the
 choice into the spec (`deck.theme`, `deck.colorMode`); a reader keeps it in

@@ -562,7 +562,7 @@ export const DeckView = ({
   const appearance = owner ? ownerAppearance(spec) : viewerChoice;
   // The deck's appearance is the deck's alone: drawn in a scope around the
   // deck, the page keeping the host's theme and colour mode (the user, 30
-  // November 2026). Follow the site asks nothing, and the deck wears the host's.
+  // November 2026). Follow the host asks nothing, and the deck wears the host's.
   const hosts = useDecksTheme();
   const asked = appearanceOverride(spec, appearance);
   const inForce: DecksTheme = {

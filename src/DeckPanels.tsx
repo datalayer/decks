@@ -205,8 +205,8 @@ export const AppearancePanel = ({
         <RadioGroup.Label visuallyHidden>Theme source</RadioGroup.Label>
         <FormControl>
           <Radio value="site" checked={choice.source === 'site' || (choice.source === 'deck' && !asked)} />
-          <FormControl.Label>Follow the site</FormControl.Label>
-          <FormControl.Caption>The theme and colour mode picked for the site.</FormControl.Caption>
+          <FormControl.Label>Follow the host</FormControl.Label>
+          <FormControl.Caption>The theme and colour mode of where the deck is shown: the site, or the editor it is opened in.</FormControl.Caption>
         </FormControl>
         {!owner && asked && (
           <FormControl>
