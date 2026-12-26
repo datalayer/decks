@@ -25,7 +25,7 @@
 import type { CSSProperties, JSX, RefObject } from 'react';
 import { useCallback, useEffect, useReducer } from 'react';
 import { createPortal } from 'react-dom';
-import { Card, SCROLLBAR_CLASS, ScrollbarStyles } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import type { RevealApi } from 'reveal.js';
 import { inDeckChrome } from './deckChrome';
 import type { DeckNarrator } from './host';
@@ -243,9 +243,8 @@ export const SpeakerNotes = ({
     return target
       ? createPortal(
           <>
-            <ScrollbarStyles />
             <div
-              className={`dla-deck-speaker-notes ${SCROLLBAR_CLASS}`}
+              className="dla-deck-speaker-notes"
               data-speaker-notes=""
               style={{
                 ...overlay,

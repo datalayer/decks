@@ -13,3 +13,4 @@ build/
 dist-py/
 dist-npm/
 *-lock.json
+src/deckComponents/frameRuntime.ts

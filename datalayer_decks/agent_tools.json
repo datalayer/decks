@@ -8,7 +8,7 @@
     {
       "name": "decks_list_decks",
       "command": "decks.listDecks",
-      "description": "Every deck: id, collection, slug, title, subtitle and slide count. Use the id with the other deck tools."
+      "description": "Every deck: id, collection, slug, title, subtitle, description and slide count. Use the id with the other deck tools."
     },
     {
       "name": "decks_get_deck",
@@ -30,7 +30,7 @@
     {
       "name": "decks_create_deck",
       "command": "decks.createDeck",
-      "description": "Create a deck from a complete spec under a short slug, optionally in a collection. The result names its id; the deck opens beside the conversation.",
+      "description": "Create a deck under a short slug, optionally in a collection: from a complete spec, or as a copy of an example (`example`) under a `title`. The result names its id; the deck opens beside the conversation.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -40,7 +40,19 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`."
+            "description": "The deck specification: `{deck: {title, subtitle?, description?, template?, emoji?, icon?, footer?}, slides: [...]}` (`description`: a sentence or two on what the deck is about, never drawn on a slide; `emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`; `footer`: `{enabled?, logo?, slideNumbers?, holder?, since?, note?, href?}`, overrides of the template's footer). Leave it out when copying an example. Optional top-level `components`: `[{name, code, description?, props?}]`, the React components the deck carries as code and its slides name (see decks_set_component); leave them as they are when changing slides."
+          },
+          "example": {
+            "type": "string",
+            "description": "The id of an example deck to copy instead of a spec, as listed by decks_list_decks (source `bundled`). The example itself is left as it is."
+          },
+          "title": {
+            "type": "string",
+            "description": "With `example`: the new deck's title, on the deck and its title slide. The example's title when left out."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "With `example`: replaces the example's subtitle, when it has one."
           },
           "collection": {
             "type": "string",
@@ -48,15 +60,14 @@
           }
         },
         "required": [
-          "slug",
-          "spec"
+          "slug"
         ]
       }
     },
     {
       "name": "decks_update_deck",
       "command": "decks.updateDeck",
-      "description": "Replace a deck's whole record — collection, slug and spec — by id. The same slug keeps the address.",
+      "description": "Replace a deck's whole record — collection, slug and spec — by id. The same slug keeps the address. To change the deck's name, subtitle, description or footer, read it with decks_get_deck and send the spec back with only `deck` changed.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -69,7 +80,7 @@
           },
           "spec": {
             "type": "object",
-            "description": "The deck specification: `{deck: {title, subtitle?, template?}, slides: [...]}`."
+            "description": "The deck specification: `{deck: {title, subtitle?, description?, template?, emoji?, icon?, footer?}, slides: [...]}` (`description`: a sentence or two on what the deck is about, never drawn on a slide; `emoji`: one emoji; `icon`: an Octicon name such as `rocket` or `stack`; `footer`: `{enabled?, logo?, slideNumbers?, holder?, since?, note?, href?}`, overrides of the template's footer). Optional top-level `components`: `[{name, code, description?, props?}]`, the React components the deck carries as code and its slides name (see decks_set_component); leave them as they are when changing slides."
           },
           "collection": {
             "type": "string"
@@ -99,7 +110,7 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
@@ -126,7 +137,7 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
@@ -206,11 +217,126 @@
           },
           "slide_spec": {
             "type": "object",
-            "description": "A whole slide: `{type, ...}`."
+            "description": "A whole slide: `{type, title?, subtitle?, notes?, ...}`. `type` is one of: title, section, statement, bullets, bullets-auto, numbered, numbered-auto, columns, two-columns, three-columns, metrics, artifact, image, screenshot, quote, comparison, flow, points, rows, feature-showcase, grid, timeline, chart, logos, code, mermaid, component, closing. Every type takes an optional `subtitle` under its title. `bullets` and `numbered` take `items`; their `-auto` forms spread the items over the slide's height."
           }
         },
         "required": [
           "slide_spec"
+        ]
+      }
+    },
+    {
+      "name": "decks_list_components",
+      "command": "decks.listComponents",
+      "description": "The React components a deck carries as code (its `components`): each one's name, what it draws, the slides that name it and its length, and the modules a component may import. A slide draws one by naming it (`type: component` with `component: Name`, a column or block of `type: component`, a title's `visual`, an artifact's `visual.component`, any slide's `backdrop`).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The deck id, `collection/slug` or `slug`, as listed by decks_list_decks. The open deck when omitted."
+          }
+        }
+      }
+    },
+    {
+      "name": "decks_get_component",
+      "command": "decks.getComponent",
+      "description": "One component of a deck: its code (TSX), description and example props, and the slides that name it. Read it before changing it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The deck id, `collection/slug` or `slug`, as listed by decks_list_decks. The open deck when omitted."
+          },
+          "name": {
+            "type": "string",
+            "description": "The component's name, as slides name it: a React component's name such as `RevenueChart`."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "decks_set_component",
+      "command": "decks.setComponent",
+      "description": "Add a component to a deck, or change the one of that name: only the fields passed change. The code is one TSX module whose default export is a React component (`export default function Name(props) { … }`), self-contained: it may import only `react`, `@primer/octicons-react` (every Octicon), `@datalayer/primer-addons` (`Box`, `Card`, `Notice`) and `@primer/react` (`Text`, `Heading`, `Label`, `Button`, `IconButton`, `CounterLabel`, `StateLabel`, `ProgressBar`, `Spinner`, `Truncate`); anything else (data, drawings, helpers) is written in the code itself. It is drawn in a sandboxed frame with no network: no fetch, no remote image (use inline SVG or a `data:` URL), no link out. Colours come from the deck's CSS variables (`var(--dla-deck-accent)`, `--dla-deck-foreground`, `--dla-deck-muted`, `--dla-deck-surface`, `--dla-deck-border`, `--dla-deck-success`, `--dla-deck-danger`, `--dla-deck-warning`); a slide is 1280 by 720, so text is 18px or more. Its props are JSON data. Then name it on a slide (decks_add_slide with `{type: 'component', component: Name, props?}`).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The deck id, `collection/slug` or `slug`, as listed by decks_list_decks. The open deck when omitted."
+          },
+          "name": {
+            "type": "string",
+            "description": "The component's name, as slides name it: a React component's name such as `RevenueChart`."
+          },
+          "code": {
+            "type": "string",
+            "description": "The component's source, TSX: one default export. Required for a new component."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it draws, in a sentence. Never drawn on a slide."
+          },
+          "props": {
+            "type": "object",
+            "description": "Example props (JSON data): what the editor's preview draws it with. A slide gives its own `props`."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "decks_rename_component",
+      "command": "decks.renameComponent",
+      "description": "Rename a component of a deck; every slide that names it names the new name.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The deck id, `collection/slug` or `slug`, as listed by decks_list_decks. The open deck when omitted."
+          },
+          "name": {
+            "type": "string",
+            "description": "The component's name, as slides name it: a React component's name such as `RevenueChart`."
+          },
+          "to": {
+            "type": "string",
+            "description": "The new name: a React component's name, not one the deck already has."
+          }
+        },
+        "required": [
+          "name",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "decks_delete_component",
+      "command": "decks.deleteComponent",
+      "description": "Remove a component from a deck. Refused while a slide names it: change or delete those slides first (the refusal lists them).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The deck id, `collection/slug` or `slug`, as listed by decks_list_decks. The open deck when omitted."
+          },
+          "name": {
+            "type": "string",
+            "description": "The component's name, as slides name it: a React component's name such as `RevenueChart`."
+          }
+        },
+        "required": [
+          "name"
         ]
       }
     },
@@ -292,7 +418,7 @@
     {
       "name": "decks_print",
       "command": "decks.print",
-      "description": "Open the print view of the open deck in a new tab, for Save as PDF. The result carries the address in case the browser blocked the new tab."
+      "description": "Open the print view of the open deck in a new tab, for Save as PDF (the person reaches the same from Export → PDF). The result carries the address in case the browser blocked the new tab."
     }
   ]
 }

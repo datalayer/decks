@@ -27,13 +27,16 @@ and a dark projection deck by changing one word.
 
 ```bash
 pip install datalayer_decks
-datalayer decks serve          # http://127.0.0.1:8797, opens the browser
-datalayer decks serve my-deck.yaml  # load YAML and open this deck directly
-datalayer decks new my-deck.yaml   # the starter deck New deck makes in the interface (or `new talks/q3` in the store)
+datalayer decks server          # http://127.0.0.1:8797, opens the browser
+datalayer decks server my-deck.deck  # load a deck file (YAML) and open this deck directly
+datalayer decks new my-deck.deck   # the starter deck New deck makes in the interface (or `new talks/q3` in the store)
 datalayer decks ls
 datalayer decks about          # what Decks is, its first commands and its version
-datalayer decks pdf my-deck.yaml   # the print view saved as my-deck.pdf
-datalayer decks collage my-deck.yaml  # every slide on one page: my-deck-collage.png and .pdf
+datalayer decks pdf my-deck.deck   # the print view saved as my-deck.pdf
+datalayer decks collage my-deck.deck  # every slide on one page: my-deck-collage.png and .pdf
+datalayer decks pptx my-deck.deck  # one picture a slide, with its notes: my-deck.pptx
+datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.deck
+datalayer decks repair             # .yaml and JSON decks made .deck files, every deck checked
 ```
 
 `pdf` serves the deck on a free local port, opens its print view in headless
@@ -43,19 +46,96 @@ second page. It needs the `pdf` extra: `pip install 'datalayer_decks[pdf]'`
 then `playwright install chromium`. `collage` captures each slide of the same print view
 and lays them out in a grid (`--columns`, else the smallest square; `--gap`;
 `--scale 2` for a sharper picture), saved as a PNG and a one-page PDF.
+`pptx` captures each slide of the same print view (`--scale 2` by default) and
+writes one picture a PowerPoint slide, 16:9, with the slide's speaker notes;
+`from-pptx` reads a .pptx into a YAML deck (`-o` to name it): a slide with a
+centred title becomes a title slide, one with text a bullets slide, one with only
+a picture an image slide, any other a section, each with its notes. Both need the
+`pptx` extra: `pip install 'datalayer_decks[pptx]'` (then `playwright install
+chromium` for `pptx`).
 
-Installing the package adds a `decks` group to the Datalayer CLI — `serve`,
+Installing the package adds a `decks` group to the Datalayer CLI — `server`,
 `list`, `show`, `delete` — through the reactor's `datalayer.cli` entry-point
-group; `decks` is the same group on its own. `serve` runs the decks
-API (`/decks`, JSON specs on disk) and the interface built from
+group; `decks` is the same group on its own. `server` runs the decks
+API (`/decks`, YAML specs on disk) and the interface built from
 [`app/`](app/) from one origin. The interface is a Reactor shell: the decks
 plugin in the sidebar and main slots, the plugins manager, the command
 palette, and — at the header's right edge — the appearance menu of
 `@datalayer/primer-addons`, the color mode and theme chooser the Datalayer
-header wears. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
+header wears. The button at the header's left edge hides the sidebar, so an
+open deck takes the whole width; the browser remembers the choice. Set `DATALAYER_DECKS_DIR` (or `--decks-dir`) to choose where
 decks are stored (`~/.datalayer/decks` otherwise).
 
-A YAML file passed to `serve` is loaded into a temporary store and opened at
+### The decks API
+
+A deck travels as YAML, the way it is kept:
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /decks` | — | the decks, as JSON records (`id`, `collection`, `slug`, `spec`) |
+| `GET /decks/{id}` | — | one record, as JSON; 404 when there is none |
+| `POST /decks?collection=…&slug=…` | the spec, as YAML | 201, the record |
+| `PUT /decks/{id}[?collection=…&slug=…]` | the spec, as YAML | the record; a `collection` or `slug` other than the deck's own moves it |
+| `DELETE /decks/{id}` | — | 204 |
+
+A write is sent with `Content-Type: application/yaml` (`application/x-yaml`
+and `text/yaml` are taken too); any other type — JSON included — is refused
+with 415, and YAML that is not a deck (a `deck` mapping and a list of
+`slides`) with 400 saying why. What the slides say is the interface's to
+judge: a deck being written may be unfinished.
+
+```bash
+curl -X POST 'http://127.0.0.1:8797/decks?collection=talks&slug=q2' \
+  -H 'Content-Type: application/yaml' --data-binary @q2.deck
+```
+
+### How decks are kept
+
+Each deck is one `.deck` file, its content YAML: `<collection>/<slug>.deck`,
+or `<slug>.deck`. Only `.deck` files are decks: a `.yaml` or JSON file in the
+folder is not read (`repair`, below, makes it a `.deck` file). A
+save is written beside the deck and renamed over it, so a reader never sees
+half a deck and a crash leaves the old one whole.
+
+- **One write at a time.** Every save, rename and delete takes the folder's
+  lock (`.decks.lock`, an OS file lock, so two processes on one folder wait
+  for each other). A write waits at most 10 seconds for it, and so can never
+  hang: past that the save fails, and the interface says so (the server
+  answers 503 with *try again*).
+- **Backups.** Before a deck is replaced, the version being replaced is
+  copied to `.backups/<collection or ->/<slug>/<UTC time>.deck`, at most once
+  a minute per deck; before a deck is deleted it is always copied there. The
+  newest 200 backups of a deck are kept. To bring one back, copy it over the
+  deck's file.
+- **A save that fails** slides a panel in, with the reason and *Try again*;
+  the change stays on screen.
+
+### `datalayer decks repair`
+
+Decks saved by an earlier version are `.yaml` files, or JSON before that, and
+are not listed until they are repaired (`server` says how many there are).
+`repair [FOLDER]` (the store's folder by default: `--decks-dir`, else
+`$DATALAYER_DECKS_DIR`, else `~/.datalayer/decks`) does three passes:
+
+1. Each JSON deck is converted to a `.deck` file beside it, read back to prove
+   it is the same deck, and only then is the JSON removed. A JSON file that
+   cannot be read stops the repair at once with the file, the line, the column
+   and the error; what was converted before it stays converted, nothing after
+   it is touched. A JSON deck whose `.deck` twin already holds another deck
+   stops it too.
+2. Each `.yaml` or `.yml` deck is renamed `.deck`: the same file under its new
+   name, not a byte changed. The backups in `.backups` are renamed with it. A
+   `.deck` file already there is never overwritten: when it holds the same
+   bytes the `.yaml` is removed, and when it holds anything else the repair
+   stops there. Running `repair` again renames nothing.
+3. Every `.deck` file is parsed (a malformed one is reported with its line and
+   column) and checked the way the interface checks a deck: its slide types,
+   template, icon, emoji, required fields and limits. Every issue of every
+   file is printed.
+
+It exits 0 when every deck is sound, 1 otherwise.
+
+A YAML file passed to `server` is loaded into a temporary store and opened at
 its deck URL, so trying a file does not alter the user's normal deck catalog.
 Pass `--decks-dir` as well when the imported copy should persist. A diagram is
 ordinary spec content, either as a full slide or inside a column:
@@ -80,7 +160,7 @@ needed. See [python-packaged extensions](https://reactor.datalayer.tech/python-p
 
 ```ts
 import { registerDecks, DeckView, DecksHostProvider } from '@datalayer/decks';
-import { DecksPlugin } from '@datalayer/decks/plugin';
+import { DecksExtension, DecksPlugin } from '@datalayer/decks/plugin';
 ```
 
 - **`@datalayer/decks`** — the engine: types, `validateDeck`, the slide
@@ -88,15 +168,25 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
   `blank`),
   `DeckRenderer`, `DeckView`, `DeckPrintView`, `DeckAccess`, and two
   registries the host fills — the deck catalog (`registerDecks`) and the
-  components a spec may name (`registerDeckComponents`).
+  application's own components a spec may name (`registerDeckComponents`).
+  A deck also carries components of its own, as code: see
+  [Components a deck carries](#components-a-deck-carries).
 - **`@datalayer/decks/plugin`** — `DecksPlugin`: a list in the `sidebar` slot,
   the open deck in `main`, a "Decks" entry in the shell's view selector, and
-  commands with keystrokes.
+  commands with keystrokes. `DecksToolbarPlugin` is the toolbar of the open
+  deck, a plugin of its own, and `DecksExtension` delivers the two together:
+  list the extension, and configure the decks plugin beside it. Other plugins
+  add buttons and components through its contribution points: see
+  [Plugins of the decks](#plugins-of-the-decks).
+
+```ts
+buildReactorFromPlugins([DecksExtension, configurePlugin(DecksPlugin, { backendUrl })]);
+```
 
 | Command | Keystroke | Does |
 | --- | --- | --- |
 | `decks.list` | Mod+Shift+D | close the open deck, show the list |
-| `decks.new` | Mod+Alt+N | the "new deck" dialog |
+| `decks.new` | Mod+Alt+N | the "new deck" dialog (`{ example? }` opens it on that example) |
 | `decks.open` | — | open a deck by id (`{ id, slide? }`) |
 | `decks.rename` | F2 | rename the open deck (or `{ id }`): title, address, family |
 | `decks.delete` | — | delete the open deck (or `{ id }`), after asking |
@@ -105,9 +195,303 @@ import { DecksPlugin } from '@datalayer/decks/plugin';
 | `decks.present` | Mod+Shift+F | the open deck, fullscreen |
 | `decks.print` | Mod+Shift+P | the print view, for Save as PDF |
 
+**New deck** asks for a title, a subtitle and a family, and what to start
+from: the starter deck (a short tour of the slides, in the template you pick),
+or a copy of one of the examples the page lists under _Examples_. A copy takes
+your title, on the deck and its title slide, and your subtitle where the
+example has one; it keeps the example's template, and the example stays as it
+is. An agent does the same with `decks_create_deck` and an `example` id in
+place of a spec; an id that names no example is refused.
+
+The plugin also opens the decks of the reader's Datalayer spaces: it
+contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
+(see the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
+`decks server` mounts the spaces plugin in its sidebar: once signed in to
+Datalayer, browse your spaces as a tree or a list and open a deck; it shows
+under _From your spaces_, and an edit is saved back to its space. Deleting it
+there takes it off the list only: the space keeps it.
+
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
 with defaults that make a bare mount work.
+
+## Components a deck carries
+
+A slide may draw a React component by naming it: a slide of `type: component`,
+a column or block of `type: component`, a title's `visual`, an artifact's
+`visual.component`, any slide's `backdrop`. The name is looked up in two
+places, in this order:
+
+1. **the deck's own `components`**: React components written in the deck, as
+   code. They are part of the specification, so they are in every export,
+   every stored copy and every shared link of the deck, and are drawn
+   wherever the deck is opened;
+2. **the host's registry** (`registerDeckComponents`,
+   `registerDeckComponentDefinitions`): components of the application that
+   shows the deck, and of its plugins (the `datalayer.decks.components`
+   contribution point: see [Plugins of the decks](#plugins-of-the-decks)).
+   They are drawn there only: an exported deck names them and does not carry
+   them.
+
+```yaml
+deck:
+  title: Q4 review
+  template: datalayer
+slides:
+  - type: component
+    title: Revenue per quarter
+    component: QuarterBars
+    props:
+      unit: k
+      bars:
+        - { label: Q3, value: 27 }
+        - { label: Q4, value: 41 }
+components:
+  - name: QuarterBars
+    description: Bars from `bars`, the last one in the accent.
+    props:
+      bars:
+        - { label: Q1, value: 12 }
+    code: |
+      import { Box } from '@datalayer/primer-addons';
+
+      export default function QuarterBars({ bars = [], unit = '' }) {
+        const most = Math.max(1, ...bars.map(bar => bar.value));
+        return (
+          <Box display="flex" alignItems="flex-end" gap={4} style={{ height: 360 }}>
+            {bars.map(bar => (
+              <div key={bar.label} style={{ flex: 1, textAlign: 'center' }}>
+                {bar.value}{unit}
+                <div style={{ height: (bar.value / most) * 260, background: 'var(--dla-deck-accent)' }} />
+                {bar.label}
+              </div>
+            ))}
+          </Box>
+        );
+      }
+```
+
+A component is:
+
+| Key | What |
+| --- | --- |
+| `name` | What slides name it by: a React component's name (`QuarterBars`), used once in the deck |
+| `code` | Its source, TSX: one module whose **default export** is the component |
+| `description` | Optional. What it draws, in a sentence (the editor's list, an agent reading the deck) |
+| `props` | Optional. Example props (JSON data), drawn by the editor's preview. A slide gives its own `props` |
+
+`examples/components/components.yaml` (the `components-in-a-deck` example) is
+a whole deck written this way.
+
+### What a component's code may do
+
+A deck is data that travels: shared, published, imported from a file, written
+by an agent. Its code therefore **never runs in the page that shows the
+deck**. Each component is compiled as text (types off, JSX to calls) and drawn
+inside a frame of its own:
+
+- the frame is `sandbox="allow-scripts"` and nothing more, so its document
+  has an origin of its own: it reads no cookie, no storage and nothing of the
+  page, and cannot navigate the page, open a window or submit a form;
+- the frame's content security policy is `default-src 'none'`: **no
+  network**. No `fetch`, no remote script, stylesheet, font, frame or image.
+  Pictures are inline SVG or `data:` URLs;
+- the page and the frame speak by messages alone: the theme and the props go
+  in (props are JSON data: a function does not cross), the content's size and
+  what went wrong come out.
+
+The code may import these modules, and no other:
+
+| Module | What of it |
+| --- | --- |
+| `react` | everything (hooks, `Fragment`…); JSX needs no import |
+| `@primer/octicons-react` | every Octicon |
+| `@datalayer/primer-addons` | `Box`, `Card`, `Notice`, and `useColorPalette()`: the palette of the theme in force (its roles and hues as colours, and `isLight`) |
+| `@primer/react` | `Text`, `Heading`, `Label`, `Button`, `IconButton`, `CounterLabel`, `StateLabel`, `ProgressBar`, `Spinner`, `Truncate`, `Link` |
+| `@datalayer/decks` | `useColorMode()`: `light` or `dark`, as the page is drawn |
+
+Anything else (a drawing, an icon of another set, a table of figures, a
+helper) is written in the component's own code. An import of another module,
+a syntax error, a missing default export or an error thrown while drawing is
+shown on the slide, in the component's place, as a sentence.
+
+The frame wears the theme of the page: the colour mode, the design system's
+CSS variables (`--fgColor-default`, `--bgColor-muted`…) and the deck's own
+(`--dla-deck-accent`, `--dla-deck-foreground`, `--dla-deck-muted`,
+`--dla-deck-surface`, `--dla-deck-border`, `--dla-deck-success`,
+`--dla-deck-danger`, `--dla-deck-warning`, the fonts and sizes), sent again
+whenever the theme changes. A drawing that needs a colour as a value reads
+`useColorPalette()`, and one that differs between light and dark reads
+`useColorMode()`: both answer what the page said, and the component is drawn
+again when the theme changes. The frame's background is the slide, seen through.
+A slide is 1280 by 720: the frame is laid out in those coordinates, as wide as
+its place and as tall as its content; a slide of `type: component` and a
+`backdrop` give the component the whole box (`height: 100%` fills it).
+
+What this does not do: the page's web fonts are not in the frame (text falls
+back to the next font of the stack); a link in a component opens nothing; and
+each frame carries its own copy of React and the design system (about 1.1 MB
+of script), made when its slide first shows.
+
+### In exports
+
+| Export | The deck's components |
+| --- | --- |
+| YAML, JSON (the whole deck) | carried, as code |
+| YAML (one slide) | the slide, with the components it names (`slide:` and `components:`) |
+| PDF (the print view) | drawn: frames print |
+| PowerPoint, PNG, video | drawn: each frame gives a picture of what it drew, which stands in its place while the slide is drawn |
+| Import (replace the deck) | the file's components come with it |
+| Import (add slides, add a slide) | the components those slides name come with them; a name both decks have with different code is refused, by name |
+
+A **registered** component (the application's, or a plugin's) is not the
+deck's: every export of the specification names it and does not carry it,
+and the deck is drawn where that application or plugin is. The picture
+exports (PDF, PowerPoint, PNG, video) hold what was on screen. A registered
+component that gives its `code` can be made the deck's own (*Carry in the
+deck*, on the *Components* tab): it is then a component of the deck like any
+other, in every export.
+
+### In the editor
+
+`DeckEditor` has a **Components** tab beside *Slides* and *Specification*. On
+the left, the deck's components, each with the slides that name it, and *Add
+a component*. The one selected shows its name (renaming it renames it in the
+slides that name it), what it draws, and two tabs: **Code** (its source, in
+the code editor the host gave for the specification, asked for `tsx`) and
+**Preview** (the component drawn as a slide draws it, in the same sandboxed
+frame, with its example props, edited as JSON under it). *Insert on a slide*
+adds a slide that draws it after the slide on screen; *Remove* is refused
+while a slide names it, and says which. Under the list, **Registered
+components**: a dropdown of what the application and its plugins registered,
+grouped by who provides each. The one chosen shows who provides it, what it
+draws, a preview (in the page, with its example props) and its props
+examples; *Insert on a slide* adds a slide that names it, and *Carry in the
+deck* copies its code into the deck when it gives some. Then the names slides
+use that the deck does not carry: a registered one (drawn here only, with
+who provides it), and the ones nobody has, which *Write it* makes the deck's.
+
+Where a slide names a component (a component slide, a title's visual, a
+block of a column), the *Slide* tab offers the same choice in a dropdown:
+the deck's own components under *This deck*, then the registered ones under
+who provides them.
+
+The same piece is the **Components** tab of the deck view's *Edit slide*
+panel (`DeckComponentsPanel` with `narrow`: one column, whatever the window's
+width), so a deck's components are written beside the slide that draws them.
+`PlainCodeEditor` is the text area both use when the host gives no code
+editor.
+
+### For a host
+
+Nothing to do for the deck's own components. To register the application's
+own, as before: `registerDeckComponents({ Name: Component })`, or
+`registerDeckComponentDefinitions([{ name, Component, description, props,
+examples, propsSchema, provider, code }])` for a component that says what it
+draws and the props it takes (what the editor lists). The frame's
+document is a `srcdoc` and takes the page's content security policy too: a
+page whose policy forbids inline scripts must allow `'unsafe-inline'` or the
+frame's nonce for the frame to start (when it does not, the slide says so).
+
+#### A host's own decks: `host-first`
+
+A name a slide gives is the deck's own component first, then the host's
+(`deck-first`). That is the default everywhere and what makes a deck draw the
+same wherever it is opened.
+
+A host that ships decks in its own code may carry, in those decks, copies of
+the very components it registers, so that their exports are whole. At home,
+drawing those copies in frames buys nothing: the host has the same code, in
+the page, with everything a frame takes away (its live behaviours, its exact
+layout, one document fewer per component). For those decks, and those only,
+the host says `host-first` where it renders them:
+
+```tsx
+<DeckView spec={ownDeck} componentOrder="host-first" />
+```
+
+Host first, a name is the host's registered component when it has one, else
+the deck's carried copy (in its frame, as ever), else nobody's. The prop is
+on every place a deck is drawn: `DeckView` (the deck and its thumbnails),
+`DeckRenderer`, `DeckThumbnails`, `DeckPrintView` and `DeckEditor` (its
+*Slides* tab). The editor's *Components* tab always previews the deck's own
+code in its frame, whatever the order. With the plugin, the host marks the
+entries it registers (`registerDecks([{ …, source: 'bundled', componentOrder:
+'host-first' }])`); the catalog's view honours the mark for a deck shipped in
+code only, never for a deck of a store or of a space.
+
+**Never set `host-first` for a deck the host did not write**: a deck opened
+from a file, a store, a space, a link, an import. This is the line between
+the two kinds of code. A stranger's deck is drawn by its own code, in the
+frame, where it can reach nothing; `host-first` would instead hand the names
+that deck carries, with the props that deck chose, to the application's own
+components running in the page, and draw something its author never wrote.
+The deck's code never runs in the page in either order; what `host-first`
+gives up is the guarantee that a deck which carries its components is drawn
+by them and by nothing of the host's. Decide it from where the deck came
+from, in code, never from anything the deck says.
+
+#### Components loaded when needed: `loadComponents`
+
+The code a host's own decks carry adds up, and drawn host first none of it
+is read: it counts only when a deck leaves the page or is read as a whole (an
+export, a copy, an agent reading it). A host keeps it out of its first
+bundle by leaving `components` out of the entry's `spec` and giving the
+entry a loader, a dynamic `import()` of the module that holds them, one
+chunk per deck:
+
+```ts
+registerDecks([
+  {
+    collection: 'visitors',
+    slug: 'product',
+    spec: productDeck, // no `components`
+    source: 'bundled',
+    componentOrder: 'host-first',
+    loadComponents: () => import('./product.components').then(module => module.components),
+  },
+]);
+```
+
+`wholeDeckSpec(entry)` answers the deck with its components: `spec` as it is
+for an entry without a loader, else `spec` with what the loader gives. The
+loader is called once, whoever asks; a load that fails rejects with a
+sentence saying why, and the next ask tries again. Nothing is written
+without the components: the action that needed them fails, and says so.
+
+With the plugin there is nothing else to do. The catalog's view draws a
+host-first deck at once, loading nothing, and loads the components first
+(a spinner, then the deck) when the deck is drawn from its own code, or
+when a slide names a component the host has not registered. Export (YAML,
+JSON, a slide), Import, *Make a copy*, the commands that change a deck and
+the agents' reads (`decks_get_deck`, `decks_list_components`,
+`decks_get_component`) all read the whole deck.
+
+A host that draws an entry itself does the same with two pieces:
+
+```tsx
+const { spec, problem, retry } = useDeckSpecToDraw(entry, 'host-first');
+return spec ? (
+  <DeckView spec={spec} componentOrder="host-first" wholeSpec={() => wholeDeckSpec(entry)} />
+) : (
+  <DeckComponentsLoading problem={problem} retry={retry} />
+);
+```
+
+`useDeckSpecToDraw` answers `entry.spec` when nothing has to be loaded to
+draw it in that order, and the whole deck once loaded otherwise;
+`DeckView`'s `wholeSpec` is what Export and Import await before they write
+or read the specification. `DeckPrintView` takes the entry and loads what
+its order needs by itself. Read `wholeDeckSpec(entry)`, never `entry.spec`,
+wherever else the components count. A deck the reader may change is given
+whole to `DeckView` and the editor: load it first.
+
+The pieces are exported for a host that draws a component itself:
+`DeckComponentFrame`, `compileDeckComponent`, `COMPONENT_IMPORT_SURFACE`,
+`frameDocument`, `DeckFrameHost`, and the deck operations
+(`addDeckComponent`, `updateDeckComponent`, `renameDeckComponent`,
+`removeDeckComponent`, `componentUses`). `deckSpecToYaml` writes a deck as its
+file is written: the keys in one order, a component's code as a literal block.
 
 ## The editor
 
@@ -145,6 +529,7 @@ import { DeckEditor, localStorageDeckStore, quarterlyReview } from '@datalayer/d
 | `aboveDeck`, `actions` | content above the deck, and more actions at the end of the editor's bar |
 | `onNotice` | told what to say (a save done, a save refused); the editor says it in its bar when absent |
 | `onStateChange` | `{ dirty, saving, pane, slides, canUndo, canRedo }`, for a header that shows it |
+| `editText` | the slides' texts are edited in place on the Slides tab (see below); never when `readOnly` |
 | `ref` | `{ save({ fromText? }), spec(), undo(), redo(), showPane(pane) }` |
 
 Keys: Ctrl/⌘+S saves; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z (or Ctrl+Y) undo and redo
@@ -154,6 +539,27 @@ slide, Ctrl/⌘+D copies it and Delete removes it.
 The slide operations are functions too (`insertSlideAt`, `duplicateSlideAt`,
 `removeSlideAt`, `moveSlide`, `newSlide(type)`), each answering the deck as
 it becomes and the slide to show.
+
+### Editing the texts in place
+
+With `editText` (on `DeckEditor`, or on `DeckView` beside `onSpecChange`),
+every text the spec gives as a plain string is edited on the slide itself:
+titles, subtitles and meta lines, statements and attributions, quotes,
+bullets, the titles, details, labels and statuses of points, rows, flows,
+timelines and grids, column headings and text blocks, metrics, captions,
+summaries and footnotes. A hover marks the text (a dashed outline in the
+deck's accent, "Double-click to edit"); a double-click edits it as plain text,
+its marks (`**bold**`, `++key++`…) written out. Enter, or a click away, keeps
+the edit; Escape drops it; a text emptied stays as it was. Nothing moves and
+no box changes size, and the deck's keys (arrows, shortcuts) are the text's
+while it is edited. What a registered `component` draws is the component's
+and is not edited.
+
+Each edit is one change of the deck: `setTextAt(spec, path, text)`, with the
+text's path in the spec (`['slides', 1, 'items', 0]`,
+`['slides', 2, 'left', 'heading']`), handed to `onChange` (`onSpecChange`):
+undone like any other, the deck marked unsaved until Save. A reader's deck,
+or one bundled with the host, is never edited: `editText` is off by default.
 
 ### With Datalayer as the backend
 
@@ -195,13 +601,20 @@ Both modes run in the example app: `make dev-app`, then `?example=editor`
 
 ### The buttons above a deck
 
-`DeckView` draws the deck's title and up to eleven buttons, in this order:
-**Thumbnails**, **Notes**, **Download PDF**, **Play**, **Video**, **Present**, **Draw**, and four that
-open a side panel beside the deck (under it on a narrow screen):
-**Appearance**, **Template**, **Layout** and **Edit slide**. One prop says which:
+Each button is an item of the deck's toolbar (`DECK_TOOLBAR_ITEMS`), and in a
+Reactor host a contribution of the toolbar plugin to the `DeckToolbar` point:
+see [Plugins of the decks](#plugins-of-the-decks) for a button of your own.
+
+`DeckView` draws the deck's title and up to fourteen controls, in this order:
+**Thumbnails**, **Notes**, **Export**, **Import**, **Play**, **Video**, **Present**, **Draw**, five that
+open a side panel, **Appearance**, **Deck**, **Template**, **Layout** and
+**Edit slide**, and **Add slide** and **Remove slide** (`slides`). The panel floats over the
+page by default, dragged by its header, so the slide keeps the whole width; its pin
+docks it beside the deck (under it on a narrow screen), and this browser keeps the
+choice (`localStorage`, key `dla-decks-panel-floating`). One prop says which controls show:
 
 ```tsx
-<DeckView spec={spec} controls={['thumbnails', 'notes', 'pdf', 'present', 'appearance']} />
+<DeckView spec={spec} controls={['thumbnails', 'notes', 'export', 'present', 'appearance']} />
 ```
 
 - **Thumbnails** shows and hides the slide sorter on the left of the deck: every
@@ -216,17 +629,45 @@ open a side panel beside the deck (under it on a narrow screen):
   it up or down and deletes it; a thumbnail is dragged onto the slide whose
   place it takes; Alt+↑ and Alt+↓ move, Ctrl/⌘+D copies, Delete removes; and
   what happened is said in a live region.
-- **Edit slide** (`edit`) opens the words of the current slide as fields: its
-  title and subtitle, the lines its layout has (a statement, a quote, a
-  caption, a call to action), its points one per line when they are plain
-  text, and its speaker notes. What is typed shows on the slide at once.
+- **Deck** (`deck`) opens the deck's own fields: its name, subtitle,
+  description, emoji, and the footer (shown or not, the logo, slide numbers,
+  the copyright holder and first year, a note, the logo's link). Below them,
+  the `deck:` part of the spec as YAML, for the fields the form leaves out.
+  A change shows on the deck at once; an emptied optional field is dropped.
+- **Edit slide** (`edit`) opens a panel of three tabs, the one open kept from
+  slide to slide:
+  - **Slide**: the words of the current slide as fields: its layout, its
+    title and subtitle, the lines its layout has (a statement, a quote, a
+    caption, a call to action), its lists, and its speaker notes. What is
+    typed shows on the slide at once.
+  - **Components**: the React components the deck carries, as in the
+    editor's *Components* tab, in one column: the list, then the one
+    selected as its **Code** and as a live **Preview**, with *Add a
+    component*, rename, *Insert on a slide* and *Remove*.
+  - **Specification**: a **Slide** / **Deck** switch, then the YAML of the
+    current slide or of the whole deck (as *Export* writes it). A text that
+    reads as a valid slide or deck is applied as it is typed; one that does
+    not is kept in the field with what is wrong, and changes nothing.
+
+  Every change leaves through `onSpecChange`, like any other. With `inspect`,
+  a reader who cannot change the deck is offered the same panel as **Inspect
+  slide**: the three tabs, nothing to type in. Its *Components* tab and the
+  deck's specification await `wholeSpec` when they are first opened, for a
+  deck drawn without its components.
+- **Add slide** and **Remove slide** (`slides`): a split button whose plus
+  adds a slide right after the current one in the current slide's layout (a
+  bullets slide after a component slide), and whose triangle lists every
+  layout to add one in; and a minus that removes the current slide. The deck
+  then shows the new slide, or the one that took the removed one's place (the
+  previous one when the last was removed). A deck keeps one slide: on the last
+  one the minus is greyed and says why.
 - `controls` — the buttons to show, in any order (they keep the toolbar's);
-  all eleven when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
-  one but Template, Layout and Edit slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,pdf")` reads a
+  all fourteen when absent (`DECK_CONTROLS`). `READER_DECK_CONTROLS` is every
+  one but Deck, Template, Layout, Edit slide and Add/Remove slide (`OWNER_DECK_CONTROLS`). `parseDeckControls("thumbnails,notes,export")` reads a
   comma-separated list (a docs attribute), refusing an unknown name.
-- A button named still needs what it works with: **Download PDF** a
+- A button named still needs what it works with: Export's **PDF** a
   `printPath`, **Play** a narrator, **Video** a narrator that synthesizes, and
-  **Template**, **Layout** and **Edit slide** an `onSpecChange` — they change
+  **Template**, **Layout**, **Edit slide** and **Add/Remove slide** an `onSpecChange` — they change
   the deck, so they are offered to its owner only.
 - `onSpecChange(spec)` — the deck is the reader's to change: the panels and
   the sidebar's slide tools hand the changed spec to the host, which shows it
@@ -255,7 +696,7 @@ overview hides it.
 
 **Presenting: right-click for the buttons** — fullscreen shows the deck
 alone, so a right-click on it opens the toolbar's actions in an overlay at the
-pointer: Notes, Download PDF, Play (Pause, Resume, Stop), Video, the Draw
+pointer: Notes, Play (Pause, Resume, Stop), Video, the Draw
 split button, Appearance, Template, Layout and Edit slide — the ones `controls` names,
 Template, Layout and Edit slide for the owner only — and **Exit fullscreen**. It is drawn
 inside the fullscreen deck and in the deck's theme; Primer's overlays (the
@@ -271,7 +712,8 @@ pressed in what is drawn over the deck (`data-deck-chrome`: the overlay, a
 panel) are left alone by Reveal.
 
 **Appearance** — the theme and colour mode of the whole deck: *Follow the
-site* (the theme and mode the reader picked for the site), *As the deck was
+host* (the theme and mode of where the deck is shown: the site, or the editor
+it is opened in), *As the deck was
 made* (the spec's `deck.theme` and `deck.colorMode`; what shows when nobody
 chose), or a theme and mode picked in the panel. The deck's owner saves the
 choice into the spec (`deck.theme`, `deck.colorMode`); a reader keeps it in
@@ -312,7 +754,21 @@ Each panel is a primer-addons `Card` beside the deck, framed like the
 speaker notes; it takes the focus when it opens, Escape closes it and gives
 the focus back to its button.
 
-**Download PDF** opens the print view in a tab of its own with the theme in
+**Export** downloads the deck as a deck file (`<deck id>.deck`, its content
+YAML); its menu has
+the other ways out: the whole deck as **JSON**, as a **PDF**, or as
+**PowerPoint** (`<deck id>.pptx`: each slide the picture the video draws of
+it, 16:9, with its speaker notes, so PowerPoint shows any kind of slide as it
+is, its text not editable there); the current slide alone as YAML, as
+PowerPoint or as a **PNG**. **Import** replaces the deck with a YAML or JSON
+deck file; its menu adds a deck file's slides or a slide file, or reads a
+**PowerPoint** file to replace the deck or add its slides: a centered title
+makes a title slide, a title with text a bullets slide (a paragraph a
+bullet), a picture alone an image slide, anything else a section; the notes
+are kept. `datalayer decks pptx` and `datalayer decks from-pptx` do the same
+from the command line.
+
+Export's **PDF** opens the print view in a tab of its own with the theme in
 force on its address, and leaves the deck as it is on screen in local storage
 for that tab (`stashDeckForPrint`; a print page reads it with
 `stashedDeckForPrint` when its catalog has no deck at the address — a deck
@@ -354,6 +810,23 @@ muted tone, when unsaid), `accent`, `success`, `warning` or `danger`.
     text: One agent, every surface your team already uses.
     variant: accent
 ```
+
+### Emoji and icon
+
+A deck may name one emoji and one Octicon. The list of decks draws the icon
+beside each deck's name, and its card draws the icon over its family and the
+emoji before its title. `DeckIcon` draws the same mark in a host's own pages.
+
+```yaml
+deck:
+  title: Seed round
+  template: datalayer
+  emoji: 🚀                        # one emoji, no words
+  icon: rocket                     # an Octicon name from STEP_ICONS: stack, shield-check, telescope…
+```
+
+A deck that names no icon is drawn with `project-roadmap`. `validateDeck`
+refuses an icon that is not in `STEP_ICONS` and an emoji that holds words.
 
 ### Watermark
 
@@ -437,20 +910,253 @@ A narrator without `synthesize` gives no **Video** button. A narrator that
 cannot speak for this reader (`unavailable`, with `needsSignIn` when signing
 in is the way out) has both buttons say why rather than play or record.
 
+## Plugins of the decks
+
+The decks interface is a [Reactor](https://reactor.datalayer.tech) application
+made of plugins, and its **Plugins** list (the sidebar) switches each off and
+on, live:
+
+| Plugin | What it is |
+| --- | --- |
+| **Decks** (`@datalayer/decks`) | The list of decks, the open deck, the dialogs, the commands and the agent's tools |
+| **Decks toolbar** (`@datalayer/decks-toolbar`) | Every button above the open deck. Off, the deck is shown with no button but the ones another plugin adds |
+| **Datalayer Design SVG** (`@datalayer/decks-design-svg`, [in this package](#the-datalayer-design-svgs)) | The Datalayer design illustrations as components a slide may name: in *Edit slide*, the component dropdowns offer them under *Datalayer Design SVG*, and the *Components* tab previews each. Optional |
+| **AI Agent** (`@datalayer/decks-plugin-ai-agents`, [`plugins/ai-agents`](./plugins/ai-agents)) | The Decks agent beside the decks |
+
+The first two are delivered together by `DecksExtension`.
+
+### Writing a plugin
+
+The decks plugin opens three
+[contribution points](https://reactor.datalayer.tech/typescript-plugins/contribution-points),
+exported by `@datalayer/decks/plugin`. A plugin contributes records to them;
+the decks view reads what is contributed and draws it, and switching the
+plugin off withdraws what it contributed.
+
+| Point | Id | A contribution is | What the decks do with it |
+| --- | --- | --- | --- |
+| `DeckCatalog` | `datalayer.decks.catalog` | a `DeckEntry` | the deck joins the catalog |
+| `DeckToolbar` | `datalayer.decks.toolbar` | a `DeckToolbarItem` | the item is drawn in the open deck's toolbar |
+| `DeckComponents` | `datalayer.decks.components` | a `DeckComponentDefinition` | slides may name the component; the editor lists it |
+
+#### A button in the toolbar
+
+A `DeckToolbarItem` is an `id`, a React `Component`, and optionally `shown`
+(whether it is offered for the deck on screen) and `menu` (its entries in the
+overlay a right-click opens while presenting). The component is handed
+`toolbar`, a `DeckToolbarContext`: the deck (`spec`, `deckKey`, `index` of
+the slide on screen), who is reading (`owner`, `shows(control)`,
+`offers(control)`), `changeSpec` on a deck its reader may change, and what
+the decks' own buttons do (`togglePresent`, `thumbnails`, `notes`,
+`playback`, `video`, `drawing`, `panel`, `slides`, `transfer`).
+
+```tsx
+import { contribution, definePlugin } from '@datalayer/reactor';
+import { Button } from '@primer/react';
+import { ShareIcon } from '@primer/octicons-react';
+import { DECK_TOOLBAR_ORDER, DeckToolbar } from '@datalayer/decks/plugin';
+import type { DeckToolbarItemProps } from '@datalayer/decks';
+
+const ShareButton = ({ toolbar }: DeckToolbarItemProps) => (
+  <Button title="Share" leadingVisual={ShareIcon} onClick={() => share(toolbar.deckKey, toolbar.index + 1)}>
+    Share
+  </Button>
+);
+
+export const SharePlugin = definePlugin({
+  name: '@acme/decks-share',
+  displayName: 'Share a deck',
+  contributes: [
+    contribution(
+      DeckToolbar,
+      { id: 'acme.share', Component: ShareButton, shown: toolbar => Boolean(toolbar.deckKey) },
+      // After Present, before Draw.
+      { id: 'acme.share', order: DECK_TOOLBAR_ORDER.present + 5 },
+    ),
+  ],
+});
+```
+
+Items are drawn in contribution order. The decks' own sit ten apart
+(`DECK_TOOLBAR_ORDER`): `thumbnails` 10, `notes` 20, `transfer` (Export and
+Import) 30, `play` 40, `video` 50, `present` 60, `draw` 70, `appearance` 80,
+`deck` 90, `template` 100, `slides` 110, `copy` 120, `layout` 130, `edit` 140.
+A Primer `Button` with a `leadingVisual` keeps to the toolbar's one line: on
+a narrow toolbar its word is hidden and its icon stays. A host still says
+which of the decks' own buttons a reader gets with `controls`
+(`configureDeckControls`); `controls` does not name a plugin's item, whose
+`shown` decides.
+
+The decks' own buttons are commands too, registered by the toolbar plugin
+(`DECKS_TOOLBAR_COMMANDS`): `decks.toolbar.thumbnails`, `.notes`, `.play`
+(play, pause or resume), `.stop`, `.draw`, `.panel` (`{ panel }`: appearance,
+deck, template, layout or edit), `.addSlide` and `.removeSlide`. Each acts on
+the deck on screen and answers `{ ok, error? }`: no deck on screen, or a
+control the deck does not offer, is an answer and not an exception. Present
+and Print are the decks plugin's (`decks.present`, `decks.print`).
+
+#### A component slides may name
+
+A `DeckComponentDefinition` is what a component says of itself:
+
+| Key | What |
+| --- | --- |
+| `name` | What slides name it by: a React component's name, registered once |
+| `Component` | What draws it, in the page, given the props the slide wrote |
+| `description` | Optional. What it draws, in a sentence |
+| `props` | Optional. Example props: what the *Components* tab previews it with, and what *Insert on a slide* writes |
+| `examples` | Optional. More examples, each `{ label, props }`: the *Props* pane lists them as a slide writes them |
+| `propsSchema` | Optional. The props it takes, as a JSON Schema, for an editor or an agent |
+| `provider` | Optional. Who provides it; the contributing plugin's display name when absent |
+| `code` | Optional. Its source as a deck carries one (TSX, one default export, [the imports a deck's component may make](#what-a-components-code-may-do)) |
+
+```tsx
+import { contribution, definePlugin } from '@datalayer/reactor';
+import { DeckComponents } from '@datalayer/decks/plugin';
+
+export const ChartsPlugin = definePlugin({
+  name: '@acme/decks-charts',
+  displayName: 'Acme charts',
+  contributes: [
+    contribution(
+      DeckComponents,
+      {
+        name: 'AcmeBars',
+        Component: AcmeBars,
+        description: 'Bars from `bars`, the last one in the accent.',
+        props: { bars: [{ label: 'Q1', value: 12 }] },
+        examples: [{ label: 'In thousands', props: { unit: 'k', bars: [{ label: 'Q4', value: 41 }] } }],
+      },
+      { id: 'AcmeBars' },
+    ),
+  ],
+});
+```
+
+While the plugin is on, `AcmeBars` is drawn by any slide that names it, is
+offered by the *Edit slide* panel's component dropdowns under *Acme charts*,
+and is listed on its *Components* tab under *Registered components*, with a
+preview and its props examples. A plugin whose components are heavy declares
+itself lazy, activated when the point is first read
+(`defineLazyPlugin({ activationEvents: [onContributionPoint(DeckComponents)], load })`):
+its module is then fetched when a deck opens, as
+[the design SVG plugin](#the-datalayer-design-svgs) does.
+
+**How a contributed component travels.** As any component of the host's
+registry: it is drawn in the page, by the plugin, and an exported deck names
+it and does not carry it. The deck is drawn where the plugin is on, and shows
+the "unknown component" notice elsewhere; the editor says so, with the name
+of who provides the component. A definition that gives `code` adds one thing:
+*Carry in the deck* copies that code (with the description and the example
+props) into the deck's own `components`. From then on the existing rules
+apply: the deck carries the component in every export, and draws it from its
+own code, in its frame, wherever it is opened (`deck-first`). Give `code`
+when the component can be written within what a deck's component may import;
+leave it out when it cannot, as the design SVGs do.
+
+A name both the deck and a plugin have is the deck's (`deck-first`), except
+for a deck the host ships itself and marks `host-first`.
+
+#### The Datalayer design SVGs
+
+`@datalayer/decks/plugin/design-svg` is a plugin this package ships and a
+host lists or leaves out: the illustrations of
+[`@datalayer/design`](https://datalayer.design) as components a slide may
+name, one per SVG under the SVG's own name (`SvgDeckArtifact`,
+`SvgAgentsHero`, `SvgNotebookArtifact`…). `datalayer decks server` has it;
+the decks work without it.
+
+```ts
+import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
+import { DecksExtension, DecksPlugin } from '@datalayer/decks/plugin';
+import { DecksDesignSvgPlugin } from '@datalayer/decks/plugin/design-svg';
+
+buildReactorFromPlugins([
+  DecksExtension,
+  configurePlugin(DecksPlugin, { backendUrl }),
+  DecksDesignSvgPlugin,
+]);
+```
+
+```yaml
+slides:
+  - type: component
+    title: A deck is data
+    component: SvgDeckArtifact
+    props:
+      maxWidth: 480
+  - type: title
+    title: Agents
+    visual: SvgAgentsHero
+    visualProps:
+      colors: { primary: '#8250df', pop: '#bf3989' }
+```
+
+| Prop | What |
+| --- | --- |
+| `width` | The box's width: pixels of the slide (1280 wide) or a CSS width. The whole place it is given when absent |
+| `height` | The box's height: pixels of the slide (720 high) or a CSS height. The whole place when absent |
+| `maxWidth` | The most the box is wide, the drawing centred in its place |
+| `colors` | Colours of the palette to draw with in place of the theme's, by role or hue (`primary`, `accent`, `pop`, `glow`, `surge`, `flame`, `gold`, `bgPanel`…). The rest stay the theme's |
+| anything else | Handed to the SVG as it is (`labels` of `SvgAgentsHomeHero`, `size` of `SvgAI`…) |
+
+Without `colors` a drawing wears the theme and the colour mode in force.
+
+`DecksDesignSvgPlugin` is a manifest and nothing more (a lazy plugin): that
+entry imports no illustration, and the module that does is fetched when the
+decks view first reads the components point, which is when a deck opens. A
+host that wants the illustrations at startup lists
+`DecksDesignSvgEagerPlugin` from `@datalayer/decks/plugin/design-svg/eager`
+in its place. The plugins manager switches the plugin off and on: off, its
+components leave the dropdowns and a slide that names one says the component
+is unknown.
+
+The SVGs offered are every drawing `@datalayer/design` exports as a React
+component whose name starts with `Svg` and that draws with no props
+(`DESIGN_SVG_LEFT_OUT` lists the ones left out, each with why). A few
+(`SvgBlackSnake`, `SvgKingKong`, `SvgSpitfire`…) read their artwork from a
+file the design package ships: they need a bundler that serves `.svg` imports
+as files. These components give no code, so an exported deck names them and
+does not carry them (see above); PDF, PowerPoint, PNG and video exports are
+pictures of what is on screen, and hold the drawing.
+
+#### Without Reactor, and in a host's own view
+
+The points are the Reactor face of two things the engine takes as data:
+
+- `DeckView`'s `toolbar` prop, an array of `DeckToolbarItem`
+  (`DECK_TOOLBAR_ITEMS`, the decks' own, when absent);
+- the component registry: `registerDeckComponentDefinitions(definitions)`
+  returns an undo.
+
+The decks plugin's view gives `DeckView` what was contributed. A host that
+draws `DeckView` or `DeckEditor` itself inside a Reactor platform does the
+same with two hooks of `@datalayer/decks/plugin`:
+
+```tsx
+useContributedDeckComponents();          // folded into the registry while mounted
+const toolbar = useDeckToolbarItems();   // what plugins contributed, in order
+return <DeckView spec={spec} toolbar={toolbar} />;
+```
+
+`DeckEditor` takes the same `toolbar`, for its *Slides* tab.
+
 ## Agents
 
 Everything an agent may do with decks is declared by this plugin, as one
 [`AgentTools`](https://reactor.datalayer.tech/agent-tools) bundle
 (`src/plugin/agentTools.json`): the data — `decks_list_decks`,
 `decks_get_deck`, `decks_create_deck`, `decks_update_deck`, the per-slide
-edits, `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_slide`,
+edits, the deck's own components (`decks_list_components`,
+`decks_get_component`, `decks_set_component`, `decks_rename_component`,
+`decks_delete_component`: an agent reads, writes, renames and removes a React
+component the deck carries as code), `decks_delete_deck` — and the screen — `decks_open`, `decks_go_to_slide`,
 `decks_next_slide`, `decks_previous_slide`, `decks_present`, `decks_print`,
 `decks_list`. Each is a command the plugin registers (`DECKS_DATA_COMMANDS`,
 `DECKS_COMMANDS`), run on the page against the catalog and the store — saved
 to this server when the plugin was given one — and answering with what the
 model needs next. No [agentspec](https://github.com/datalayer/agentspecs)
-names a deck tool; `example-decks` declares `tools: []` and gets them all from
-the plugin it is mounted beside.
+names a deck tool: an agent gets them all from the plugin it is mounted beside.
 
 The Python half serves the same file from `GET /plugins/agent-tools`, and
 registers the data half of the suite under the same ids
@@ -461,12 +1167,53 @@ decks.getDeck '{"id": "talks/hello"}'` as much as from an agent. The seven
 that move a deck on screen stay with the browser plugin: a store has no
 screen.
 
-In the `datalayer decks` interface itself, `--reactor-plugins ai-agents`
-puts the Decks agent (`example-decks`) beside the decks: a floating chat on a
-temporary inference key, with the bundle above as its tools, read from the
-reactor rather than declared — see [`plugins/ai-agents`](./plugins/ai-agents).
-`example-decks` and `worker-pitcher` (the landing's deck editor agent) name
-the same frontend toolset, `decks`, in agentspecs.
+The `datalayer decks` interface has the Decks agent beside the decks: a
+floating chat that asks you to sign in to Datalayer, then answers through
+Datalayer AI inference, on your account's credits. Its loop is in the page,
+and its tools are the bundle above, read from the reactor. It is the plugin [`plugins/ai-agents`](./plugins/ai-agents); the
+**Plugins** list in the sidebar switches it off and on, as any other.
+
+`decks server` also gives its agent a code sandbox: a Jupyter kernel on your
+machine, started before the server listens and stopped with it, whose working
+directory is the folder you ran the command in. The agent's spec declares it
+(`sandboxVariant: 'jupyter-server'`) and the server says where it is in
+`GET /config`; the agent then has the `execute_code` tool, so it reads the
+files of that folder (notes, CSV, a draft) and computes there what it puts in
+a deck. The kernel runs code as you, so the sandbox is served on a loopback
+interface only (`--host 127.0.0.1`, the default; another interface is refused)
+and answers this server's own page only. It needs `jupyter_server`,
+`ipykernel` and `code_sandboxes`, which the package brings
+(`datalayer_reactor[sandbox]`); when they are missing, `server` stops and says
+what to install.
+
+While Jupyter starts, the terminal says so: `Starting Jupyter in <folder>…`,
+an animated character running beside it, cleared once Jupyter answers (in a
+pipe, a log or CI the line is printed once, plain). A Jupyter server that does
+not answer within 60 seconds stops the command with the reason.
+
+`decks server` also serves its agent an **MCP server**, at `/mcp` of the same
+address: a [reactor MCP server](https://github.com/datalayer/reactor/tree/main/apps/mcp-server)
+whose tools work on the files of the folder you ran the command in, the same
+folder as the code sandbox. The agent has three of them: `list_files` (a
+folder's files and folders), `read_file` (a UTF-8 text file, up to 1 MB) and
+`write_file` (creates a file, with its folders, or replaces it whole). A new
+file is written at once; replacing a file that already exists asks you first,
+in the chat (*Replace notes.md, a file that already exists*), and nothing is
+written until you approve — decline, and the agent is told so. There is
+no delete. Every path is read from that folder, and one that leads out of it —
+`..`, an absolute path elsewhere, a symbolic link pointing away — is refused
+with the reason. Decks are not files of the folder: the agent makes and
+changes them with its `decks_` tools, and uses the file tools for your
+other files. The terminal prints where the MCP server is and its tools
+(`The agent's MCP server: http://127.0.0.1:<port>/mcp (tools: …)`), and the
+page reads it from `GET /config` (`mcp_server`). The tools write as you, so,
+as the sandbox, the MCP server answers this machine's own page only: a
+request from another site, or to a name that is not a loopback one, is
+refused.
+
+The chat's footer has a **model menu**: the models Datalayer AI inference
+routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
+model picked answers the next message, on your account's credits.
 
 In an Agent (`@datalayer/agent-runtimes`), `@datalayer/agent-plugin-decks`
 mounts this plugin beside the chat — the list in the sidebar, a **Deck**
@@ -483,7 +1230,7 @@ make build-app        # the interface → share/datalayer/reactor/apps/decks
 make build-extension  # the container → share/datalayer/reactor/extensions/decks
 make wheel            # both, then the wheel (hatch_build.py builds what is missing)
 make test
-make dev-app          # Rsbuild on :5190, against `datalayer decks serve` on :8797
+make dev-app          # Rsbuild on :5190, against `datalayer decks server` on :8797
 make example          # serve examples/welcome/welcome.yaml directly
 ```
 

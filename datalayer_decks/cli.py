@@ -10,11 +10,14 @@ and the ``datalayer`` command gains a ``decks`` group — nobody has to know
 which package a feature ships in. On its own, ``decks`` runs the
 same group.
 
-    datalayer decks serve          # the API and the interface, one origin
-    datalayer decks serve talk.yaml  # load and open one YAML deck
-    datalayer decks pdf talk.yaml    # the deck's print view saved as talk.pdf
-    datalayer decks collage talk.yaml  # every slide on one page: talk-collage.png and .pdf
+    datalayer decks server          # the API and the interface, one origin
+    datalayer decks server talk.deck  # load and open one deck file
+    datalayer decks pdf talk.deck    # the deck's print view saved as talk.pdf
+    datalayer decks collage talk.deck  # every slide on one page: talk-collage.png and .pdf
+    datalayer decks pptx talk.deck   # one picture a slide, with its notes: talk.pptx
+    datalayer decks from-pptx talk.pptx  # a PowerPoint file read into talk.deck
     datalayer decks ls             # what the store holds
+    datalayer decks repair         # .yaml and JSON decks made .deck files, every deck checked
     datalayer decks show <id>
     datalayer decks delete <id>
 """
@@ -30,9 +33,9 @@ import tempfile
 import threading
 import time
 import webbrowser
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Iterator, Optional
 from urllib.parse import urlencode
 
 import typer
@@ -40,7 +43,10 @@ import yaml
 from reactor import PluginManifest
 
 from .__version__ import __version__
-from .storage import DeckNotFound, DeckStore, InvalidDeckId, split_id
+from .storage import DECK_SUFFIX, EARLIER_SUFFIXES, DeckNotFound, DeckStore, InvalidDeckId, split_id
+
+if TYPE_CHECKING:
+    from rich.console import Console
 
 app = typer.Typer(
     name="decks",
@@ -57,7 +63,7 @@ def _store(decks_dir: Optional[Path]) -> DeckStore:
 
 
 def _load_deck(path: Path) -> dict[str, Any]:
-    """Read a YAML (or JSON, which is YAML) deck and reject obvious mistakes."""
+    """Read a deck file, whatever its name: YAML (or JSON, which is YAML); reject obvious mistakes."""
     try:
         value = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as error:
@@ -72,32 +78,81 @@ def _load_deck(path: Path) -> dict[str, Any]:
     return value
 
 
-def _plugin_names(values: Optional[list[str]]) -> list[str]:
-    """``--reactor-plugins a,b --reactor-plugins c`` → ``["a", "b", "c"]``, once each."""
-    names: list[str] = []
-    for value in values or []:
-        for name in value.split(","):
-            name = name.strip()
-            if name and name not in names:
-                names.append(name)
-    return names
-
-
 def _file_slug(path: Path) -> str:
     """Turn a filename into the same conservative address the store accepts."""
     slug = _SLUG_CHARACTER.sub("-", path.stem.lower()).strip("-._")
     return (slug or "deck")[:64]
 
 
+#: The animated character that runs beside the line while Jupyter starts.
+WAITING_SPINNER = "runner"
+
+
+def starting_jupyter_message(folder: Path) -> str:
+    """The line shown while Jupyter starts, naming the folder its kernel runs in."""
+    return f"Starting Jupyter in {folder}…"
+
+
+@contextmanager
+def waiting_for_jupyter(folder: Path, console: Optional["Console"] = None) -> Iterator[None]:
+    """Show that Jupyter is starting until the block ends.
+
+    On a terminal, an animated character runs beside the line, which is
+    cleared once Jupyter answers (or fails); elsewhere (a pipe, a log, CI)
+    the line is printed once, plain.
+    """
+    from rich.console import Console
+
+    console = console or Console(stderr=True)
+    message = starting_jupyter_message(folder)
+    if not console.is_terminal:
+        console.print(message, highlight=False, markup=False, soft_wrap=True)
+        yield
+        return
+    with console.status(message, spinner=WAITING_SPINNER):
+        yield
+
+
+@contextmanager
+def _serving_sandbox(host: str) -> Iterator[Any]:
+    """The agent's code sandbox for as long as the command serves, its start waited for.
+
+    ``reactor.sandbox.serving_sandbox`` with :func:`waiting_for_jupyter`
+    around the start only: the sandbox's ready line is printed once the
+    waiting line is cleared, since a line printed while the animation runs
+    is erased with it. Jupyter that does not answer within reactor's
+    ``STARTUP_TIMEOUT`` ends the command with the reason (exit code 1), as
+    does an interface refused a sandbox (then without the waiting line).
+    """
+    from reactor.sandbox import SANDBOX_TOOLS, SandboxUnavailable, is_loopback, start_local_sandbox
+
+    folder = Path.cwd().resolve()
+    try:
+        with waiting_for_jupyter(folder) if is_loopback(host) else nullcontext():
+            sandbox = start_local_sandbox(folder, host=host)
+    except SandboxUnavailable as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from error
+    typer.secho(
+        f"The agent's code sandbox: a Jupyter kernel in {sandbox.root} (tools: {', '.join(SANDBOX_TOOLS)})",
+        fg=typer.colors.GREEN,
+        err=True,
+    )
+    try:
+        yield sandbox
+    finally:
+        sandbox.stop()
+
+
 @app.command()
-def serve(
+def server(
     deck: Optional[Path] = typer.Argument(
         None,
         exists=True,
         dir_okay=False,
         readable=True,
         resolve_path=True,
-        help="A YAML deck to serve directly.",
+        help="A .deck file to serve directly.",
     ),
     port: int = typer.Option(DEFAULT_PORT, help="Port to listen on."),
     host: str = typer.Option("127.0.0.1", help="Interface to bind."),
@@ -107,18 +162,15 @@ def serve(
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
-    reactor_plugins: Optional[list[str]] = typer.Option(
-        None,
-        "--reactor-plugins",
-        help=(
-            "Optional interface plugins to activate, by name; repeat the option or "
-            "separate names with commas. Known: ai-agents (the Decks agent "
-            "beside the decks, on a temporary key)."
-        ),
-    ),
 ) -> None:
-    """Serve the decks API and interface, optionally opening one YAML deck."""
+    """Serve the decks API and interface, optionally opening one deck file.
+
+    The agent beside the decks gets a code sandbox: a Jupyter kernel on this
+    machine, working in the folder the command runs in; and an MCP
+    server at /mcp whose tools list, read and write the files of that folder.
+    """
     from reactor.host import run_reactor_host
+    from reactor_mcp_server import local_mcp_line
 
     from .host import create_app, ui_directory
 
@@ -140,7 +192,7 @@ def serve(
             raise typer.BadParameter(str(error), param_hint="DECK") from error
 
     # A directly served file is copied to an ephemeral store unless the caller
-    # explicitly chose a persistent one. This keeps `serve talk.yaml` from
+    # explicitly chose a persistent one. This keeps `server talk.deck` from
     # quietly modifying ~/.datalayer/decks.
     temporary: tempfile.TemporaryDirectory[str] | None = None
     selected_dir = decks_dir
@@ -154,21 +206,30 @@ def serve(
             assert selected_dir is not None
             slug = _file_slug(deck)
             DeckStore(selected_dir).put("local", slug, specification)
-        plugins = _plugin_names(reactor_plugins)
-        application = create_app(with_ui=ui, decks_dir=selected_dir, reactor_plugins=plugins)
         path = f"decks/local/{slug}" if specification is not None else ""
         url = f"http://{host}:{port}/{path}"
-        typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
-        if plugins:
-            typer.secho(f"Reactor plugins: {', '.join(plugins)}", fg=typer.colors.GREEN, err=True)
-        if open_browser and ui:
-            # Best effort, and only once the server is about to listen. A headless
-            # machine simply has no browser to open.
-            try:
-                webbrowser.open(url)
-            except Exception:  # noqa: BLE001
-                pass
-        run_reactor_host(application, host=host, port=port, reload=reload)
+        # Before the host listens: a sandbox that cannot start ends the command.
+        with _serving_sandbox(host) as sandbox:
+            # The agent's MCP server works in the sandbox's folder: loopback only, as it.
+            application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
+            typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
+            unrepaired = DeckStore(selected_dir).earlier_decks()
+            if unrepaired:
+                typer.secho(
+                    f"{len(unrepaired)} deck(s) stored as .yaml or JSON are not listed: "
+                    "`datalayer decks repair` makes them .deck files.",
+                    fg=typer.colors.YELLOW,
+                    err=True,
+                )
+            typer.secho(f"Datalayer Decks on {url}", fg=typer.colors.GREEN, err=True)
+            if open_browser and ui:
+                # Best effort, and only once the server is about to listen. A headless
+                # machine simply has no browser to open.
+                try:
+                    webbrowser.open(url)
+                except Exception:  # noqa: BLE001
+                    pass
+            run_reactor_host(application, host=host, port=port, reload=reload)
     finally:
         if old_directory is None:
             os.environ.pop("DATALAYER_DECKS_DIR", None)
@@ -348,6 +409,71 @@ def collage(
     typer.echo(f"{pdf_target}: 1 page")
 
 
+@app.command()
+def pptx(
+    deck: Path = _DECK_ARGUMENT,
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="The .pptx to write (else the deck's name with .pptx, beside it)."
+    ),
+    scale: float = typer.Option(2.0, help="Device pixel ratio of each slide's capture (1 for a lighter file)."),
+    theme: Optional[str] = _THEME_OPTION,
+    mode: Optional[str] = _MODE_OPTION,
+    wait: float = _WAIT_OPTION,
+) -> None:
+    """Export a YAML deck to PowerPoint: one picture a slide, with its notes.
+
+    Needs the pptx extra: pip install 'datalayer_decks[pptx]' && playwright install chromium.
+    """
+    try:
+        from .pptx import pptx_from_pictures
+
+        import pptx as _python_pptx  # noqa: F401
+    except ImportError as error:
+        raise typer.BadParameter(
+            "python-pptx is needed: pip install 'datalayer_decks[pptx]' && playwright install chromium"
+        ) from error
+
+    target = (output or deck.with_suffix(".pptx")).resolve()
+    with _print_view(deck, theme, mode, wait, scale) as page:
+        slides = page.query_selector_all(".pdf-page") or page.query_selector_all(".reveal .slides section")
+        if not slides:
+            raise typer.BadParameter("The print view drew no slide.", param_hint="DECK")
+        pictures = [slide.screenshot() for slide in slides]
+    specification = _load_deck(deck)
+    notes = [slide.get("notes") if isinstance(slide, dict) else None for slide in specification.get("slides") or []]
+    title = (specification.get("deck") or {}).get("title") or _title_of(deck.stem)
+    target.write_bytes(pptx_from_pictures(pictures, notes, title))
+    typer.echo(f"{target}: {len(pictures)} slides")
+
+
+@app.command("from-pptx")
+def from_pptx(
+    presentation: Path = typer.Argument(
+        ..., exists=True, dir_okay=False, readable=True, resolve_path=True, help="The PowerPoint file (.pptx)."
+    ),
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o", help="The deck file to write (else the file's name with .deck, beside it)."
+    ),
+) -> None:
+    """Import a PowerPoint file as a .deck file, with its speaker notes.
+
+    Each slide becomes a title, bullets, image or section slide.
+
+    Needs python-pptx: pip install 'datalayer_decks[pptx]'.
+    """
+    try:
+        from .pptx import deck_from_pptx
+
+        spec = deck_from_pptx(presentation.read_bytes(), presentation.name)
+    except ImportError as error:
+        raise typer.BadParameter("python-pptx is needed: pip install 'datalayer_decks[pptx]'") from error
+    except Exception as error:  # python-pptx raises its own errors on a file that is not a .pptx
+        raise typer.BadParameter(f"Not a PowerPoint file: {error}", param_hint="PRESENTATION") from error
+    target = (output or presentation.with_suffix(DECK_SUFFIX)).resolve()
+    target.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    typer.echo(f"{target}: {len(spec['slides'])} slides")
+
+
 @app.command("ls")
 def list_decks(
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
@@ -375,6 +501,58 @@ def list_decks(
         slides = len(record.spec.get("slides", []))
         table.add_row(record.id, str(slides), title, str(store._path(record.id)))
     Console().print(table)
+
+
+@app.command()
+def repair(
+    folder: Optional[Path] = typer.Argument(
+        None, help="The folder of decks (else --decks-dir, else $DATALAYER_DECKS_DIR, else ~/.datalayer/decks)."
+    ),
+    decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
+) -> None:
+    """Make every deck of a folder a .deck file, and check each one.
+
+    Each JSON deck is converted (read back to prove it is the same deck) and
+    its JSON removed. A JSON file that cannot be read stops the repair, with
+    where and why. Each .yaml or .yml deck is renamed .deck, and the store's
+    backups with it; a .deck file already there is never overwritten. Then
+    every deck is parsed and checked as the interface checks a deck, and each
+    issue is printed. Running it again changes nothing.
+    """
+    from datalayer_decks.repair import repair as run_repair
+
+    directory = (folder or _store(decks_dir).directory).expanduser()
+    if not directory.is_dir():
+        typer.secho(f"{directory} is not a folder.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Repairing the decks in {directory}")
+    report = run_repair(directory, say=typer.echo)
+    if report.stopped is not None:
+        typer.secho(f"Stopped at {report.stopped.path}:", fg=typer.colors.RED, err=True)
+        for line in report.stopped.issues:
+            typer.secho(f"  {line}", fg=typer.colors.RED, err=True)
+        typer.secho(
+            f"{len(report.converted)} deck(s) converted and {len(report.renamed)} renamed before it; "
+            "nothing after it was touched. "
+            "Fix that file (or move it away), then repair again.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    for problem in report.problems:
+        typer.secho(f"{problem.path.relative_to(directory)}:", fg=typer.colors.RED, err=True)
+        for line in problem.issues:
+            typer.secho(f"  {line}", err=True)
+    sound = len(report.checked) - len(report.problems)
+    summary = (
+        f"{len(report.converted)} converted from JSON, {len(report.renamed)} renamed to {DECK_SUFFIX}"
+        + (f" ({report.backups_renamed} backups too)" if report.backups_renamed else "")
+        + (f", {len(report.removed)} .yaml removed (same as their {DECK_SUFFIX})" if report.removed else "")
+        + f", {len(report.checked)} checked, {sound} sound"
+    )
+    if report.problems:
+        typer.secho(f"{summary}, {len(report.problems)} with issues.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    typer.secho(f"{summary}.", fg=typer.colors.GREEN)
 
 
 def _with_title(value: Any, title: str) -> Any:
@@ -413,26 +591,31 @@ def _title_of(name: str) -> str:
 @app.command()
 def new(
     deck: str = typer.Argument(
-        ..., help="A YAML file (a name ending in .yaml or .yml), or a deck id in the store (`collection/slug` or `slug`)."
+        ..., help="A deck file (a name ending in .deck), or a deck id in the store (`collection/slug` or `slug`)."
     ),
     title: Optional[str] = typer.Option(None, "--title", help="Its title (else made from its name)."),
     subtitle: Optional[str] = typer.Option(None, "--subtitle", help="Its subtitle, on the cover too."),
     template: Optional[str] = typer.Option(None, "--template", help="Its template (else datalayer)."),
     decks_dir: Optional[Path] = typer.Option(None, "--decks-dir"),
 ) -> None:
-    """Create the deck New deck creates in the interface: a YAML file, or a deck in the store.
+    """Create the deck New deck creates in the interface: a .deck file, or a deck in the store.
 
     An existing one is refused.
     """
-    if deck.endswith((".yaml", ".yml")):
+    if deck.endswith(DECK_SUFFIX):
         path = Path(deck)
         if path.exists():
             typer.secho(f"{path} exists already.", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
         spec = starter_deck(title or _title_of(path.stem), subtitle, template)
         path.write_text(yaml.safe_dump(spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
-        typer.echo(f"Created {path}. Open it with `datalayer decks serve {path}`.")
+        typer.echo(f"Created {path}. Open it with `datalayer decks server {path}`.")
         return
+    if deck.endswith(EARLIER_SUFFIXES):
+        typer.secho(
+            f"A deck file is named {DECK_SUFFIX}: {Path(deck).with_suffix(DECK_SUFFIX)}.", fg=typer.colors.RED, err=True
+        )
+        raise typer.Exit(code=1)
     store = _store(decks_dir)
     try:
         collection, slug = split_id(deck)
@@ -447,7 +630,7 @@ def new(
         typer.secho(f"There is a deck {deck} already.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
     record = store.put(collection, slug, starter_deck(title or _title_of(slug), subtitle, template))
-    typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks serve`.")
+    typer.echo(f"Created {record.id} in {store._path(record.id)}. Open it with `datalayer decks server`.")
 
 
 @app.command()
@@ -495,7 +678,7 @@ ABOUT_LINES: tuple[tuple[str, str], ...] = (
 )
 #: The commands `decks about` points at first.
 ABOUT_COMMANDS: tuple[tuple[str, str], ...] = (
-    ("datalayer decks serve [DECK]", "the decks in your browser"),
+    ("datalayer decks server [DECK]", "the decks in your browser"),
     ("datalayer decks new DECK", "the starter deck, as New deck makes it"),
     ("datalayer decks ls", "the decks of the store"),
     ("datalayer decks pdf DECK", "the print view as a PDF"),
@@ -540,7 +723,7 @@ def about() -> None:
 manifest = PluginManifest(
     name="decks",
     version=__version__,
-    description="The `decks` command group: about, new, serve, ls, show, delete, pdf, collage.",
+    description="The `decks` command group: about, new, server, ls, show, delete, pdf, collage.",
     author="Datalayer",
     tags=["cli", "decks"],
 )

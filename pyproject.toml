@@ -11,9 +11,12 @@ name = "datalayer_decks"
 dynamic = ["version"]
 description = "Datalayer Decks: presentations described as data, served with their Reactor interface by one command"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-  "datalayer_reactor>=1.3.7",
+  # `serve` gives its agent a code sandbox: a Jupyter kernel (reactor.sandbox).
+  "datalayer_reactor[sandbox]>=1.5.5",
+  # `server` gives its agent an MCP server: the file tools of its folder (reactor_mcp_server).
+  "reactor_mcp_server>=1.5.10",
   "fastapi>=0.115.0",
   "pydantic>=2.8.0",
   "PyYAML>=6.0",
@@ -22,16 +25,20 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "httpx>=0.27"]
+test = ["pytest>=8", "httpx>=0.27", "python-pptx>=1.0.2"]
 # `datalayer decks pdf` and `collage`: the print view captured by headless Chromium
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
+# `datalayer decks pptx` and `from-pptx`: the export captures each slide of the print
+# view in headless Chromium (as `collage` does) and writes one picture a slide, with
+# its speaker notes; the import reads a .pptx into a deck with python-pptx alone.
+pptx = ["python-pptx>=1.0.2", "playwright>=1.40", "pillow>=10"]
 
-# The command: the `decks` group on its own — `decks serve`.
+# The command: the `decks` group on its own — `decks server`.
 [project.scripts]
 decks = "datalayer_decks.cli:main"
 
-# The same group inside the Datalayer CLI: `datalayer decks serve`. The
+# The same group inside the Datalayer CLI: `datalayer decks server`. The
 # `datalayer` command hosts this entry-point group through the reactor.
 [project.entry-points."datalayer.cli"]
 decks = "datalayer_decks.cli:plugin"

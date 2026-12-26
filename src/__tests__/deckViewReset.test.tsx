@@ -14,7 +14,7 @@
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { DeckView } from '../DeckView';
 import type { DeckSpec } from '../types';
 
@@ -38,6 +38,10 @@ afterEach(() => {
   roots.splice(0).forEach(root => act(() => root.unmount()));
   document.body.innerHTML = '';
 });
+
+// Reveal fits its text on a delayed timer that asks the window for an animation frame: let it run
+// while the window is still there, or it throws after the environment is torn down.
+afterAll(() => new Promise<void>(done => setTimeout(done, 1200)));
 
 const spec = (): DeckSpec => ({
   deck: { title: 'Deck', template: 'datalayer' },
@@ -157,5 +161,23 @@ describe('a line drawn across a change of slide', () => {
       second.dispatchEvent(pointer('pointerup', 10, 10));
     });
     expect(drawingLayer(host).querySelectorAll('path')).toHaveLength(1);
+  });
+});
+
+describe('the deck title', () => {
+  it('shows the deck’s emoji before its title, as its leading visual (the user, 21 December 2026)', () => {
+    const { host } = view({ spec: { ...spec(), deck: { ...spec().deck, emoji: '🏛️', icon: 'law' } } });
+    const heading = host.querySelector('h2') as HTMLElement;
+    const mark = heading.firstElementChild as HTMLElement;
+    expect(mark.getAttribute('data-deck-emoji')).toBe('🏛️');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(heading.textContent).toBe('🏛️Deck');
+  });
+
+  it('shows the title alone when the deck names no emoji', () => {
+    const { host } = view({ spec: spec() });
+    const heading = host.querySelector('h2') as HTMLElement;
+    expect(heading.querySelector('[data-deck-emoji]')).toBeNull();
+    expect(heading.textContent).toBe('Deck');
   });
 });

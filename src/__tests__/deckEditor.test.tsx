@@ -99,6 +99,35 @@ describe('the editor with no backend', () => {
     expect(html).not.toContain('data-deck-save');
   });
 
+  it('fits the width it is given: one column that does not grow, a toolbar that wraps', async () => {
+    const host = mount(createElement(DeckEditor, { defaultValue: spec }));
+    await settle();
+    const editor = host.querySelector('[data-deck-editor]') as HTMLElement;
+    expect(getComputedStyle(editor).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    const controls = host.querySelector('[data-deck-controls]') as HTMLElement;
+    expect(controls.getAttribute('data-deck-controls')).toBe('wrap');
+    expect(getComputedStyle(controls).flexWrap).toBe('wrap');
+    expect(getComputedStyle(controls.closest('[data-deck-editor] > *') as HTMLElement).gridTemplateColumns).toBe('minmax(0, 1fr)');
+  });
+
+  it('starts with the thumbnails closed and marks alone on its buttons for a host that asks', async () => {
+    const plain = mount(createElement(DeckEditor, { defaultValue: spec }));
+    await settle();
+    expect(plain.querySelector('nav[aria-label="Thumbnails"]')).not.toBeNull();
+    expect(plain.querySelector('[data-deck-controls]')?.hasAttribute('data-deck-controls-marks')).toBe(false);
+    const asked = mount(createElement(DeckEditor, { defaultValue: spec, thumbnailsOpen: false, markControls: true }));
+    await settle();
+    expect(asked.querySelector('nav[aria-label="Thumbnails"]')).toBeNull();
+    const controls = asked.querySelector('[data-deck-controls]') as HTMLElement;
+    expect(controls.hasAttribute('data-deck-controls-marks')).toBe(true);
+    // The marks still wrap, and every button keeps its word as its name.
+    expect(controls.getAttribute('data-deck-controls')).toBe('wrap');
+    const word = controls.querySelector('[data-component="text"]') as HTMLElement;
+    expect(word.textContent).not.toBe('');
+    expect(getComputedStyle(word).position).toBe('absolute');
+    expect(getComputedStyle(word).width).toBe('1px');
+  });
+
   it('refuses to draw without a deck', () => {
     expect(() => renderToStaticMarkup(createElement(DeckEditor, {}))).toThrow(
       'DeckEditor needs a deck: `value`, `defaultValue` or `store`.',

@@ -15,13 +15,24 @@
  * The catalog itself lives in `registry/catalog`: this store only points into
  * it. Creating a deck registers it there (source `session`) and, when the
  * plugin was given a backend, saves it through the API so it is there after a
- * refresh.
+ * refresh. A deck opened from one of the reader's spaces (`openSpaceDeck`)
+ * is registered the same way (source `space`), and its changes are written
+ * back to the space instead.
  *
  * @module plugin/store
  */
 
 import starterDeck from './starterDeck.json';
 import { useSyncExternalStore } from 'react';
+import { deckSpecToYaml } from '../specYaml';
+import {
+  addDeckComponent,
+  findDeckComponent,
+  removeDeckComponent,
+  renameDeckComponent,
+  updateDeckComponent,
+} from '../deckComponents/spec';
+import type { OpenArtifactRequest } from '@datalayer/reactor';
 import {
   deckById,
   deckId,
@@ -30,12 +41,14 @@ import {
   registerDecks,
   subscribeDecks,
   unregisterDeck,
+  wholeDeckSpec,
   type DeckEntry,
 } from '../registry/catalog';
 import type { DeckSpec, SlideSpec } from '../types';
 import { DECK_CONTROLS, type DeckControl } from '../deckControls';
 import { stashDeckForPrint } from '../printStash';
 import { validateDeck, type DeckIssue } from '../validation';
+import { isExample } from './sections';
 
 export type DecksState = {
   /** The id of the open deck, or none — the list is shown instead. */
@@ -44,6 +57,11 @@ export type DecksState = {
   slide: number;
   /** Whether the "new deck" dialog is on screen. */
   creating: boolean;
+  /**
+   * The example the dialog opens on, by id, when the command that opened it
+   * named one (`decks.new` with `example`); the starter tour otherwise.
+   */
+  startFrom?: string;
   /** The deck the rename dialog is open for, by id. */
   renaming?: string;
   /** The deck the delete confirmation is open for, by id. */
@@ -52,6 +70,11 @@ export type DecksState = {
   backendUrl?: string;
   /** The last thing the backend said that went wrong, for the list to show. */
   error?: string;
+  /**
+   * Where the last write of a deck stands, for the Save button above the open
+   * deck: being written, written, or refused (then Save tries again).
+   */
+  saving?: 'saving' | 'saved' | 'failed';
   /**
    * Whether the reader may rename and delete decks. True unless the host
    * says otherwise (`configureDecksManagement`): a host with accounts turns
@@ -81,6 +104,17 @@ export type DecksState = {
    * in their browser and the deck is not changed.
    */
   editable: boolean;
+  /**
+   * Whether the open deck's texts are edited in place on a double-click
+   * (`DeckView`'s `editText`), saved like any other change. Only when the
+   * deck is `editable` and the host asks: a catalog of bundled decks, whose
+   * copy lasts until the page reloads, leaves it off.
+   */
+  editText?: boolean;
+  /** Whether the host's page frames the open deck (`DeckView`'s `wide`). */
+  wide?: boolean;
+  /** Whether the thumbnails start open (`DeckView`'s `thumbnailsOpen`); they do when unsaid. */
+  thumbnailsOpen?: boolean;
 };
 
 const FIRST_FRAME: DecksState = {
@@ -125,7 +159,8 @@ export const useOpenDeck = (): DeckEntry | undefined => {
 };
 
 export const openDeck = (id: string, slide = 1): void =>
-  set({ selected: id, slide, revealed: state.revealed + 1 });
+  // Another deck: the last write's state was the previous one's.
+  set({ selected: id, slide, revealed: state.revealed + 1, ...(id === state.selected ? {} : { saving: undefined }) });
 export const closeDeck = (): void =>
   set({ selected: undefined, slide: 1, revealed: state.revealed + 1 });
 export const goToSlide = (slide: number): void => set({ slide: Math.max(1, slide) });
@@ -135,8 +170,17 @@ export const nextSlide = (): void => {
   set({ slide: Math.min(total || 1, state.slide + 1) });
 };
 export const previousSlide = (): void => set({ slide: Math.max(1, state.slide - 1) });
-export const beginNewDeck = (): void => set({ creating: true });
-export const cancelNewDeck = (): void => set({ creating: false });
+/**
+ * Open the "new deck" dialog, on an example when one is named. Throws on an
+ * id that names no example, before anything opens.
+ */
+export const beginNewDeck = (example?: string): void => {
+  if (example !== undefined) {
+    exampleById(example);
+  }
+  set({ creating: true, startFrom: example });
+};
+export const cancelNewDeck = (): void => set({ creating: false, startFrom: undefined });
 /** Open the rename dialog for a deck — the open one when none is named. */
 export const beginRename = (id?: string): void => {
   if (!state.canManage) {
@@ -185,16 +229,25 @@ export const configureDecksManagement = (allowed: boolean): void => {
  */
 export const configureDeckControls = (
   controls: readonly DeckControl[],
-  options: { editable: boolean },
+  options: Pick<DecksState, 'editable' | 'editText' | 'wide' | 'thumbnailsOpen'>,
 ): void => {
   if (
     state.editable === options.editable &&
+    state.editText === options.editText &&
+    state.wide === options.wide &&
+    state.thumbnailsOpen === options.thumbnailsOpen &&
     state.controls.length === controls.length &&
     state.controls.every((control, index) => control === controls[index])
   ) {
     return;
   }
-  set({ controls: [...controls], editable: options.editable });
+  set({
+    controls: [...controls],
+    editable: options.editable,
+    editText: options.editText,
+    wide: options.wide,
+    thumbnailsOpen: options.thumbnailsOpen,
+  });
 };
 
 /** For tests: back to the first frame. */
@@ -216,8 +269,52 @@ export const slugify = (title: string): string =>
 export type NewDeckInput = {
   title: string;
   subtitle?: string;
+  /** The starter tour's template; an example keeps its own. */
   template?: string;
   collection?: string;
+  /** The id of an example to start from (`listExamples`), instead of the starter tour. */
+  example?: string;
+};
+
+/** The examples a new deck may start from: the catalog's Examples section, live. */
+export const listExamples = (): DeckEntry[] => listDecks().filter(isExample);
+
+/** An example by id, or a sentence naming the ones there are. */
+export const exampleById = (id: string): DeckEntry => {
+  const entry = deckById(id);
+  if (entry && isExample(entry)) {
+    return entry;
+  }
+  const known = listExamples().map(deckId);
+  throw new Error(
+    known.length > 0
+      ? `There is no example ${id}. The examples are: ${known.join(', ')}.`
+      : `There is no example ${id}: this page has no examples.`,
+  );
+};
+
+/**
+ * A copy of an example under the author's title: on the deck and on its
+ * opening title slide. The subtitle the author gave replaces the example's
+ * where the example has one. The example itself is left as it is.
+ */
+const fromExample = async (example: DeckEntry, title: string, subtitle?: string): Promise<DeckSpec> => {
+  // The whole example: a copy draws from its own code, the components the example may keep aside included.
+  const copy = JSON.parse(JSON.stringify(await wholeDeckSpec(example))) as DeckSpec;
+  const retitle = <T extends { title?: string; subtitle?: string }>(target: T): T => ({
+    ...target,
+    title,
+    ...(subtitle && target.subtitle ? { subtitle } : {}),
+  });
+  const [first, ...rest] = copy.slides;
+  return {
+    ...copy,
+    deck: retitle(copy.deck),
+    slides:
+      first?.type === 'title'
+        ? [retitle(first as SlideSpec & { title?: string; subtitle?: string }) as SlideSpec, ...rest]
+        : copy.slides,
+  };
 };
 
 /** Every string of a value with `{title}` said as the deck's title. */
@@ -243,8 +340,15 @@ const withTitle = (value: unknown, title: string): unknown => {
  * Declared once, in `starterDeck.json` (`{title}` standing for the title):
  * `datalayer decks new` writes the same deck from its copy,
  * `datalayer_decks/starter_deck.json`, and a test keeps the two equal.
+ *
+ * Given an `example`, a copy of that example instead (`fromExample`), with
+ * its components: an id that names no example rejects, and so does an
+ * example whose components cannot be loaded.
  */
-export const newDeckSpec = ({ title, subtitle, template }: NewDeckInput): DeckSpec => {
+export const newDeckSpec = async ({ title, subtitle, template, example }: NewDeckInput): Promise<DeckSpec> => {
+  if (example !== undefined) {
+    return fromExample(exampleById(example), title, subtitle);
+  }
   const spec = withTitle(starterDeck, title) as DeckSpec;
   return {
     ...spec,
@@ -321,35 +425,68 @@ const assertSpec = (spec: unknown): DeckSpec => {
   return candidate;
 };
 
+/** What a deck is sent to the decks server as: YAML, the way it is stored. */
+export const DECK_CONTENT_TYPE = 'application/yaml';
+
+/** A deck's address as the write routes take it: `?collection=…&slug=…`. */
+const addressQuery = (collection: string | undefined, slug: string): string =>
+  `?${new URLSearchParams({ collection: collection ?? '', slug })}`;
+
 /**
  * Save through the API when the plugin was given one; report, never throw.
  *
- * The catalog is already updated by the time this runs, so a backend that is
- * down costs a message in the list rather than the deck on screen.
+ * A deck is sent as YAML (`Content-Type: application/yaml`), its address in
+ * the query; a delete sends nothing. The catalog is already updated by the
+ * time this runs, so a backend that is down costs a message in the list
+ * rather than the deck on screen.
  */
 const persist = async (
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
-  body: unknown,
+  spec: DeckSpec | undefined,
   failure: string,
 ): Promise<void> => {
   const base = state.backendUrl;
   if (!base) {
     return;
   }
+  set({ saving: 'saving' });
   try {
     const response = await fetch(`${base}${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: spec === undefined ? undefined : { 'content-type': DECK_CONTENT_TYPE },
+      body: spec === undefined ? undefined : deckSpecToYaml(spec),
     });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      throw new Error(await refusalOf(response));
     }
-    set({ error: undefined });
+    set({ error: undefined, saving: 'saved' });
   } catch (error) {
-    set({ error: `${failure}: ${String(error)}` });
+    set({ error: `${failure}: ${saveFailureOf(error)}`, saving: 'failed' });
   }
+};
+
+/** What the decks server said when it refused a write: its `detail`, else its status. */
+export const refusalOf = async (response: Response): Promise<string> => {
+  let detail = '';
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    detail = typeof body?.detail === 'string' ? body.detail : '';
+  } catch {
+    // Not JSON: the status says it.
+  }
+  if (response.status === 503) {
+    return detail || 'the decks server is busy with another write; try again.';
+  }
+  return detail ? `${detail} (HTTP ${response.status})` : `HTTP ${response.status}`;
+};
+
+/** A save's failure in words: the server's refusal, or that it could not be reached. */
+export const saveFailureOf = (error: unknown): string => {
+  if (error instanceof TypeError) {
+    return 'the decks server cannot be reached.';
+  }
+  return error instanceof Error ? error.message : String(error);
 };
 
 /**
@@ -378,6 +515,7 @@ export const addDeck = async (
     // a "create" that looks like it did nothing.
     set({
       creating: false,
+      startFrom: undefined,
       selected: deckId(entry),
       slide: 1,
       revealed: state.revealed + 1,
@@ -385,8 +523,8 @@ export const addDeck = async (
   }
   await persist(
     'POST',
-    '/decks',
-    { collection: entry.collection ?? '', slug, spec },
+    `/decks${addressQuery(entry.collection, slug)}`,
+    spec,
     'The deck is open but was not saved',
   );
   return { entry, issues: validateDeck(spec) };
@@ -408,11 +546,17 @@ export const replaceDeck = async (
     throw new Error(`There is no deck ${id} to replace.`);
   }
   const spec = assertSpec(input.spec);
+  // A deck of a space keeps its address: it is the artifact's, not the reader's to move.
+  const fixed = current.source === 'space';
   const entry: DeckEntry = {
-    collection: input.collection === undefined ? current.collection : input.collection || undefined,
-    slug: input.slug ? slugify(input.slug) : current.slug,
+    collection: fixed || input.collection === undefined ? current.collection : input.collection || undefined,
+    slug: !fixed && input.slug ? slugify(input.slug) : current.slug,
+    // The spec given is the deck from now on: a loader the entry had is not kept.
     spec,
     source: current.source,
+    space: current.space,
+    // The host's word about its own deck stays with it while it is edited in place.
+    ...(current.componentOrder ? { componentOrder: current.componentOrder } : {}),
   };
   const moved = deckId(entry) !== id;
   if (moved) {
@@ -425,13 +569,92 @@ export const replaceDeck = async (
       slide: Math.min(state.slide, spec.slides.length || 1),
     });
   }
-  await persist(
-    'PUT',
-    `/decks/${id}`,
-    { collection: entry.collection ?? '', slug: entry.slug, spec },
-    'The change is on screen but was not saved',
-  );
+  if (fixed) {
+    await saveToSpace(id, spec);
+  } else {
+    await persist(
+      'PUT',
+      `/decks/${id}${addressQuery(entry.collection, entry.slug)}`,
+      spec,
+      'The change is on screen but was not saved',
+    );
+  }
   return { entry, issues: validateDeck(spec) };
+};
+
+/**
+ * The collection a deck of a space is filed under: its address is
+ * `space/<artifact id>`, one per artifact, whichever space it is in.
+ */
+export const SPACE_COLLECTION = 'space';
+
+/** How each deck of a space is written back, by deck id; none for a copy. */
+const spaceWriters = new Map<string, (spec: DeckSpec) => Promise<void>>();
+
+const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Write a deck of a space back to it; report, never throw, as every save here does. */
+const saveToSpace = async (id: string, spec: DeckSpec): Promise<void> => {
+  const write = spaceWriters.get(id);
+  if (!write) {
+    set({ error: 'This deck is a copy from your space: the change is on screen, not in the space.', saving: 'failed' });
+    return;
+  }
+  set({ saving: 'saving' });
+  try {
+    await write(spec);
+    set({ error: undefined, saving: 'saved' });
+  } catch (error) {
+    set({ error: `The change is on screen but was not saved to the space: ${describeError(error)}`, saving: 'failed' });
+  }
+};
+
+/**
+ * Write the open deck again, as it is on screen: what Save (and Ctrl/⌘+S)
+ * does. Every change is already written as it is made; this is the way to
+ * try again after a refused write, and to be sure.
+ */
+export const saveOpenDeck = async (): Promise<void> => {
+  const id = state.selected;
+  const entry = id ? deckById(id) : undefined;
+  if (!id || !entry) {
+    return;
+  }
+  await replaceDeck(id, { spec: await wholeDeckSpec(entry) });
+};
+
+/**
+ * Open a deck of the reader's spaces, as the reactor's `ArtifactOpeners`
+ * hands it: read its specification, register it (source `space`), open it.
+ * Every later change is written back through the request's `write`; a
+ * request without one opens a copy, and the list says so.
+ *
+ * Rejects with a sentence when the content is not a deck the engine draws.
+ */
+export const openSpaceDeck = async (request: OpenArtifactRequest): Promise<DeckEntry> => {
+  const spec = assertSpec(await request.content.read());
+  const write = request.content.write;
+  const entry: DeckEntry = {
+    collection: SPACE_COLLECTION,
+    slug: slugify(request.id) || request.id,
+    spec,
+    source: 'space',
+    space: {
+      id: request.location?.id ?? '',
+      name: request.location?.name ?? request.location?.handle ?? 'Your space',
+      artifact: request.id,
+      saves: Boolean(write),
+    },
+  };
+  const id = deckId(entry);
+  if (write) {
+    spaceWriters.set(id, (next) => write(next));
+  } else {
+    spaceWriters.delete(id);
+  }
+  registerDecks([entry]);
+  set({ selected: id, slide: 1, revealed: state.revealed + 1, error: undefined });
+  return entry;
 };
 
 /** What a rename may change: the title on the deck, and its address. */
@@ -457,21 +680,26 @@ export const renameDeck = async (id: string, input: RenameInput): Promise<DeckWr
     throw new Error(`There is no deck ${id} to rename.`);
   }
   const title = input.title?.trim() || current.spec.deck.title;
+  const whole = await wholeDeckSpec(current);
   const result = await replaceDeck(id, {
     collection: input.collection === undefined ? undefined : input.collection.trim(),
     slug: input.slug?.trim() || undefined,
-    spec: { ...current.spec, deck: { ...current.spec.deck, title } },
+    spec: { ...whole, deck: { ...whole.deck, title } },
   });
   set({ renaming: undefined });
   return result;
 };
 
-/** Remove a deck from the catalog, and from the server when there is one. */
+/**
+ * Remove a deck from the catalog, and from the server when there is one. A
+ * deck of a space leaves this list only: the space keeps it.
+ */
 export const removeDeck = async (id: string): Promise<boolean> => {
   if (!state.canManage) {
     throw new Error(DECKS_MANAGEMENT_REFUSAL);
   }
-  if (!deckById(id)) {
+  const removed = deckById(id);
+  if (!removed) {
     return false;
   }
   unregisterDeck(id);
@@ -481,6 +709,11 @@ export const removeDeck = async (id: string): Promise<boolean> => {
   });
   if (state.selected === id) {
     closeDeck();
+  }
+  if (removed.source === 'space') {
+    // Out of this list only: the space keeps its deck.
+    spaceWriters.delete(id);
+    return true;
   }
   await persist(
     'DELETE',
@@ -517,7 +750,7 @@ const changeSlides = async (
   }
   const slides = [...current.spec.slides];
   const focus = change(slides);
-  const result = await replaceDeck(id, { spec: { ...current.spec, slides } });
+  const result = await replaceDeck(id, { spec: { ...(await wholeDeckSpec(current)), slides } });
   openDeck(deckId(result.entry), Math.min(Math.max(1, focus), slides.length || 1));
   return result;
 };
@@ -556,6 +789,52 @@ export const deleteSlide = (id: string, slide: number): Promise<DeckWriteResult>
     slides.splice(slide - 1, 1);
     return Math.max(1, slide - 1);
   });
+
+/**
+ * Change the components a deck carries as code, and save the deck. The
+ * change is one of `deckComponents/spec`: it throws, with a sentence, what
+ * it refuses (a name taken, a component a slide still names).
+ */
+const changeComponents = async (id: string, change: (spec: DeckSpec) => DeckSpec): Promise<DeckWriteResult> => {
+  const current = deckById(id);
+  if (!current) {
+    throw new Error(`There is no deck ${id}.`);
+  }
+  return replaceDeck(id, { spec: change(await wholeDeckSpec(current)) });
+};
+
+/** What a component is set to: all of a new one, or what changes of one the deck has. */
+export type DeckComponentInput = {
+  name: string;
+  code?: string;
+  description?: string | null;
+  props?: Record<string, unknown> | null;
+};
+
+/** Add a component to a deck, or change the one of that name. */
+export const setDeckComponent = (id: string, input: DeckComponentInput): Promise<DeckWriteResult> =>
+  changeComponents(id, spec =>
+    findDeckComponent(spec, input.name)
+      ? updateDeckComponent(spec, input.name, {
+          code: input.code,
+          description: input.description,
+          props: input.props,
+        })
+      : addDeckComponent(spec, {
+          name: input.name,
+          code: input.code as string,
+          description: input.description ?? undefined,
+          props: input.props ?? undefined,
+        }),
+  );
+
+/** Rename a deck's component, in the slides that name it too. */
+export const renameComponentOfDeck = (id: string, from: string, to: string): Promise<DeckWriteResult> =>
+  changeComponents(id, spec => renameDeckComponent(spec, from, to));
+
+/** Remove a deck's component; refused while a slide names it. */
+export const removeComponentOfDeck = (id: string, name: string): Promise<DeckWriteResult> =>
+  changeComponents(id, spec => removeDeckComponent(spec, name));
 
 /** What presenting came to. Browsers grant fullscreen only from a person's click. */
 export type PresentOutcome = 'entered' | 'exited' | 'blocked' | 'none';
@@ -610,20 +889,23 @@ export const printOpenDeck = (): { path: string; opened: boolean } | undefined =
   }
   const path = deckPrintPath(entry);
   // The deck as it is here, for a tab that would not find it in its catalog.
+  // An entry that keeps its components aside (`loadComponents`) is one a
+  // host registers in its code: the print tab has it in its own catalog,
+  // which wins over what is left here, and loads the components itself.
   stashDeckForPrint(path, entry.spec);
   const opened = window.open(path, '_blank', 'noopener') !== null;
   return { path, opened };
 };
 
 /**
- * Create a deck from a title: the dialog's path. A starter spec, added and
- * opened like any other.
+ * Create a deck from a title: the dialog's path. A starter spec, or a copy of
+ * the example the author chose, added and opened like any other.
  */
 export const createDeck = async (input: NewDeckInput): Promise<DeckEntry> => {
   const { entry } = await addDeck({
     collection: input.collection,
     slug: slugify(input.title),
-    spec: newDeckSpec(input),
+    spec: await newDeckSpec(input),
   });
   return entry;
 };

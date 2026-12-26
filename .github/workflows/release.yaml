@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 env:
-  REACTOR_REF: v1.0.4
+  REACTOR_REF: v1.5.5
   # The npm packages this workflow releases: the root package first (the
   # plugin and the Docusaurus integration depend on it as a peer).
   NPM_PACKAGES: . plugins/ai-agents integrations/docusaurus

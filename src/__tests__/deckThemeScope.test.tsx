@@ -8,7 +8,7 @@
  * A deck's appearance is the deck's alone (the user, 30 November 2026): the
  * deck is drawn in its own theme and colour mode, and the page around it —
  * the host's provider, the document's root, the page-wide override — keeps
- * the host's. Follow the site wears the host's theme.
+ * the host's. Follow the host wears the host's theme.
  */
 
 import { act, createElement } from 'react';
@@ -89,6 +89,14 @@ describe('the deck’s appearance, scoped to the deck', () => {
     const host = page(deck({ theme: 'matrix', colorMode: 'dark' }), false);
     expect(modeAround(host.querySelector('.dla-deck-frame'))).toBe('dark');
     expect(getDeckThemeOverride()).toEqual({});
+  });
+
+  it('paints nothing around the slide: the scope is wider than the 16:9 frame', () => {
+    const host = page(deck({ theme: 'matrix', colorMode: 'dark' }), true);
+    const scope = host.querySelector('.dla-deck-frame')?.parentElement?.closest('[data-color-mode]') as HTMLElement;
+    expect(scope).not.toBeNull();
+    expect(scope.style.backgroundImage).toBe('none');
+    expect(scope.style.backgroundColor).toBe('transparent');
   });
 
   it('follows the site when the deck asks nothing', () => {

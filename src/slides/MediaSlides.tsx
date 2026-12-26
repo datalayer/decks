@@ -6,8 +6,8 @@
 
 import type { JSX } from 'react';
 import { SlideFrame } from '../chrome/SlideFrame';
-import { inline } from '../inline';
-import { deckComponent } from '../registry/components';
+import { EditableText } from '../EditableText';
+import { NamedDeckComponent } from '../deckComponents/DeckComponentsContext';
 import { Bullets, CodeBlock, stepped } from './Blocks';
 import type {
   ArtifactSlideSpec,
@@ -30,7 +30,6 @@ export const ArtifactSlide = ({
   total,
 }: SlideComponentProps<ArtifactSlideSpec>): JSX.Element => {
   const visual = slide.visual;
-  const Visual = visual.component ? deckComponent(visual.component) : undefined;
   const classes = ['dla-artifact'];
   if (slide.layout === 'wide-right') {
     classes.push('dla-artifact--wide-right');
@@ -58,14 +57,18 @@ export const ArtifactSlide = ({
               alt={visual.alt ?? slide.title}
               className={visual.fit === 'cover' ? 'dla-artifact-image--cover' : undefined}
             />
-          ) : Visual ? (
-            <Visual {...(visual.props ?? {})} />
           ) : (
-            <div className="dla-slide-error">
-              Unknown component <code>{visual.component}</code>.
-            </div>
+            <NamedDeckComponent
+              name={visual.component}
+              props={visual.props}
+              unknown={
+                <div className="dla-slide-error">
+                  Unknown component <code>{visual.component}</code>.
+                </div>
+              }
+            />
           )}
-          {visual.caption && <figcaption>{inline(visual.caption)}</figcaption>}
+          {visual.caption && <figcaption><EditableText at={['visual', 'caption']} text={visual.caption} /></figcaption>}
         </figure>
         {slide.items?.length ? (
           <div className="dla-artifact-callouts">
@@ -115,7 +118,7 @@ export const ImageSlide = ({
     >
       <figure className={classes.join(' ')}>
         <img src={slide.src} alt={slide.alt ?? slide.title ?? ''} />
-        {slide.caption && <figcaption>{inline(slide.caption)}</figcaption>}
+        {slide.caption && <figcaption><EditableText at="caption" text={slide.caption} /></figcaption>}
       </figure>
     </SlideFrame>
   );

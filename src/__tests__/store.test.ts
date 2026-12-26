@@ -7,6 +7,7 @@
 /** The store's writes: what an agent's create/update/delete tools call. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import {
   addDeck,
   beginDelete,
@@ -78,11 +79,11 @@ describe('addDeck', () => {
     const { entry } = await addDeck({ slug: 'saved', spec: spec('Saved') });
     expect(entry.source).toBe('server');
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://backend/decks');
-    expect(JSON.parse(init.body as string)).toMatchObject({
-      collection: '',
-      slug: 'saved',
-    });
+    // The spec as YAML, its address in the query.
+    expect(url).toBe('http://backend/decks?collection=&slug=saved');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/yaml');
+    expect(parseYaml(init.body as string)).toEqual(spec('Saved'));
 
     vi.stubGlobal(
       'fetch',

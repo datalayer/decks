@@ -1,0 +1,206 @@
+{
+  "slideTypes": [
+    "title",
+    "section",
+    "statement",
+    "bullets",
+    "bullets-auto",
+    "numbered",
+    "numbered-auto",
+    "columns",
+    "two-columns",
+    "three-columns",
+    "metrics",
+    "artifact",
+    "image",
+    "screenshot",
+    "quote",
+    "comparison",
+    "flow",
+    "points",
+    "rows",
+    "feature-showcase",
+    "grid",
+    "timeline",
+    "chart",
+    "logos",
+    "code",
+    "mermaid",
+    "component",
+    "closing"
+  ],
+  "templates": [
+    "datalayer",
+    "datalayer-brand",
+    "datalayer-ink",
+    "blank"
+  ],
+  "icons": [
+    "beaker",
+    "book",
+    "briefcase",
+    "broadcast",
+    "checklist",
+    "clock",
+    "cloud",
+    "code",
+    "comment-discussion",
+    "container",
+    "cpu",
+    "credit-card",
+    "database",
+    "device-desktop",
+    "device-mobile",
+    "eye",
+    "file",
+    "file-directory",
+    "git-branch",
+    "globe",
+    "graph",
+    "heart",
+    "history",
+    "hubot",
+    "key",
+    "law",
+    "light-bulb",
+    "link",
+    "lock",
+    "mail",
+    "megaphone",
+    "milestone",
+    "mortar-board",
+    "organization",
+    "package",
+    "people",
+    "person",
+    "plug",
+    "project-roadmap",
+    "report",
+    "rocket",
+    "search",
+    "server",
+    "share",
+    "shield-check",
+    "stack",
+    "star",
+    "sync",
+    "telescope",
+    "terminal",
+    "tools",
+    "trophy",
+    "workflow",
+    "zap"
+  ],
+  "required": {
+    "title": [
+      "title"
+    ],
+    "section": [
+      "title"
+    ],
+    "statement": [
+      "statement"
+    ],
+    "bullets": [
+      "items"
+    ],
+    "bullets-auto": [
+      "items"
+    ],
+    "numbered": [
+      "items"
+    ],
+    "numbered-auto": [
+      "items"
+    ],
+    "metrics": [
+      "metrics"
+    ],
+    "artifact": [
+      "title",
+      "visual"
+    ],
+    "image": [
+      "src"
+    ],
+    "screenshot": [
+      "src"
+    ],
+    "quote": [
+      "quote"
+    ],
+    "comparison": [
+      "columns",
+      "rows"
+    ],
+    "flow": [
+      "items"
+    ],
+    "points": [
+      "items"
+    ],
+    "rows": [
+      "items"
+    ],
+    "feature-showcase": [
+      "title",
+      "coreTitle",
+      "features"
+    ],
+    "grid": [
+      "items"
+    ],
+    "timeline": [
+      "items"
+    ],
+    "chart": [
+      "series"
+    ],
+    "logos": [
+      "logos"
+    ],
+    "code": [
+      "code"
+    ],
+    "mermaid": [
+      "diagram"
+    ],
+    "component": [
+      "component"
+    ],
+    "closing": [
+      "title"
+    ]
+  },
+  "gridMaxColumns": 6,
+  "gridMaxItems": 12,
+  "pointsMaxItems": 5,
+  "rowsMaxItems": 7,
+  "componentName": "^[A-Z][A-Za-z0-9]*$",
+  "componentImports": {
+    "react": "*",
+    "@primer/octicons-react": "*",
+    "@datalayer/primer-addons": [
+      "Box",
+      "Card",
+      "Notice",
+      "useColorPalette"
+    ],
+    "@primer/react": [
+      "Text",
+      "Heading",
+      "Label",
+      "Button",
+      "IconButton",
+      "CounterLabel",
+      "StateLabel",
+      "ProgressBar",
+      "Spinner",
+      "Truncate",
+      "Link"
+    ],
+    "@datalayer/decks": [
+      "useColorMode"
+    ]
+  }
+}

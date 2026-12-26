@@ -8,7 +8,8 @@ import type { JSX } from 'react';
 import { DeckFooter } from '../chrome/DeckFooter';
 import { SlideBackdrop } from '../chrome/SlideBackdrop';
 import { inline } from '../inline';
-import { deckComponent } from '../registry/components';
+import { EditableText } from '../EditableText';
+import { NamedDeckComponent, useResolvedDeckComponent } from '../deckComponents/DeckComponentsContext';
 import type {
   ClosingSlideSpec,
   SectionSlideSpec,
@@ -31,8 +32,8 @@ export const ClosingSlide = ({
     <SlideBackdrop name={slide.backdrop} />
     <div className="dla-closing">
       <div className="dla-closing-rule" aria-hidden />
-      <h2 className="dla-closing-title">{inline(slide.title)}</h2>
-      {slide.subtitle && <p className="dla-closing-subtitle">{inline(slide.subtitle)}</p>}
+      <h2 className="dla-closing-title"><EditableText at="title" text={slide.title} /></h2>
+      {slide.subtitle && <p className="dla-closing-subtitle"><EditableText at="subtitle" text={slide.subtitle} /></p>}
       {slide.cta &&
         (slide.ctaHref ? (
           // A real button: a link that opens its address in a new tab, the deck staying where it is.
@@ -47,9 +48,9 @@ export const ClosingSlide = ({
             {inline(slide.cta)}
           </a>
         ) : (
-          <p className="dla-closing-cta">{inline(slide.cta)}</p>
+          <p className="dla-closing-cta"><EditableText at="cta" text={slide.cta} /></p>
         ))}
-      {slide.contact && <div className="dla-closing-contact">{inline(slide.contact)}</div>}
+      {slide.contact && <div className="dla-closing-contact"><EditableText at="contact" text={slide.contact} /></div>}
     </div>
     {footer && <DeckFooter footer={footer} theme={theme} index={index} total={total} />}
   </div>
@@ -69,20 +70,21 @@ export const TitleSlide = ({
   index,
   total,
 }: SlideComponentProps<TitleSlideSpec>): JSX.Element => {
-  const Visual = slide.visual ? deckComponent(slide.visual) : undefined;
+  const visual = useResolvedDeckComponent(slide.visual);
   return (
     <div className="dla-slide dla-slide--title">
       <SlideBackdrop name={slide.backdrop} />
       <div className="dla-slide-hero">
         <div className="dla-slide-hero-rule" />
-        <h1 className="dla-slide-hero-title">{inline(slide.title)}</h1>
-        {slide.subtitle && <p className="dla-slide-hero-subtitle">{inline(slide.subtitle)}</p>}
-        {slide.meta && <div className="dla-slide-hero-meta">{inline(slide.meta)}</div>}
-        {Visual && (
+        <h1 className="dla-slide-hero-title"><EditableText at="title" text={slide.title} /></h1>
+        {slide.subtitle && <p className="dla-slide-hero-subtitle"><EditableText at="subtitle" text={slide.subtitle} /></p>}
+        {slide.meta && <div className="dla-slide-hero-meta"><EditableText at="meta" text={slide.meta} /></div>}
+        {visual && (
           // Under the words, in their column: the title is the slide and the
           // visual is its signature, not a second subject beside it.
-          <div className="dla-slide-hero-visual">
-            <Visual {...(slide.visualProps ?? {})} />
+          // A component of the deck's own is a frame: it takes the column's width, and its content's height.
+          <div className="dla-slide-hero-visual" style={visual.kind === 'deck' ? { alignSelf: 'stretch' } : undefined}>
+            <NamedDeckComponent name={slide.visual} props={slide.visualProps} />
           </div>
         )}
       </div>
@@ -105,8 +107,8 @@ export const SectionSlide = ({
     <SlideBackdrop name={slide.backdrop} />
     <div className="dla-slide-hero">
       <div className="dla-slide-eyebrow">{String(index).padStart(2, '0')}</div>
-      <h2 className="dla-slide-hero-title">{inline(slide.title)}</h2>
-      {slide.subtitle && <p className="dla-slide-hero-subtitle">{inline(slide.subtitle)}</p>}
+      <h2 className="dla-slide-hero-title"><EditableText at="title" text={slide.title} /></h2>
+      {slide.subtitle && <p className="dla-slide-hero-subtitle"><EditableText at="subtitle" text={slide.subtitle} /></p>}
     </div>
     {footer && <DeckFooter footer={footer} theme={theme} index={index} total={total} />}
   </div>

@@ -5,7 +5,7 @@
 """The ``decks`` command: the decks API and its interface, one origin.
 
     pip install datalayer_decks
-    decks serve
+    decks server
 
 The interface is the Rsbuild app in ``app/``, built into the wheel's
 ``share/`` — or, in a checkout, whatever ``npm run build`` last wrote to
@@ -17,13 +17,15 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from fastapi import FastAPI
 from reactor import PluginPlatform, create_reactor_host, find_ui, mount_reactor_ui, serve
+from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 
 from .api import build_decks_router
 from .extension import DECKS_PLUGIN_MANIFEST, DecksPlugin
+from .mcp import include_mcp_server
 from .storage import DeckStore
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
@@ -43,23 +45,25 @@ def create_app(
     *,
     with_ui: bool = True,
     decks_dir: str | os.PathLike[str] | None = None,
-    reactor_plugins: Sequence[str] = (),
     ai_inference_url: str | None = None,
+    sandbox: LocalCodeSandbox | None = None,
+    files_root: str | os.PathLike[str] | None = None,
 ) -> FastAPI:
     """One platform with the decks plugin, the API under ``/decks``, the UI at ``/``.
 
-    ``reactor_plugins`` names the interface's optional plugins to activate —
-    ``ai-agents`` puts the Pitcher beside the decks — and ``ai_inference_url``
-    where that agent reaches its model (``$DATALAYER_AI_INFERENCE_URL`` when
-    unset; the harness's own default beyond that). Both are answered at
-    ``GET /config``, which the interface reads before it builds its reactor:
-    the server cannot load a frontend plugin, but it can say which of the
-    bundled ones the person asked for.
+    ``ai_inference_url`` is where the interface's agent reaches its model
+    (``$DATALAYER_AI_INFERENCE_URL`` when unset; Datalayer's own beyond that),
+    answered at ``GET /config``, which the interface reads before it builds
+    its reactor.
 
     This is a product host, not the generic ``reactor`` host: it deliberately
     registers only Decks. Globally discovering every installed extension here
     made unrelated CMS and execution plugins start merely because they shared
     the Python environment.
+
+    ``files_root`` is the folder the agent's MCP server works in
+    (:mod:`datalayer_decks.mcp`, at ``/mcp``): ``server`` gives the folder it
+    runs in, as it gives the code sandbox. Without it, no MCP server.
     """
     # Even if a client calls `/plugins/frontend-extensions?refresh=true`, scan
     # an application-private empty group rather than the global extension
@@ -69,8 +73,11 @@ def create_app(
     platform.register_plugin(DECKS_PLUGIN_MANIFEST, plugin)
     app = create_reactor_host(platform, title="Datalayer Decks", discover=False)
     config = {
-        "reactor_plugins": list(reactor_plugins),
         "ai_inference_url": ai_inference_url or os.environ.get("DATALAYER_AI_INFERENCE_URL") or None,
+        # The agent's code sandbox, started by `server` before it listens.
+        "sandbox": sandbox.describe() if sandbox is not None else None,
+        # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
+        "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
     }
     app.state.decks_config = config
 
@@ -78,6 +85,9 @@ def create_app(
     def host_config() -> dict[str, Any]:
         """What this host was started with, for the interface."""
         return config
+
+    if sandbox is not None:
+        include_code_sandbox_routes(app, sandbox)
 
     ui = ui_directory() if with_ui else None
     # The router knows the interface's index so a deck's address — and its

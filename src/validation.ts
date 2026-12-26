@@ -4,18 +4,20 @@
  * Datalayer License
  */
 
-import { hasDeckComponent } from './registry/components';
-import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, columnsOf } from './slides';
+import { hasDeckComponent as hasHostComponent } from './registry/components';
+import { COMPONENT_NAME, COMPONENT_NAME_RULE } from './deckComponents/spec';
+import { DEFAULT_LAYOUTS, GRID_MAX_COLUMNS, STEP_ICONS, GRID_MAX_ITEMS, POINTS_MAX_ITEMS, ROWS_MAX_ITEMS, columnsOf } from './slides';
 import { deckTemplates } from './templates';
-import type { BlockSpec, ColumnsSlideSpec, DeckSpec, SlideSpec } from './types';
+import type { BlockSpec, ColumnsSlideSpec, DeckComponentSpec, DeckSpec, SlideSpec } from './types';
 
 /**
  * How much an issue matters.
  *
  * `error` — the spec cannot be drawn as written, and a host should not save
- * it. `warning` — it names something this host has not registered, a
- * component or a backdrop: another host may have it, and the slide draws a
- * notice where it would be, so the deck is still a deck.
+ * it. `warning` — it names a component or a backdrop that the deck does not
+ * carry (`components`) and this host has not registered: another host may
+ * have it, and the slide draws a notice where it would be, so the deck is
+ * still a deck.
  */
 export type DeckIssueSeverity = 'error' | 'warning';
 
@@ -32,14 +34,17 @@ export type DeckIssue = {
  *
  * TypeScript already refuses most of this at the keyboard. This exists for
  * what a type cannot check — that the template exists, that the named
- * component is registered — and for the specs that arrive as plain data rather
+ * component is the deck's or registered — and for the specs that arrive as plain data rather
  * than as a checked literal.
  */
-const REQUIRED: Partial<Record<SlideSpec['type'], string[]>> = {
+export const REQUIRED: Partial<Record<SlideSpec['type'], string[]>> = {
   title: ['title'],
   section: ['title'],
   statement: ['statement'],
   bullets: ['items'],
+  'bullets-auto': ['items'],
+  numbered: ['items'],
+  'numbered-auto': ['items'],
   metrics: ['metrics'],
   artifact: ['title', 'visual'],
   image: ['src'],
@@ -71,11 +76,71 @@ const namedComponents = (block: BlockSpec): string[] => {
   return [];
 };
 
+/** What a name nobody has is told: neither the deck carries it nor the host registered it. */
+const unknownComponent = (kind: string, name: string): string =>
+  `Unknown ${kind} "${name}": the deck carries no component of that name (\`components\`) and this host registered none.`;
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * What is wrong with the deck's own components (`components`): each a name
+ * that is a component's, once, and code. Errors: a deck whose components do
+ * not add up is not saved.
+ */
+export const validateDeckComponents = (components: unknown): DeckIssue[] => {
+  if (components === undefined) {
+    return [];
+  }
+  if (!Array.isArray(components)) {
+    return [{ where: 'components', message: 'A deck’s `components` is a list, each with a `name` and its `code`.' }];
+  }
+  const issues: DeckIssue[] = [];
+  const seen = new Set<string>();
+  components.forEach((component: unknown, index) => {
+    const where = `components[${index}]`;
+    if (!isPlainRecord(component)) {
+      issues.push({ where, message: 'A component is an object with a `name` and its `code`.' });
+      return;
+    }
+    const { name, code, description, props } = component as Partial<Record<keyof DeckComponentSpec, unknown>>;
+    if (typeof name !== 'string' || !COMPONENT_NAME.test(name)) {
+      issues.push({ where, message: COMPONENT_NAME_RULE });
+    } else if (seen.has(name)) {
+      issues.push({ where, message: `The deck has two components named ${name}: a name is used once.` });
+    } else {
+      seen.add(name);
+    }
+    if (typeof code !== 'string' || !code.trim()) {
+      issues.push({ where, message: 'A component needs `code`: a TSX module whose default export is the component.' });
+    }
+    if (description !== undefined && typeof description !== 'string') {
+      issues.push({ where, message: 'A component’s `description` is text (a string).' });
+    }
+    if (props !== undefined && !isPlainRecord(props)) {
+      issues.push({ where, message: 'A component’s `props` is an object of example props (data).' });
+    }
+  });
+  return issues;
+};
+
 const isEmpty = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
   value === '' ||
   (Array.isArray(value) && value.length === 0);
+
+/**
+ * Whether a value is one emoji: a pictograph or a flag, with what joins and
+ * dresses it (a skin tone, a zero-width joiner), short, and no letters,
+ * digits or spaces around it.
+ */
+const isOneEmoji = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= 16 &&
+  /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value) &&
+  !/[\p{L}\p{N}\s]/u.test(value);
 
 /**
  * Everything wrong with a spec, rather than the first thing.
@@ -97,10 +162,34 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
         `${Object.keys(deckTemplates).join(', ')}.`,
     });
   }
+  const icon = (spec.deck as { icon?: unknown } | undefined)?.icon;
+  if (icon !== undefined && (typeof icon !== 'string' || !STEP_ICONS[icon])) {
+    issues.push({
+      where: 'deck',
+      message: `Unknown deck \`icon\` "${String(icon)}". Known: ${Object.keys(STEP_ICONS).join(', ')}.`,
+    });
+  }
+  const emoji = (spec.deck as { emoji?: unknown } | undefined)?.emoji;
+  if (emoji !== undefined && !isOneEmoji(emoji)) {
+    issues.push({ where: 'deck', message: 'A deck’s `emoji` is one emoji (`🚀`), not words.' });
+  }
+  issues.push(...validateDeckComponents((spec as { components?: unknown }).components));
   if (!spec.slides?.length) {
     issues.push({ where: 'slides', message: 'A deck needs at least one slide.' });
     return issues;
   }
+
+  // A name means something when the deck carries a component of that name, or the host registered one.
+  const own = new Set<string>();
+  const carried = (spec as { components?: unknown }).components;
+  if (Array.isArray(carried)) {
+    for (const component of carried) {
+      if (isPlainRecord(component) && typeof component.name === 'string') {
+        own.add(component.name);
+      }
+    }
+  }
+  const hasDeckComponent = (name: string): boolean => own.has(name) || hasHostComponent(name);
 
   spec.slides.forEach((slide, index) => {
     const where = `slides[${index}]`;
@@ -119,6 +208,16 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
     const notes = (slide as { notes?: unknown }).notes;
     if (notes !== undefined && typeof notes !== 'string') {
       issues.push({ where, message: 'A slide’s `notes` are text (a string).' });
+    }
+
+    // The audiences a slide is for: a key, or a list of keys.
+    const showOn = (slide as { showOn?: unknown }).showOn;
+    if (
+      showOn !== undefined &&
+      typeof showOn !== 'string' &&
+      !(Array.isArray(showOn) && showOn.every(key => typeof key === 'string'))
+    ) {
+      issues.push({ where, message: 'A slide’s `showOn` is a key or a list of keys (text).' });
     }
 
     for (const field of REQUIRED[slide.type] ?? []) {
@@ -193,8 +292,7 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
     if (slide.type === 'title' && slide.visual && !hasDeckComponent(slide.visual)) {
       issues.push({
         where,
-        message:
-          `Unknown visual "${slide.visual}". Register it in ` + 'registry/componentsRegistry.ts.',
+        message: unknownComponent('visual', slide.visual),
         severity: 'warning',
       });
     }
@@ -202,9 +300,7 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
     if (slide.backdrop && !hasDeckComponent(slide.backdrop)) {
       issues.push({
         where,
-        message:
-          `Unknown backdrop "${slide.backdrop}". Register it in ` +
-          'registry/componentsRegistry.ts.',
+        message: unknownComponent('backdrop', slide.backdrop),
         severity: 'warning',
       });
     }
@@ -212,9 +308,7 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
     if (slide.type === 'component' && !hasDeckComponent(slide.component)) {
       issues.push({
         where,
-        message:
-          `Unknown component "${slide.component}". Register it in ` +
-          'registry/componentsRegistry.ts.',
+        message: unknownComponent('component', slide.component),
         severity: 'warning',
       });
     }
@@ -226,9 +320,7 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
     ) {
       issues.push({
         where,
-        message:
-          `Unknown artifact component "${slide.visual.component}". Register it in ` +
-          'registry/componentsRegistry.ts.',
+        message: unknownComponent('artifact component', slide.visual.component),
         severity: 'warning',
       });
     }
@@ -251,7 +343,7 @@ export const validateDeck = (spec: DeckSpec): DeckIssue[] => {
           if (!hasDeckComponent(name)) {
             issues.push({
               where: `${where}.columns[${position}]`,
-              message: `Unknown component "${name}".`,
+              message: unknownComponent('component', name),
               severity: 'warning',
             });
           }

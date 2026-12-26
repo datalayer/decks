@@ -4,7 +4,7 @@
  * Datalayer License
  */
 
-import type { SlideComponent, SlideType } from '../types';
+import type { SlideComponent, SlideLayout, SlideType } from '../types';
 import { ColumnsSlide } from './ColumnsSlide';
 import { ComponentSlide } from './ComponentSlide';
 import {
@@ -29,6 +29,7 @@ export * from './DataSlides';
 export * from './MediaSlides';
 export * from './MermaidSlide';
 export * from './OpenSlides';
+export * from './StepIcon';
 export * from './TextSlides';
 export * from './TitleSlides';
 
@@ -45,6 +46,9 @@ export const DEFAULT_LAYOUTS: Record<SlideType, SlideComponent> = {
   section: SectionSlide,
   statement: StatementSlide,
   bullets: BulletsSlide,
+  'bullets-auto': BulletsSlide,
+  numbered: BulletsSlide,
+  'numbered-auto': BulletsSlide,
   columns: ColumnsSlide,
   'two-columns': ColumnsSlide,
   'three-columns': ColumnsSlide,
@@ -69,3 +73,14 @@ export const DEFAULT_LAYOUTS: Record<SlideType, SlideComponent> = {
 };
 
 export const SLIDE_TYPES = Object.keys(DEFAULT_LAYOUTS) as SlideType[];
+
+/** Every `layout` a slide may ask for (`SlideLayout`), in the order the type says them. */
+export const SLIDE_LAYOUTS: SlideLayout[] = [
+  '1-column',
+  '2-columns',
+  '3-columns',
+  'wide-left',
+  'wide-right',
+  'centered',
+  'full-bleed',
+];

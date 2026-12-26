@@ -105,6 +105,17 @@ def extension(store: DeckStore | None = None) -> ReactorExtension:
                     octicon="file-media",
                     required_backend_plugins=["decks"],
                 ),
+                # The buttons above an open deck: a plugin of its own, a named
+                # export of the same module, contributing to the decks
+                # plugin's toolbar point.
+                FrontendPlugin(
+                    name="@datalayer/decks-toolbar",
+                    version=__version__,
+                    display_name="Decks toolbar",
+                    description="The buttons above an open deck.",
+                    octicon="tools",
+                    export="DecksToolbarPlugin",
+                ),
             ],
         )
     return ReactorExtension(

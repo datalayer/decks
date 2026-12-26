@@ -37,7 +37,17 @@ from typing import Any, Mapping
 
 from reactor import Command, PluginCommands
 
+from .components import (
+    component_rows,
+    find_component,
+    remove_component,
+    rename_component,
+    set_component,
+    slides_naming,
+    validate_components,
+)
 from .storage import DeckNotFound, DeckRecord, DeckStore, deck_id, split_id
+from .validation import deck_rules
 
 #: The ids of the data commands, as the TypeScript half spells them. The
 #: bundle in ``agent_tools.json`` names these; a test keeps the two equal.
@@ -53,7 +63,14 @@ DECKS_DATA_COMMANDS: dict[str, str] = {
     "getSlide": "decks.getSlide",
     "addSlide": "decks.addSlide",
     "deleteDeck": "decks.deleteDeck",
+    "listComponents": "decks.listComponents",
+    "getComponent": "decks.getComponent",
+    "setComponent": "decks.setComponent",
+    "renameComponent": "decks.renameComponent",
+    "deleteComponent": "decks.deleteComponent",
 }
+
+
 
 #: The commands that need a screen. Registered by the TypeScript plugin in a
 #: host that has one; named here so the reason they are absent is written down
@@ -136,6 +153,13 @@ def _text_of(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _component_of(argument: Mapping[str, Any]) -> str:
+    name = argument.get("name")
+    if not isinstance(name, str) or not name:
+        raise ValueError("Which component? Pass its `name`, as listed by decks_list_components.")
+    return name
+
+
 def _existing(store: DeckStore, identifier: str) -> DeckRecord:
     try:
         return store.get(identifier)
@@ -169,6 +193,7 @@ def deck_summary(record: DeckRecord) -> dict[str, Any]:
         "slug": record.slug,
         "title": meta.get("title", ""),
         "subtitle": meta.get("subtitle"),
+        "description": meta.get("description"),
         "slides": len(_slides_of(record)),
         "source": "server",
     }
@@ -218,6 +243,8 @@ def deck_issues(spec: Mapping[str, Any]) -> list[str]:
     for index, slide in enumerate(slides):
         if not isinstance(slide, Mapping) or not slide.get("type"):
             issues.append(f"slides[{index}]: A slide needs a `type`.")
+    # The components the deck carries: a name each, once, and code.
+    issues.extend(str(issue) for issue in validate_components(spec.get("components")))
     return issues
 
 
@@ -258,6 +285,13 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
         slug = _text_of(arguments.get("slug"))
         if not slug:
             raise ValueError("A new deck needs a `slug`: the short name in its address.")
+        example = _text_of(arguments.get("example"))
+        if example:
+            # The examples are decks a page ships in its code; a store has none.
+            raise ValueError(
+                f"There is no example {example}: examples are copied on a page that shows "
+                "them, not in a store. Pass a `spec`."
+            )
         spec = _spec_of(arguments)
         return deck_written(store.put(_text_of(arguments.get("collection")), slug, spec))
 
@@ -268,11 +302,13 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
         spec = _spec_of(arguments)
         collection = _text_of(arguments.get("collection")) or existing.collection
         slug = _text_of(arguments.get("slug")) or existing.slug
-        record = store.put(collection, slug, spec)
         # A new address is a move, not a copy: the deck was at one id and is
         # now at another, and leaving the old one behind would list twice.
-        if record.id != existing.id:
-            store.delete(existing.id)
+        # One change under one lock.
+        with store.locked():
+            record = store.put(collection, slug, spec)
+            if record.id != existing.id:
+                store.delete(existing.id)
         return deck_written(record)
 
     def update_slide(argument: Any = None) -> dict[str, Any]:
@@ -324,6 +360,66 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
         slides.append(_spec_of(arguments, "slide_spec"))
         record = _write_slides(store, identifier, slides)
         return {**deck_written(record), "slide": len(slides)}
+
+    def list_components(argument: Any = None) -> dict[str, Any]:
+        record = _existing(store, _id_or_open(_argument(argument)))
+        return {
+            "id": record.id,
+            "components": component_rows(record.spec),
+            "imports": deck_rules()["componentImports"],
+        }
+
+    def get_component(argument: Any = None) -> dict[str, Any]:
+        arguments = _argument(argument)
+        record = _existing(store, _id_or_open(arguments))
+        name = _component_of(arguments)
+        component = find_component(record.spec, name)
+        if component is None:
+            raise ValueError(f"Deck {record.id} has no component {name}.")
+        return {"id": record.id, "component": component, "slides": slides_naming(record.spec, name)}
+
+    def _write_components(identifier: str, change: Any) -> DeckRecord:
+        # Read and written under one lock: two writers do not lose each other's component.
+        with store.locked():
+            record = _existing(store, identifier)
+            return store.put(record.collection, record.slug, change(record.spec))
+
+    def set_a_component(argument: Any = None) -> dict[str, Any]:
+        arguments = _argument(argument)
+        identifier = _id_or_open(arguments)
+        name = _component_of(arguments)
+        code = arguments.get("code")
+        description = arguments.get("description")
+        props = arguments.get("props")
+        if isinstance(props, str):
+            props = _spec_of(arguments, "props")
+        clear = tuple(key for key in ("description", "props") if key in arguments and arguments[key] is None)
+        record = _write_components(
+            identifier,
+            lambda spec: set_component(
+                spec,
+                name,
+                code=code if isinstance(code, str) else None,
+                description=description if isinstance(description, str) else None,
+                props=props,
+                clear=clear,
+            ),
+        )
+        return {**deck_written(record), "component": name}
+
+    def rename_a_component(argument: Any = None) -> dict[str, Any]:
+        arguments = _argument(argument)
+        identifier = _id_or_open(arguments)
+        name = _component_of(arguments)
+        to = _text_of(arguments.get("to"))
+        record = _write_components(identifier, lambda spec: rename_component(spec, name, to))
+        return {**deck_written(record), "component": to}
+
+    def delete_component(argument: Any = None) -> dict[str, Any]:
+        arguments = _argument(argument)
+        identifier = _id_or_open(arguments)
+        name = _component_of(arguments)
+        return deck_written(_write_components(identifier, lambda spec: remove_component(spec, name)))
 
     def delete_deck(argument: Any = None) -> dict[str, Any]:
         identifier = _id_of(_argument(argument))
@@ -407,6 +503,41 @@ def register_deck_commands(commands: PluginCommands, store: DeckStore) -> None:
             "Delete a deck",
             "Remove a deck by id. Irreversible.",
             delete_deck,
+            "",
+        ),
+        (
+            DECKS_DATA_COMMANDS["listComponents"],
+            "List the components",
+            "The React components a deck carries as code, and what one may import",
+            list_components,
+            "",
+        ),
+        (
+            DECKS_DATA_COMMANDS["getComponent"],
+            "Read a component",
+            "One component of a deck: its code, and the slides that name it",
+            get_component,
+            "",
+        ),
+        (
+            DECKS_DATA_COMMANDS["setComponent"],
+            "Write a component",
+            "Add a component to a deck, or change the one of that name",
+            set_a_component,
+            "",
+        ),
+        (
+            DECKS_DATA_COMMANDS["renameComponent"],
+            "Rename a component",
+            "A component of a deck, in the slides that name it too",
+            rename_a_component,
+            "",
+        ),
+        (
+            DECKS_DATA_COMMANDS["deleteComponent"],
+            "Remove a component",
+            "A component of a deck; refused while a slide names it",
+            delete_component,
             "",
         ),
     ]

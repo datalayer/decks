@@ -23,6 +23,10 @@
  * `onChange` is the whole story. Datalayer as the backend is the same
  * component under `@datalayer/decks/datalayer`.
  *
+ * The *Components* tab holds the React components the deck carries as code
+ * (`DeckComponentsPanel`): each as its code and as a live preview, added,
+ * renamed, removed and put on a slide there.
+ *
  * The *Specification* tab shows the deck as text (`specText`: JSON unless the
  * host gives a format) in a plain text area, or in the host's code editor
  * (`SpecEditor`). Its text is kept across tabs; leaving the tab applies it, so
@@ -32,9 +36,10 @@
  * @module editor/DeckEditor
  */
 
+import { DeckSaveFailure } from '../DeckSaveFailure';
 import type { ComponentType, JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Button, Flash, IconButton, SegmentedControl, Spinner, Text, Textarea } from '@primer/react';
+import { Button, Flash, IconButton, SegmentedControl, Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { ReplyIcon } from '@primer/octicons-react';
 import { DeckView } from '../DeckView';
@@ -44,9 +49,12 @@ import { validateDeckSpec, type DeckIssue } from '../validation';
 import type { DeckSpec } from '../types';
 import { JSON_SPEC_TEXT, validateDeckText, type DeckSpecText } from './specText';
 import type { DeckStore } from './stores';
+import type { DeckComponentOrder } from '../deckComponents/scope';
+import type { DeckToolbarItem } from '../toolbar/types';
+import { DeckComponentsPanel, PlainCodeEditor } from './DeckComponentsPanel';
 
-/** The two tabs of the editor. */
-export type DeckEditorPane = 'slides' | 'spec';
+/** The tabs of the editor. */
+export type DeckEditorPane = 'slides' | 'spec' | 'components';
 
 /** What the editor tells its host as it changes, for a header that shows it. */
 export type DeckEditorState = {
@@ -80,11 +88,11 @@ export type DeckEditorHandle = {
   showPane: (pane: DeckEditorPane) => void;
 };
 
-/** What a code editor for the *Specification* tab is given. */
+/** What a code editor is given: for the *Specification* tab's text, and for a component's code (`tsx`). */
 export type DeckSpecEditorProps = {
   value: string;
   onChange: (text: string) => void;
-  /** `json`, `yaml`: the format's name. */
+  /** `json`, `yaml`: the format's name; `tsx` for a component's code. */
   language: string;
   ariaLabel: string;
   readOnly: boolean;
@@ -112,6 +120,10 @@ export type DeckEditorProps = {
    * its header say, on `onStateChange` and the handle's `save`. Ctrl+S still saves.
    */
   hideSave?: boolean;
+  /** Whether the thumbnails start open, until this browser chooses (`DeckView`'s `thumbnailsOpen`); they do when absent. */
+  thumbnailsOpen?: boolean;
+  /** The deck's buttons show their mark alone (`DeckView`'s `markControls`): for a host whose pane is narrow. */
+  markControls?: boolean;
   /** Show the deck and its specification, and change neither. */
   readOnly?: boolean;
   /** The slide to show, 1-based, when the host holds it. */
@@ -123,10 +135,18 @@ export type DeckEditorProps = {
   deckKey?: string;
   /** Where the deck prints itself (`DeckView`'s `printPath`). */
   printPath?: string;
+  /**
+   * Whose component draws a name both the deck and the host have, on the
+   * *Slides* tab (`DeckView`'s `componentOrder`). The *Components* tab always
+   * previews the deck's own code, in its frame.
+   */
+  componentOrder?: DeckComponentOrder;
+  /** The toolbar's items on the *Slides* tab (`DeckView`'s `toolbar`): the engine's own when absent. */
+  toolbar?: readonly DeckToolbarItem[];
   videoPublisher?: DeckVideoPublisher;
   /** The format of the *Specification* tab: JSON when absent. */
   specText?: DeckSpecText;
-  /** A code editor for the *Specification* tab: a plain text area when absent. */
+  /** A code editor for the *Specification* tab and for a component's code: a plain text area when absent. */
   SpecEditor?: ComponentType<DeckSpecEditorProps>;
   /** Drawn between the editor's bar and the deck, on the *Slides* tab. */
   aboveDeck?: ReactNode;
@@ -135,12 +155,21 @@ export type DeckEditorProps = {
   /** Told what to say to the person. Absent, the editor says it in its bar. */
   onNotice?: (notice: DeckEditorNotice) => void;
   onStateChange?: (state: DeckEditorState) => void;
+  /**
+   * The slides' texts are edited in place on the *Slides* tab (`DeckView`'s
+   * `editText`): a double-click on a text, Enter or a click away to keep it.
+   * Each edit is a change of the deck like any other: undone, marked
+   * unsaved, saved by Save. Never when `readOnly`.
+   */
+  editText?: boolean;
 };
 
 /** How long edits made in a row count as one step of undo: typing in a field is one step. */
 const UNDO_COALESCE_MS = 700;
 /** How many steps back the editor remembers. */
 const UNDO_DEPTH = 100;
+/** A grid of one column that takes the width it is given, whatever it holds. */
+const ONE_COLUMN = 'minmax(0, 1fr)';
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -175,21 +204,6 @@ export const DeckIssuesList = ({ issues }: { issues: DeckIssue[] }): JSX.Element
   );
 };
 
-/** The *Specification* tab's text area when the host gave no code editor. */
-const PlainSpecEditor = ({ value, onChange, ariaLabel, readOnly }: DeckSpecEditorProps): JSX.Element => (
-  <Textarea
-    block
-    aria-label={ariaLabel}
-    value={value}
-    readOnly={readOnly}
-    onChange={event => onChange(event.target.value)}
-    spellCheck={false}
-    resize="vertical"
-    rows={28}
-    sx={{ fontFamily: 'mono', fontSize: 1, 'textarea, &': { whiteSpace: 'pre', overflowWrap: 'normal' } }}
-  />
-);
-
 /** Whether a key was pressed where text is typed: undo there is the field's own. */
 const inTextField = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -208,19 +222,24 @@ const HeldDeckEditor = ({
   savedValue,
   onSave,
   hideSave = false,
+  thumbnailsOpen,
+  markControls,
   readOnly = false,
   slide,
   onSlideChange,
   controls,
   deckKey,
   printPath,
+  componentOrder,
+  toolbar,
   videoPublisher,
   specText = JSON_SPEC_TEXT,
-  SpecEditor = PlainSpecEditor,
+  SpecEditor = PlainCodeEditor,
   aboveDeck,
   actions,
   onNotice,
   onStateChange,
+  editText = false,
   handle,
 }: HeldDeckEditorProps): JSX.Element => {
   // The deck: the host's when it holds it, the editor's otherwise.
@@ -494,11 +513,16 @@ const HeldDeckEditor = ({
   const specLabel = useMemo(() => `Deck specification (${specText.language.toUpperCase()})`, [specText.language]);
 
   return (
-    <Box display="grid" gap={2} data-deck-editor="" onKeyDown={onKeyDown}>
+    // One column no wider than the host gives: a grid's own column would grow
+    // to the widest thing in the deck and scroll the host sideways.
+    <Box display="grid" gap={2} data-deck-editor="" onKeyDown={onKeyDown} sx={{ gridTemplateColumns: ONE_COLUMN }}>
       <Box role="toolbar" aria-label="Deck editor" display="flex" alignItems="center" gap={2} sx={{ flexWrap: 'wrap' }}>
         <SegmentedControl aria-label="Deck pane" size="small">
           <SegmentedControl.Button selected={pane === 'slides'} onClick={() => showPane('slides')}>
             Slides
+          </SegmentedControl.Button>
+          <SegmentedControl.Button selected={pane === 'components'} onClick={() => showPane('components')}>
+            Components
           </SegmentedControl.Button>
           <SegmentedControl.Button selected={pane === 'spec'} onClick={() => showPane('spec')}>
             Specification
@@ -543,6 +567,13 @@ const HeldDeckEditor = ({
             {notice?.message}
           </Text>
         )}
+        {/* A save that failed, said in a panel too, with a way to try again. */}
+        {!onNotice && (
+          <DeckSaveFailure
+            error={notice?.variant === 'error' ? notice.message : undefined}
+            onRetry={() => void save().catch(() => undefined)}
+          />
+        )}
         {saveButton}
         {actions}
       </Box>
@@ -550,7 +581,7 @@ const HeldDeckEditor = ({
           showing, at its real size: a deck kept behind `display: none` measured
           itself at nothing and came back wherever Reveal left it. */}
       {pane === 'slides' ? (
-        <Box display="grid" gap={2}>
+        <Box display="grid" gap={2} sx={{ gridTemplateColumns: ONE_COLUMN }}>
           <DeckIssuesList issues={issues} />
           {aboveDeck}
           <DeckView
@@ -559,9 +590,32 @@ const HeldDeckEditor = ({
             onSpecChange={readOnly ? undefined : change}
             deckKey={deckKey}
             printPath={printPath}
+            componentOrder={componentOrder}
+            toolbar={toolbar}
+            // An editor is often a narrow pane (a file's tab beside a side bar):
+            // every button stays in reach, on a second line where it must.
+            wrapControls
+            markControls={markControls}
+            thumbnailsOpen={thumbnailsOpen}
             slide={shownSlide}
             onSlideChange={moved}
             videoPublisher={videoPublisher}
+            editText={editText && !readOnly}
+          />
+        </Box>
+      ) : pane === 'components' ? (
+        <Box display="grid" gap={2}>
+          <DeckIssuesList issues={issues.filter(issue => issue.where.startsWith('components'))} />
+          <DeckComponentsPanel
+            spec={spec}
+            onChange={readOnly ? undefined : change}
+            slide={shownSlide - 1}
+            onInserted={index => {
+              // The slide that draws the component, on the Slides tab.
+              moved(index + 1);
+              setPane('slides');
+            }}
+            CodeEditor={SpecEditor}
           />
         </Box>
       ) : (

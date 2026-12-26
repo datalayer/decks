@@ -26,7 +26,8 @@
 
 import type { JSX, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Button, Flash, ProgressBar, Text } from '@primer/react';
+import { Button, Flash, ProgressBar, Text } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import { DownloadIcon, MuteIcon, UnmuteIcon, XIcon } from '@primer/octicons-react';
 import type { RevealApi } from 'reveal.js';
 import type { DeckNarrator } from '../host';

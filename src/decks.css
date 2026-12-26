@@ -152,6 +152,35 @@ html.reveal-print .dla-deck {
 }
 
 /*
+ * Presenting, on the screen or filling the window: nothing shows through.
+ *
+ * A theme's background may be translucent (a host's glass theme gives one, so
+ * that the page's gradient shows behind an embedded deck). Laid over the page,
+ * that let the page itself be read through the slides. The deck is then
+ * painted opaque — `--dla-deck-backdrop` when the host names one, else the
+ * host theme's own opaque overlay colour (`--overlay-bgColor`, which
+ * primer-addons keeps opaque in every theme), else the colour scheme's canvas
+ * — with the theme's background over it.
+ */
+.dla-deck.dla-deck:fullscreen,
+.dla-deck.dla-deck[data-deck-filling] {
+  border: 0;
+  border-radius: 0;
+  background: var(--dla-deck-backdrop, var(--overlay-bgColor, Canvas));
+  isolation: isolate;
+}
+
+.dla-deck.dla-deck:fullscreen::before,
+.dla-deck.dla-deck[data-deck-filling]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--dla-deck-background);
+  pointer-events: none;
+}
+
+/*
  * An embedded deck does not hold the keyboard until it is clicked — Reveal
  * blurs it on purpose, so that arrow keys still scroll the page around it, and
  * marks the deck `focused` once it has been. Without something to see, a
@@ -225,7 +254,8 @@ html.reveal-print .dla-deck {
 }
 
 /* A bullet led by a bold label (**Channels**: …) reads the label first: in the accent, heavier. */
-.dla-deck li > span > strong:first-child {
+.dla-deck li > span > strong:first-child,
+.dla-deck li > span > .dla-editable > strong:first-child {
   color: var(--dla-deck-accent);
   font-weight: 800;
 }
@@ -252,6 +282,50 @@ html.reveal-print .dla-deck {
   padding: 0.02em 0.3em;
   border-radius: 0.3em;
   font-weight: 650;
+}
+
+/*
+ * `++key word++` and `^^gain^^`: a word of the sentence in the accent, or in
+ * the success tone, on a light wash of it: the two or three words a reader
+ * keeps from a statement. The same construction as `==alert==`.
+ */
+.dla-deck mark.dla-key {
+  background: color-mix(in srgb, var(--dla-deck-accent) 14%, transparent);
+  color: var(--dla-deck-accent);
+  padding: 0.02em 0.25em;
+  border-radius: 0.3em;
+  font-weight: 650;
+}
+
+.dla-deck mark.dla-key--gain {
+  background: color-mix(in srgb, var(--dla-deck-success) 16%, transparent);
+  color: var(--dla-deck-success);
+}
+
+/*
+ * A step's icon (`icon` on a timeline step, a flow stage or a point): a
+ * round tile in a wash of the accent, the mark in the accent.
+ */
+.dla-deck .dla-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dla-deck-accent) 14%, var(--dla-deck-background));
+  color: var(--dla-deck-accent);
+  font-size: 28px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.dla-deck .dla-point .dla-step-icon {
+  width: 72px;
+  height: 72px;
+  background: color-mix(in srgb, var(--dla-point-color, var(--dla-deck-accent)) 14%, var(--dla-deck-background));
+  color: var(--dla-point-color, var(--dla-deck-accent));
 }
 
 /* --- The frame every slide is built in ------------------------------------ */
@@ -309,6 +383,12 @@ html.reveal-print .dla-deck {
 
 .dla-deck .dla-slide--full-bleed {
   padding: 0;
+}
+
+/* Nor its head: a title or a subtitle on a full-bleed slide keeps the margins. */
+.dla-deck .dla-slide--full-bleed .dla-slide-head {
+  padding: 40px 72px 0;
+  margin-bottom: 20px;
 }
 
 .dla-deck .dla-slide-head {
@@ -619,6 +699,15 @@ html.reveal-print .dla-deck {
   gap: 10px;
 }
 
+/* Bullets auto: the points take the height the slide's body has, the
+   space between them shared evenly, so it grows with fewer points and
+   shrinks with more. A minimum gap keeps a long list from touching. */
+.dla-deck .dla-slide--bullets-auto .dla-bullets {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+
 .dla-deck .dla-bullets li {
   display: flex;
   align-items: flex-start;
@@ -633,6 +722,13 @@ html.reveal-print .dla-deck {
   line-height: 1.4;
   /* A fixed box, so the text of every bullet starts on the same column. */
   width: 1.1em;
+}
+
+.dla-deck .dla-bullet-mark--number {
+  /* Wide enough for two digits: the text of every point starts on the same column. */
+  width: 1.6em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .dla-deck .dla-bullet-mark--dot {
@@ -1994,10 +2090,11 @@ html.reveal-print .dla-deck {
   margin: 0.9em 0 0;
   padding: 0.65em 1em;
   border-radius: 10px;
+  /* One even border, no heavier left edge, and the text centred (the user, 21 December 2026). */
   border: 1px solid color-mix(in srgb, var(--dla-summary-color) 45%, transparent);
-  border-left-width: 6px;
   background: color-mix(in srgb, var(--dla-summary-color) 12%, var(--dla-deck-surface));
   color: var(--dla-deck-foreground);
+  text-align: center;
   font-size: 1.05em;
   font-weight: 600;
   line-height: 1.35;
@@ -2395,4 +2492,40 @@ html.reveal-print .dla-deck {
 
 .dla-deck .dla-grid-item--tone .dla-grid-kicker {
   color: var(--dla-grid-tone);
+}
+
+/*
+ * Inline editing (`EditableText`, the owner's deck with `editText`): a text
+ * is marked on hover and edited in place on a double-click. Outlines only,
+ * drawn outside the text: the box keeps its size and the slide does not move.
+ */
+.dla-deck .dla-editable {
+  cursor: text;
+  border-radius: 4px;
+  outline: 1px dashed transparent;
+  outline-offset: 3px;
+  transition: outline-color 120ms ease, background-color 120ms ease;
+}
+
+.dla-deck .dla-editable:hover {
+  outline-color: var(--dla-deck-accent);
+  background: color-mix(in srgb, var(--dla-deck-accent) 8%, transparent);
+}
+
+.dla-deck .dla-editable--editing,
+.dla-deck .dla-editable--editing:hover {
+  outline: 2px solid var(--dla-deck-accent);
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--dla-deck-accent) 6%, transparent);
+  caret-color: var(--dla-deck-accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dla-deck .dla-editable--multiline {
+  white-space: pre-wrap;
+}
+
+.dla-deck div.dla-editable--multiline {
+  display: block;
 }

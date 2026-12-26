@@ -21,7 +21,8 @@
  * @module registry/catalog
  */
 
-import type { DeckSpec } from '../types';
+import type { DeckComponentOrder } from '../deckComponents/scope';
+import type { DeckComponentSpec, DeckSpec } from '../types';
 
 /** The engine's own route prefix, the one its app and server serve. */
 export const DECKS_ROUTE = '/decks';
@@ -55,9 +56,87 @@ export type DeckEntry = {
   spec: DeckSpec;
   /**
    * Where it came from, for a list that wants to say. `bundled` is the
-   * host's own code, `server` a backend, `session` something made just now.
+   * host's own code, `server` a backend, `session` something made just now,
+   * `space` an artifact of the reader's spaces, opened here (`space` says which).
    */
-  source?: 'bundled' | 'server' | 'session';
+  source?: 'bundled' | 'server' | 'session' | 'space';
+  /** The space a `space` deck came from, and whether a change is saved back to it. */
+  space?: SpaceOrigin;
+  /**
+   * Whose component draws a name both this deck and the host have
+   * (`DeckComponentOrder`). A host sets `host-first` on the decks it ships in
+   * its own code, and on no other; the catalog's view honours it for those
+   * only (never for a deck of a store or of a space).
+   */
+  componentOrder?: DeckComponentOrder;
+  /**
+   * The deck's components as code, when the host keeps them out of `spec`
+   * until they are needed: `spec.components` is then absent. A host gives a
+   * dynamic `import()` of the module that holds them, so the code is fetched
+   * when the deck leaves the page or is read as a whole (an export, a copy,
+   * an agent reading it), or drawn from its own code. Read the whole deck
+   * with `wholeDeckSpec`, never `spec` alone, wherever the components count.
+   */
+  loadComponents?: () => Promise<DeckComponentSpec[]>;
+};
+
+/** One load per loader, shared by every reader; a failed one is forgotten. */
+const componentLoads = new WeakMap<() => Promise<DeckComponentSpec[]>, Promise<DeckComponentSpec[]>>();
+
+/** Whether an entry's components are still to be loaded: it has a loader, and its `spec` none. */
+export const deckComponentsPending = (entry: Pick<DeckEntry, 'spec' | 'loadComponents'>): boolean =>
+  Boolean(entry.loadComponents) && !entry.spec.components?.length;
+
+/**
+ * The deck of an entry with its components: `spec` as it is when the entry
+ * has no loader (or `spec` has components already), else `spec` with what
+ * `loadComponents` answers. The loader is called once, whoever asks and how
+ * often; a load that fails rejects here with a sentence saying so, and the
+ * next ask tries again. Nothing is ever answered without the components.
+ */
+export const wholeDeckSpec = async (entry: Pick<DeckEntry, 'spec' | 'loadComponents'>): Promise<DeckSpec> => {
+  const load = entry.loadComponents;
+  if (!load || !deckComponentsPending(entry)) {
+    return entry.spec;
+  }
+  let loading = componentLoads.get(load);
+  if (!loading) {
+    loading = Promise.resolve()
+      .then(load)
+      .then(components => {
+        if (!Array.isArray(components)) {
+          throw new Error('its loader did not answer a list of components');
+        }
+        return components;
+      });
+    componentLoads.set(load, loading);
+    loading.catch(() => {
+      if (componentLoads.get(load) === loading) {
+        componentLoads.delete(load);
+      }
+    });
+  }
+  let components: DeckComponentSpec[];
+  try {
+    components = await loading;
+  } catch (error) {
+    throw new Error(
+      `The components of “${entry.spec.deck.title}” could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  return { ...entry.spec, components };
+};
+
+/** Where a deck opened from a space came from. */
+export type SpaceOrigin = {
+  /** The space's id. */
+  id: string;
+  /** The space's name, for the list. */
+  name: string;
+  /** The deck's id in the space. */
+  artifact: string;
+  /** Whether a change is written back to the space; else the deck here is a copy. */
+  saves: boolean;
 };
 
 /** The stable identity of an entry: its address without the route prefix. */

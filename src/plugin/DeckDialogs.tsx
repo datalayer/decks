@@ -17,7 +17,8 @@
 
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { Box, Dialog, FormControl, Text, TextInput } from '@primer/react';
+import { Dialog, FormControl, Text, TextInput } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import { deckById, decksRoute } from '../registry/catalog';
 import { NewDeckDialog } from './NewDeckDialog';
 import {
@@ -149,8 +150,10 @@ export const DeleteDeckDialog = (): JSX.Element | null => {
     >
       <Text as="p" sx={{ m: 0 }}>
         Delete <strong>{entry.spec.deck.title}</strong> ({entry.spec.slides.length} slides, at{' '}
-        <code>{decksRoute()}/{deleting}</code>)? It leaves the list
-        {backendUrl && entry.source !== 'bundled' ? ' and the server' : ''}. There is no undo.
+        <code>{decksRoute()}/{deleting}</code>)?{' '}
+        {entry.source === 'space'
+          ? `It leaves this list only: ${entry.space?.name ?? 'its space'} keeps it, and you can open it again from Spaces.`
+          : `It leaves the list${backendUrl && entry.source !== 'bundled' ? ' and the server' : ''}. There is no undo.`}
       </Text>
     </Dialog>
   );

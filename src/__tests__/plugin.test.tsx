@@ -10,6 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { AgentTools, buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import {
   DECKS_AGENT_TOOLS,
@@ -239,11 +240,10 @@ describe('DecksPlugin', () => {
       slide: 1,
     });
     expect(listDecks().map((d) => d.slug)).toContain('hello-world');
-    const [, init] = fetch.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(JSON.parse(init!.body as string)).toMatchObject({
-      collection: 'talks',
-      slug: 'hello-world',
-    });
+    const [url, init] = fetch.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(url).toBe('http://backend/decks?collection=talks&slug=hello-world');
+    expect(new Headers(init!.headers).get('content-type')).toBe('application/yaml');
+    expect(parseYaml(init!.body as string).deck.title).toBe('Hello, World!');
   });
 
   it('keeps the deck and reports when the backend is down', async () => {

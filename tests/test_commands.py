@@ -140,6 +140,10 @@ def test_creating_a_deck_stores_it_and_reports_what_validation_noticed(platform)
     with pytest.raises(ValueError, match="needs a `slug`"):
         run(platform, "decks.createDeck", {"spec": a_deck()})
 
+    # The examples are a page's: the store has none to copy.
+    with pytest.raises(ValueError, match="There is no example examples/quarterly-review"):
+        run(platform, "decks.createDeck", {"slug": "copy", "example": "examples/quarterly-review"})
+
 
 def test_replacing_a_deck_under_a_new_address_moves_it(platform) -> None:
     written = run(

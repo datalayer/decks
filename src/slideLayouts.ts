@@ -66,6 +66,9 @@ export const SLIDE_LAYOUT_LABELS: Record<SlideType, string> = {
   section: 'Section',
   statement: 'Statement',
   bullets: 'Bullets',
+  'bullets-auto': 'Bullets auto',
+  numbered: 'Numbered',
+  'numbered-auto': 'Numbered auto',
   columns: 'Columns',
   'two-columns': 'Two columns',
   'three-columns': 'Three columns',
@@ -218,6 +221,9 @@ const contentOf = (slide: SlideSpec): Content => {
         },
       };
     case 'bullets':
+    case 'bullets-auto':
+    case 'numbered':
+    case 'numbered-auto':
       return { heading, subtitle, items: slide.items.map(title => ({ title })) };
     case 'columns':
     case 'two-columns':
@@ -309,6 +315,9 @@ const led = (item: Item): string => (item.kicker ? `${item.kicker}: ${item.title
 
 const LIST_TYPES: readonly SlideType[] = [
   'bullets',
+  'bullets-auto',
+  'numbered',
+  'numbered-auto',
   'columns',
   'two-columns',
   'three-columns',
@@ -361,10 +370,13 @@ const toList = (
   }
   switch (to) {
     case 'bullets':
+    case 'bullets-auto':
+    case 'numbered':
+    case 'numbered-auto':
       return {
         slide: {
           ...head,
-          type: 'bullets',
+          type: to,
           items: items.map(item => (item.body ? `${led(item)} — ${item.body}` : led(item))),
         },
       };
@@ -665,6 +677,9 @@ export const switchSlide = (slide: SlideSpec, to: SlideType): SlideSwitch => {
       case 'quote':
         return { type: to, quote: texts[0] };
       case 'bullets':
+      case 'bullets-auto':
+      case 'numbered':
+      case 'numbered-auto':
         return { type: to, items: texts };
       case 'columns':
       case 'two-columns':

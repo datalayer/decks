@@ -37,6 +37,9 @@ export type SlideType =
   | 'section'
   | 'statement'
   | 'bullets'
+  | 'bullets-auto'
+  | 'numbered'
+  | 'numbered-auto'
   | 'columns'
   | 'two-columns'
   | 'three-columns'
@@ -136,6 +139,15 @@ export type SlideBase = {
    * opens a speaker window from an HTML file a bundled build does not serve.
    */
   notes?: string;
+  /**
+   * The audiences this slide is for: one key, or several (a list, or one
+   * string with commas). The slide is then shown only to a reader whose link
+   * names one of them (`?showOn=funding,test`), in the page, presenting and
+   * in the PDF, the deck's owner included (who edits every slide from
+   * `?showOn=*`). Absent, the slide is always shown. Not access control
+   * (see `showOn.ts`).
+   */
+  showOn?: string | string[];
   layout?: SlideLayout;
   /** Slide background, as Reveal understands it (colour, gradient or image). */
   background?: string;
@@ -144,7 +156,7 @@ export type SlideBase = {
   /** Hide the deck footer on this slide — for a full-bleed image, say. */
   footer?: boolean;
   /**
-   * A registered component drawn behind the slide, edge to edge.
+   * A component (the deck's own, or one the host registered) drawn behind the slide, edge to edge.
    *
    * For the design system's hero drawings, which position themselves to fill
    * whatever box they are given. The slide's own content sits on top, so the
@@ -190,6 +202,8 @@ export type SlideTrailSpec = {
 export type BlockSpec =
   | { type: 'text'; content: string }
   | { type: 'bullets'; items: string[]; icon?: BulletIcon }
+  /** Points led by their number: steps in order. */
+  | { type: 'numbered'; items: string[] }
   | {
       type: 'image';
       src: string;
@@ -230,6 +244,8 @@ export type ColumnSpec = BlockSpec & {
 };
 
 export type TimelineItemSpec = {
+  /** An icon over the step, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** When — a year, a quarter, a step number. */
   when: string;
   title: string;
@@ -239,6 +255,8 @@ export type TimelineItemSpec = {
 };
 
 export type FlowItemSpec = {
+  /** An icon over the stage, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** A compact step marker such as "01", "LAND", or "CI". */
   label?: string;
   title: string;
@@ -248,6 +266,8 @@ export type FlowItemSpec = {
 };
 
 export type PointItemSpec = {
+  /** An icon over the point, to illustrate it: an Octicon's name from `STEP_ICONS` (`cloud`, `people`…), or an emoji. */
+  icon?: string;
   /** What leads the point, set large: a number, or a word such as "LAND". Its position when unsaid; `''` draws none. */
   marker?: string;
   title: string;
@@ -336,7 +356,7 @@ export type TitleSlideSpec = SlideBase & {
   /** A line under the title — the date, the venue, the audience. */
   meta?: string;
   /**
-   * A registered component beside the title — the marks of the two parties,
+   * A component (the deck's own, or the host's) beside the title — the marks of the two parties,
    * on a deck that is about a partnership.
    */
   visual?: string;
@@ -347,13 +367,19 @@ export type SectionSlideSpec = SlideBase & { type: 'section'; title: string };
 
 export type StatementSlideSpec = SlideBase & {
   type: 'statement';
-  /** The one sentence the slide exists to make. */
+  /** The one sentence the slide exists to make; a newline starts a line of its own. */
   statement: string;
   attribution?: string;
 };
 
+/**
+ * A title and points under it. `numbered` leads each point by its number
+ * (1, 2, 3…) instead of a mark. The `-auto` kinds (*Bullets auto*,
+ * *Numbered auto*) spread the points over the slide's height: the
+ * space between them grows with fewer points and shrinks with more.
+ */
 export type BulletsSlideSpec = SlideBase & {
-  type: 'bullets';
+  type: 'bullets' | 'bullets-auto' | 'numbered' | 'numbered-auto';
   items: string[];
   icon?: BulletIcon;
 };
@@ -389,7 +415,7 @@ export type MetricsSlideSpec = SlideBase & {
   summary?: SlideSummarySpec;
 };
 
-/** The visual evidence on an artifact slide: a file now, or a host component. */
+/** The visual evidence on an artifact slide: a file now, or a component (the deck's own, or the host's). */
 export type ArtifactVisualSpec =
   | {
       src: string;
@@ -439,6 +465,8 @@ export type ComparisonSlideSpec = SlideBase & {
   rows: ComparisonRowSpec[];
   /** Index of the column to highlight — ours, usually. */
   highlight?: number;
+  /** A line under the table: its scope, a caveat, the risk it leaves open. */
+  footnote?: string;
 };
 
 export type TimelineSlideSpec = SlideBase & {
@@ -539,9 +567,10 @@ export type MermaidSlideSpec = SlideBase & {
 /**
  * The escape hatch: an arbitrary React component, by name.
  *
- * By name and not by reference, so a spec stays data. What the name may be is
- * decided by `deckComponents` — a spec cannot reach for anything the registry
- * does not offer.
+ * By name and not by reference, so a spec stays data. The name is one of the
+ * deck's own `components` (code the deck carries, drawn in a sandboxed
+ * frame), or one the host registered (`registerDeckComponents`); the deck's
+ * own comes first.
  */
 export type ComponentSlideSpec = SlideBase & {
   type: 'component';
@@ -588,6 +617,22 @@ export type SlideSpec =
 export type DeckMeta = {
   title: string;
   subtitle?: string;
+  /**
+   * What the deck is about, in a sentence or two: on its card in the list of
+   * decks and in what the deck tools answer, never on a slide.
+   */
+  description?: string;
+  /**
+   * One emoji for the deck, drawn beside its title where decks are listed:
+   * `🚀`, `💊`. A single emoji, not words.
+   */
+  emoji?: string;
+  /**
+   * The deck's icon, by its Octicon name from `STEP_ICONS` (`rocket`,
+   * `shield-check`, `stack`…), drawn by `DeckIcon` on its card and in the
+   * list of decks.
+   */
+  icon?: string;
   /** The name of a template in `deckTemplates`. */
   template: string;
   transition?: TransitionStyle;
@@ -669,9 +714,36 @@ export type DeckFooterSpec = {
   note?: string;
 };
 
+/**
+ * A React component the deck carries as code.
+ *
+ * A slide names a component (`type: 'component'`, a column or block of
+ * `type: 'component'`, a title's or an artifact's `visual`, a `backdrop`);
+ * the name is looked up in the deck's own `components` first, then in what
+ * the host registered (`registerDeckComponents`). A component of the deck
+ * travels with it: exported, imported, stored and shared, it is drawn
+ * wherever the deck is.
+ *
+ * Its code never runs in the page that shows the deck: it is compiled and
+ * drawn inside a sandboxed frame with no network (`deckComponents/`), and
+ * may import only what `COMPONENT_IMPORT_SURFACE` lists.
+ */
+export type DeckComponentSpec = {
+  /** What slides name it by: a React component's name, such as `RevenueChart`. Unique in the deck. */
+  name: string;
+  /** Its source, TSX: one module whose default export is the component. */
+  code: string;
+  /** What it draws, in a sentence: for the editor's list and for an agent reading the deck. */
+  description?: string;
+  /** Example props (JSON data), drawn by the editor's preview when a slide gives none. */
+  props?: Record<string, unknown>;
+};
+
 export type DeckSpec = {
   deck: DeckMeta;
   slides: SlideSpec[];
+  /** The React components the deck carries as code, which its slides name. */
+  components?: DeckComponentSpec[];
 };
 
 // --- Templates ------------------------------------------------------------

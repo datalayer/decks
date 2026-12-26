@@ -108,7 +108,16 @@ describe('the Thumbnails button', () => {
     expect(again.querySelector('nav[aria-label="Thumbnails"]')).toBeNull();
     act(() => thumbnailsButton(again).click());
     expect(again.querySelector('nav[aria-label="Thumbnails"]')).not.toBeNull();
-    expect(window.localStorage.getItem(THUMBNAILS_KEY)).toBeNull();
+    expect(window.localStorage.getItem(THUMBNAILS_KEY)).toBe('open');
+  });
+
+  it('starts closed when the host says so, until this browser opens it', () => {
+    window.localStorage.removeItem(THUMBNAILS_KEY);
+    const closed = createElement(DeckView, { spec, thumbnailsOpen: false });
+    const host = mount(closed);
+    expect(host.querySelector('nav[aria-label="Thumbnails"]')).toBeNull();
+    act(() => thumbnailsButton(host).click());
+    expect(mount(closed).querySelector('nav[aria-label="Thumbnails"]')).not.toBeNull();
   });
 });
 
