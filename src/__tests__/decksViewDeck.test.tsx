@@ -112,6 +112,18 @@ describe('the decks view, one deck after another', () => {
     act(() => openDeck('tests/locked'));
     expect(host.querySelector('[aria-label="Deck password"]')).not.toBeNull();
   });
+
+  it('asks no password of a reader the host says may open every deck, and remembers nothing for them', async () => {
+    configureDeckControls(DECK_CONTROLS, { editable: true, unlocked: true });
+    act(() => openDeck('tests/locked'));
+    const host = mount();
+    await ready();
+    expect(host.querySelector('[aria-label="Deck password"]')).toBeNull();
+    expect(document.cookie).not.toContain('open sesame');
+    // Told otherwise, the same deck asks it again.
+    act(() => configureDeckControls(DECK_CONTROLS, { editable: true, unlocked: false }));
+    expect(host.querySelector('[aria-label="Deck password"]')).not.toBeNull();
+  });
 });
 
 describe('Save, beside the open deck’s title', () => {

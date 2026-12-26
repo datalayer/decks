@@ -115,6 +115,13 @@ export type DecksState = {
   wide?: boolean;
   /** Whether the thumbnails start open (`DeckView`'s `thumbnailsOpen`); they do when unsaid. */
   thumbnailsOpen?: boolean;
+  /**
+   * Whether every deck opens with no password asked: the reader may open any
+   * (the host says: Datalayer's platform administrators). The open deck's own
+   * password is then given to its gate (`DeckAccess`'s `given`), as a reader
+   * who typed it would have.
+   */
+  unlocked?: boolean;
 };
 
 const FIRST_FRAME: DecksState = {
@@ -229,13 +236,14 @@ export const configureDecksManagement = (allowed: boolean): void => {
  */
 export const configureDeckControls = (
   controls: readonly DeckControl[],
-  options: Pick<DecksState, 'editable' | 'editText' | 'wide' | 'thumbnailsOpen'>,
+  options: Pick<DecksState, 'editable' | 'editText' | 'wide' | 'thumbnailsOpen' | 'unlocked'>,
 ): void => {
   if (
     state.editable === options.editable &&
     state.editText === options.editText &&
     state.wide === options.wide &&
     state.thumbnailsOpen === options.thumbnailsOpen &&
+    state.unlocked === options.unlocked &&
     state.controls.length === controls.length &&
     state.controls.every((control, index) => control === controls[index])
   ) {
@@ -247,6 +255,7 @@ export const configureDeckControls = (
     editText: options.editText,
     wide: options.wide,
     thumbnailsOpen: options.thumbnailsOpen,
+    unlocked: options.unlocked,
   });
 };
 

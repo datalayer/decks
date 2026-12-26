@@ -154,7 +154,7 @@ export const DecksView = (): JSX.Element => {
   // The open deck as it has to be to draw it: whole, when its frames need the
   // components its entry keeps aside (`DeckEntry.loadComponents`).
   const toDraw = useDeckSpecToDraw(open, componentOrder);
-  const { slide, controls, editable, editText, wide, thumbnailsOpen, saving, error, backendUrl } = useDecksState();
+  const { slide, controls, editable, editText, wide, thumbnailsOpen, unlocked, saving, error, backendUrl } = useDecksState();
   // Where the open deck's changes go: the decks server, or the space it came
   // from. A deck only on this page (no server) is the host's to save; an
   // example is read only.
@@ -272,6 +272,8 @@ export const DecksView = (): JSX.Element => {
       deckId={deckAccessKey(open)}
       title={open.spec.deck.title}
       access={open.spec.deck.access}
+      // A reader who may open every deck is given its password: none asked.
+      given={unlocked ? open.spec.deck.access?.password : undefined}
     >
       {toDraw.spec ? (
       <DeckView
