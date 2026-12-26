@@ -135,6 +135,8 @@ export const presentAskedOnAddress = (search?: string): boolean => {
  */
 const useFullscreen = (
   frame: React.RefObject<HTMLElement | null>,
+  // Whether Escape is another's now: a panel or the actions open over the deck.
+  escapeKept: React.RefObject<boolean>,
 ): [boolean, () => void] => {
   const [fullscreen, setFullscreen] = useState(false);
   // A link that asks to present (`?deckPresent=true`) presents as the deck
@@ -181,7 +183,14 @@ const useFullscreen = (
       setFilling(false);
       return;
     }
-    void enter().catch(() => undefined);
+    // Where the page may not take the screen (an editor's panel, a frame
+    // with no `allow="fullscreen"`), presenting fills the window instead:
+    // asked for nothing the host forbids, and no button that does nothing.
+    if (document.fullscreenEnabled === false) {
+      setFilling(true);
+      return;
+    }
+    void enter().catch(() => setFilling(true));
   }, [enter, filling]);
   // Filling the window: the deck element laid over the page, as fullscreen
   // would lay it over the screen. Reveal measures it again on `resize`.
@@ -212,7 +221,16 @@ const useFullscreen = (
       node.dispatchEvent(new Event('pointerdown'));
     };
     lay();
+    // Escape leaves, as it leaves the screen's fullscreen; a panel or the
+    // actions open over the deck keep the key for themselves.
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !escapeKept.current) {
+        setFilling(false);
+      }
+    };
+    window.addEventListener('keydown', leave);
     return () => {
+      window.removeEventListener('keydown', leave);
       window.cancelAnimationFrame(frameId);
       if (node) {
         node.setAttribute('style', before);
@@ -550,7 +568,8 @@ export const DeckView = ({
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
-  const [full, toggleFullscreen] = useFullscreen(frame);
+  const escapeKept = useRef(false);
+  const [full, toggleFullscreen] = useFullscreen(frame, escapeKept);
   // Everybody sees the slides their link is for (`showOn`), the deck's owner
   // too. A deck with slides left out is read only: its tools change slides by
   // their place in the deck, and saving the shorter deck would drop the rest.
@@ -865,6 +884,7 @@ export const DeckView = ({
   // toolbar is out of sight. Reading in the page, the browser keeps its menu.
   const [menu, setMenu] = useState<PresentMenuPosition | undefined>();
   usePresentingPortalRoot(deckElement, full);
+  escapeKept.current = Boolean(panel) || Boolean(menu);
   // A panel open over the presented deck keeps Escape too (see useEscapeKept).
   useEscapeKept(full && Boolean(panel));
   useEffect(() => {

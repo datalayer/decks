@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.45
+
+- *Present* works where the page may not take the screen (an editor's panel such as VS Code's, a frame with no `allow="fullscreen"`): the deck fills the window with the presenting chrome, and Escape or *Exit* leaves. Nothing the host forbids is asked for.
+
 ## 1.0.44
 
 - The *Appearance* panel's first choice is *Follow the host*: the theme and colour mode of where the deck is shown, the site or the editor it is opened in (it was *Follow the site*). A host gives its theme with `DecksHostProvider`'s `useTheme`.

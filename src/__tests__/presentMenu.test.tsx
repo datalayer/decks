@@ -359,6 +359,51 @@ describe('DeckView', () => {
     window.localStorage.clear();
   });
 
+  it('where the page may not take the screen, Present fills the window, and Escape leaves', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false });
+    const { host, deck } = view();
+    await ready();
+    const asked = vi.fn();
+    (deck as HTMLElement).requestFullscreen = asked as never;
+    const button = Array.from(host.querySelectorAll('button')).find((one) =>
+      /present/i.test(one.getAttribute('aria-label') ?? one.textContent ?? ''),
+    ) as HTMLElement;
+    act(() => button.click());
+    // Nothing the host forbids is asked for: no refusal in its console.
+    expect(asked).not.toHaveBeenCalled();
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(true);
+    expect((deck as HTMLElement).style.position).toBe('fixed');
+    // The actions open over the deck keep Escape; closed, Escape leaves.
+    rightClick(deck as HTMLElement);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(true);
+    act(() => ((deck as HTMLElement).querySelector('[data-present-action="exit"]') as HTMLElement).click());
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(false);
+    act(() => button.click());
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(true);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(false);
+    Reflect.deleteProperty(document, 'fullscreenEnabled');
+  });
+
+  it('where taking the screen is refused, Present fills the window instead', async () => {
+    const { host, deck } = view();
+    await ready();
+    (deck as HTMLElement).requestFullscreen = (() => Promise.reject(new Error('not allowed'))) as never;
+    const button = Array.from(host.querySelectorAll('button')).find((one) =>
+      /present/i.test(one.getAttribute('aria-label') ?? one.textContent ?? ''),
+    ) as HTMLElement;
+    await act(async () => {
+      button.click();
+      await Promise.resolve();
+    });
+    expect((deck as HTMLElement).hasAttribute('data-deck-filling')).toBe(true);
+  });
+
   it('presenting, offers no thumbnails in the overlay without the control', async () => {
     const { deck } = view({ controls: ['notes', 'present'] });
     await ready();
