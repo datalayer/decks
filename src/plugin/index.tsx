@@ -24,7 +24,10 @@
  * And it opens the decks of the reader's spaces: it contributes an opener
  * for `deck` artifacts to the reactor's `ArtifactOpeners` point, which the
  * spaces plugin hands an artifact to. The deck joins the list under "From
- * your spaces", and every change to it is saved back to its space.
+ * your spaces". With `spaces` configured it is edited in its room on the
+ * space's service, with whoever else has it open, and the space's file is
+ * written from the room's deck; without, it is a copy whose every change is
+ * saved back to its space.
  *
  * It opens three contribution points. `DeckCatalog` takes decks. `DeckToolbar`
  * takes the buttons above the open deck: the view draws what is contributed
@@ -88,6 +91,7 @@ import {
   closeDeck,
   configureDecksBackend,
   configureDeckCollaboration,
+  configureSpaceDeckRooms,
   type DeckCollaborationResolver,
   deleteSlide,
   exampleById,
@@ -109,6 +113,7 @@ import {
   renameComponentOfDeck,
   setDeckComponent,
 } from './store';
+import type { SpaceDeckRooms } from '../collab/spaceRooms';
 
 /**
  * The deck an argument names, else the open one.
@@ -151,7 +156,7 @@ type Outcome = {
 
 export const DECKS_PLUGIN_NAME = '@datalayer/decks';
 
-/** What the decks plugin opens of a space: its decks, saved back as they change. */
+/** What the decks plugin opens of a space: its decks, in their room or saved back as they change. */
 export const DECKS_ARTIFACT_OPENER: ArtifactOpener = {
   types: ['deck'],
   label: 'Open in Decks',
@@ -179,6 +184,14 @@ export type DecksPluginConfig = {
    * Asked once each time a deck is opened. Absent, every deck is alone.
    */
   collaboration?: DeckCollaborationResolver;
+  /**
+   * What makes the decks of a space rooms: the door of a deck on the space's
+   * service and who is signed in (`datalayerDeckRooms` for the Datalayer
+   * spaces). With it a deck of that source opens in its room, edited with
+   * whoever else has it open, or not at all; without it, it is a copy saved
+   * back to its space.
+   */
+  spaces?: SpaceDeckRooms;
   /** Whether to contribute a "Decks" view to the shell's selector. */
   shellView: boolean;
   /** Its place in the selector. */
@@ -636,6 +649,7 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
     // first phase that runs — and the fetch below needs the address.
     configureDecksBackend(config.backendUrl);
     configureDeckCollaboration(config.collaboration);
+    configureSpaceDeckRooms(config.spaces);
     // What the backend has, pulled once the platform is up. Async and
     // unawaited: the list renders empty and fills, rather than the whole
     // platform waiting on a server that may not be there.

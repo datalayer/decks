@@ -17,7 +17,11 @@
  * plugin was given a backend, saves it through the API so it is there after a
  * refresh. A deck opened from one of the reader's spaces (`openSpaceDeck`)
  * is registered the same way (source `space`), and its changes are written
- * back to the space instead.
+ * back to the space instead. With the rooms of the spaces
+ * (`configureSpaceDeckRooms`) it is edited in its room on the space's
+ * service, with whoever else has it open: the room is what the deck is, it
+ * is changed there or not at all, and what is written back to the space is
+ * the room's deck, never a copy apart from it.
  *
  * @module plugin/store
  */
@@ -50,8 +54,10 @@ import { stashDeckForPrint } from '../printStash';
 import { validateDeck, type DeckIssue } from '../validation';
 import { isExample } from './sections';
 import { loadDeckCollaboration } from '../collab/react';
-import { isDeckRoom, type DeckCollaborationSource, type DeckRoom } from '../collab/presence';
+import { isDeckRoom, type DeckCollaborationSource, type DeckRoom, type DeckRoomOptions, type DeckUser } from '../collab/presence';
+import { deckRoomOptionsOf, type DeckDoorAnswer } from '../collab/room';
 import type { DeckCollaboration } from '../collab/session';
+import type { SpaceDeckRooms } from '../collab/spaceRooms';
 
 export type DecksState = {
   /** The id of the open deck, or none — the list is shown instead. */
@@ -580,6 +586,20 @@ export const replaceDeck = async (
     // Its deck has not arrived: a change made now would be of a deck the room may not hold.
     throw new Error(`The deck ${id} is joining its room: it can be changed once it is there.`);
   }
+  // A deck of a space that is its room's is changed in that room or not at all:
+  // never as a copy written to the space behind the room's back.
+  const spaceRoom = isSpaceRoomDeck(current);
+  if (spaceRoom && !room) {
+    const failure = roomFailures.get(id);
+    throw new Error(
+      failure
+        ? `The deck ${id} is edited in its room, which could not be joined: ${failure}`
+        : `The deck ${id} is edited in its room: it can be changed once it is there.`,
+    );
+  }
+  if (spaceRoom && room?.session.state().readOnly) {
+    throw new Error(`The deck ${id} is open to view only: what it is shared as does not let it be changed.`);
+  }
   const spec = room ? room.session.change(assertSpec(input.spec), current.spec) : assertSpec(input.spec);
   // A deck of a space keeps its address: it is the artifact's, not the reader's to move. So does a deck in a room.
   const space = current.source === 'space';
@@ -605,7 +625,11 @@ export const replaceDeck = async (
       slide: Math.min(state.slide, spec.slides.length || 1),
     });
   }
-  if (room) {
+  if (room && spaceRoom) {
+    // The room keeps the deck as it is edited; the space's file is written from
+    // the room's deck, as the Datalayer editor's Save writes it.
+    await saveRoomDeckToSpace(id, room.session, spec);
+  } else if (room) {
     // The room keeps the deck: nothing is written from here.
     set({ error: undefined, saving: 'saved' });
   } else if (space) {
@@ -685,7 +709,14 @@ const roomFailures = new Map<string, string>();
 
 const joinRoomOf = async (id: string): Promise<() => void> => {
   const entry = deckById(id);
-  const source = entry && resolveCollaboration ? await resolveCollaboration({ ...entry, id }) : undefined;
+  const source =
+    entry && isSpaceRoomDeck(entry)
+      ? // A deck of a space: its own room, behind its space's door, with what the door answered as it opened.
+        await spaceDeckRoomOptions(id, undefined, spaceDoors.get(id))
+      : entry && resolveCollaboration
+        ? await resolveCollaboration({ ...entry, id })
+        : undefined;
+  spaceDoors.delete(id);
   if (!source) {
     return () => undefined;
   }
@@ -763,7 +794,9 @@ export const holdDeckRoom = (id: string): (() => void) => {
 /** Hold the room of the deck `id` while the component shows it; answers where the deck stands with it. */
 export const useHeldDeckRoom = (id: string | undefined): DeckRoomStanding => {
   useDecksState();
-  const configured = resolveCollaboration;
+  const entry = id === undefined ? undefined : deckById(id);
+  // The host's rooms, or the deck's own on its space's service.
+  const configured = Boolean(resolveCollaboration) || (entry !== undefined && isSpaceRoomDeck(entry));
   useEffect(() => (id !== undefined && configured ? holdDeckRoom(id) : undefined), [id, configured]);
   // The session's own word (its deck arrived, the server said `view`) is not the store's: followed here.
   const session = id === undefined ? undefined : deckRooms.get(id)?.session;
@@ -818,7 +851,14 @@ export const bindDeckRoom = async (id: string, room: DeckRoom): Promise<() => vo
   };
   deckRooms.set(id, { room, session });
   adopt();
-  const unsubscribe = session.subscribe(adopt);
+  const follow = (): void => {
+    adopt();
+    // A change of a space's deck made while the room was away is written to the space once it is back.
+    if (spaceUnwritten.has(id) && inStep(session)) {
+      void saveRoomDeckToSpace(id, session);
+    }
+  };
+  const unsubscribe = session.subscribe(follow);
   set({});
   return () => {
     unsubscribe();
@@ -857,6 +897,114 @@ const saveToSpace = async (id: string, spec: DeckSpec): Promise<void> => {
   }
 };
 
+/** Whether a session holds what its room holds, and may change it. */
+const inStep = (session: DeckCollaboration): boolean => {
+  const { spec, synced, readOnly, problem } = session.state();
+  return Boolean(spec) && synced && !readOnly && !problem;
+};
+
+/** The decks of a space changed in their room while it was away: written to the space once it is back. */
+const spaceUnwritten = new Set<string>();
+
+/**
+ * Write the deck of a space from its room: the room's deck as this page
+ * holds it, in step with the room. A page that lost its connection holds a
+ * deck the others may be ahead of, and writes nothing until it is in step
+ * again (`bindDeckRoom` follows the session): a copy that fell behind never
+ * replaces what the room holds.
+ */
+const saveRoomDeckToSpace = async (
+  id: string,
+  session: DeckCollaboration,
+  spec: DeckSpec | undefined = session.state().spec,
+): Promise<void> => {
+  if (!spaceWriters.has(id)) {
+    // The space takes no change of this deck: the room keeps it.
+    set({ error: undefined, saving: 'saved' });
+    return;
+  }
+  if (!spec || !inStep(session)) {
+    spaceUnwritten.add(id);
+    set({
+      error: "The deck's room is not reached: the change is kept on this page, and is saved to the space once the room is back.",
+      saving: 'failed',
+    });
+    return;
+  }
+  spaceUnwritten.delete(id);
+  await saveToSpace(id, spec);
+};
+
+/** What makes the decks of a space rooms. */
+let spaceRooms: SpaceDeckRooms | undefined;
+
+/**
+ * Make the decks of a space rooms (with `undefined`: copies, saved back when
+ * they can be). A deck of `source` opened from then on is edited in its room.
+ */
+export const configureSpaceDeckRooms = (rooms: SpaceDeckRooms | undefined): void => {
+  spaceRooms = rooms;
+  set({});
+};
+
+/** Whether a deck is one of a space, edited in its room on the space's service. */
+export const isSpaceRoomDeck = (entry: Pick<DeckEntry, 'source' | 'space'>): boolean =>
+  entry.source === 'space' && entry.space?.room === true;
+
+/** What the door of each room deck of a space answered when it opened, by deck id: handed once to its first connection. */
+const spaceDoors = new Map<string, DeckDoorAnswer>();
+
+/** Who is signed in, for a room of a space; said when nobody is. */
+const spaceRoomUser = (): DeckUser => {
+  const user = spaceRooms?.user();
+  if (!user) {
+    throw new Error('Sign in to Datalayer to edit this deck: it is edited in its room, with whoever else has it open.');
+  }
+  return user;
+};
+
+/**
+ * Who the person is in the room of a deck of a space: who is signed in.
+ * None for a deck that is no room of a space, and when nobody is signed in.
+ */
+export const spaceDeckRoomUser = (id: string): DeckUser | undefined => {
+  const entry = deckById(id);
+  return entry && isSpaceRoomDeck(entry) ? spaceRooms?.user() : undefined;
+};
+
+/**
+ * What one connection joins the room of a deck of a space with: its door is
+ * asked now (once for this connection, unless `first` is what it already
+ * answered) and again by the room at each reconnection, for a token that is
+ * still good. `as` says who the connection is from who is signed in: the
+ * second side of a split view is the same person under an id of its own.
+ * Rejects with what the door refused, and for a deck that is no room of a space.
+ */
+export const spaceDeckRoomOptions = async (
+  id: string,
+  as?: (user: DeckUser) => DeckUser,
+  first?: DeckDoorAnswer,
+): Promise<DeckRoomOptions> => {
+  const entry = deckById(id);
+  const rooms = spaceRooms;
+  const artifact = entry && isSpaceRoomDeck(entry) ? entry.space?.artifact : undefined;
+  if (!rooms || !artifact) {
+    throw new Error(`The deck ${id} has no room on its space's service.`);
+  }
+  const signedIn = spaceRoomUser();
+  const user = as ? as(signedIn) : signedIn;
+  let held: DeckDoorAnswer | undefined = first ?? (await rooms.door(artifact));
+  return deckRoomOptionsOf(held, {
+    id: artifact,
+    user,
+    token: async () => {
+      const answer = held ?? (await rooms.door(artifact));
+      held = undefined;
+      return answer.token;
+    },
+  });
+};
+
 /**
  * Write the open deck again, as it is on screen: what Save (and Ctrl/⌘+S)
  * does. Every change is already written as it is made; this is the way to
@@ -868,6 +1016,10 @@ export const saveOpenDeck = async (): Promise<void> => {
   if (!id || !entry) {
     return;
   }
+  if (isSpaceRoomDeck(entry) && deckRooms.get(id)?.session.state().readOnly) {
+    // Open to view only: there is nothing of this page's to save.
+    return;
+  }
   await replaceDeck(id, { spec: await wholeDeckSpec(entry) });
 };
 
@@ -877,10 +1029,26 @@ export const saveOpenDeck = async (): Promise<void> => {
  * Every later change is written back through the request's `write`; a
  * request without one opens a copy, and the list says so.
  *
+ * With the rooms of its source (`configureSpaceDeckRooms`) it is edited in
+ * its room: the door is asked here, once, beside the read, and a door that
+ * refuses (not shared, signed out, gone) rejects with what it said: nothing
+ * is opened as a copy instead. The deck read is what an empty room is seeded
+ * with; a room that holds a deck replaces it. Somebody who may only view
+ * joins read-only, and writes nothing back.
+ *
  * Rejects with a sentence when the content is not a deck the engine draws.
  */
 export const openSpaceDeck = async (request: OpenArtifactRequest): Promise<DeckEntry> => {
-  const spec = assertSpec(await request.content.read());
+  const rooms = spaceRooms?.source === request.source ? spaceRooms : undefined;
+  let spec: DeckSpec;
+  let door: DeckDoorAnswer | undefined;
+  if (rooms) {
+    spaceRoomUser();
+    // The door beside the read: the room is known as soon as the deck is.
+    [door, spec] = await Promise.all([rooms.door(request.id), request.content.read().then(assertSpec)]);
+  } else {
+    spec = assertSpec(await request.content.read());
+  }
   const write = request.content.write;
   const entry: DeckEntry = {
     collection: SPACE_COLLECTION,
@@ -892,6 +1060,7 @@ export const openSpaceDeck = async (request: OpenArtifactRequest): Promise<DeckE
       name: request.location?.name ?? request.location?.handle ?? 'Your space',
       artifact: request.id,
       saves: Boolean(write),
+      ...(door ? { room: true } : {}),
     },
   };
   const id = deckId(entry);
@@ -899,6 +1068,12 @@ export const openSpaceDeck = async (request: OpenArtifactRequest): Promise<DeckE
     spaceWriters.set(id, (next) => write(next));
   } else {
     spaceWriters.delete(id);
+  }
+  spaceUnwritten.delete(id);
+  if (door) {
+    spaceDoors.set(id, door);
+  } else {
+    spaceDoors.delete(id);
   }
   registerDecks([entry]);
   set({ selected: id, slide: 1, revealed: state.revealed + 1, error: undefined });
@@ -961,6 +1136,8 @@ export const removeDeck = async (id: string): Promise<boolean> => {
   if (removed.source === 'space') {
     // Out of this list only: the space keeps its deck.
     spaceWriters.delete(id);
+    spaceDoors.delete(id);
+    spaceUnwritten.delete(id);
     return true;
   }
   await persist(

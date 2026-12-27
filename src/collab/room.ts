@@ -55,6 +55,20 @@ export type DeckDoorAnswer = {
 };
 
 /**
+ * A door that answered an error: what it said, and its HTTP status, for a
+ * host that words each refusal itself (not shared, signed out, gone).
+ */
+export class DeckDoorRefusal extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'DeckDoorRefusal';
+    this.status = status;
+  }
+}
+
+/**
  * What it takes to join the room a door answered for the deck `id`. Refuses
  * an answer that is not a deck's. `door` is the address the door was asked
  * at: an endpoint that is a path is on the door's host (http gives ws, https

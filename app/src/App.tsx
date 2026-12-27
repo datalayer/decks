@@ -27,7 +27,9 @@
  * The Decks agent is one of the plugins, as in the Docs and Cells shells: a
  * chat that works on the decks through their own commands, once the person
  * signs in to Datalayer. Signed in, the spaces plugin lists their spaces in
- * the sidebar, and a deck of one opens here; the agent lists and opens them
+ * the sidebar, and a deck of one opens here, in its room on Datalayer
+ * (`DATALAYER_DECK_ROOMS`): edited with whoever else has it open, there or
+ * in the Datalayer editor. The agent lists and opens them
  * too, through the spaces plugin's tools. The plugins manager, in the sidebar, switches it and
  * every other plugin off and on.
  */
@@ -74,8 +76,10 @@ import {
   closeDeck,
   configureDeckControls,
   configureDecksBackend,
+  isSpaceRoomDeck,
   loadDecksFromBackend,
   openDeck,
+  spaceDeckRoomUser,
   useDeckEntries,
   useDecksState,
   useAppSidebar,
@@ -86,6 +90,7 @@ import { SplitView, SplitViewToggle, isSplitView, splitViewOffer, splitViewUser 
 import { exampleDecks } from '../../examples';
 import { Band, DecksHero, Eyebrow } from './FrontPage';
 import { localDeckCollaboration, localDeckUser, type DecksCollaborationConfig } from './collaboration';
+import { DATALAYER_DECK_ROOMS } from './datalayerRooms';
 import { SecondPane } from './SecondPane';
 import { appDeckComponents } from './deckComponents';
 import { browserNarrator } from './browserNarrator';
@@ -261,6 +266,8 @@ function createReactor(config: DecksHostConfig) {
       // A deck of the server joins its room when it opens: the path a cloud
       // host takes, with this server's door in place of the cloud's.
       collaboration: config.collaboration ? localDeckCollaboration(BACKEND_URL, config.collaboration) : undefined,
+      // A deck of the reader's Datalayer spaces joins its own room, on Datalayer.
+      spaces: DATALAYER_DECK_ROOMS,
     }),
     // The Datalayer design illustrations as components a slide may name:
     // an entry of the decks package, fetched when a deck first opens, offered
@@ -277,8 +284,8 @@ function createReactor(config: DecksHostConfig) {
       mcpServer: config.mcpServer,
     }),
     // The reader's Datalayer spaces, under the list of decks: a tree or a
-    // list of what each holds, and a deck of a space opened here — saved back
-    // to it — once they sign in (the same session as the agent's).
+    // list of what each holds, and a deck of a space opened here, in its
+    // room, once they sign in (the same session as the agent's).
     SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
@@ -321,22 +328,27 @@ function Shell({ config }: { config: DecksHostConfig }) {
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
   // The split view: asked for with the header's toggle, and offered to who
   // is signed in to Datalayer (the session of the agent and the spaces)
-  // while the open deck is in its room: the deck beside itself, on a second
-  // connection to that room (`SecondPane`). Off, nothing of it is mounted.
+  // while the open deck is in its room (the server's, or its space's on
+  // Datalayer): the deck beside itself, on a second connection to that room
+  // (`SecondPane`). Off, nothing of it is mounted.
   const [splitWanted, setSplitWanted] = useState(false);
   const signedIn = useSyncExternalStore(datalayerSpaces.subscribe, signedInNow);
   const room = useDeckRoom(open ? deckId(open) : undefined);
-  const offer = splitViewOffer({ signedIn, open: Boolean(open), room: Boolean(room) && Boolean(config.collaboration) });
-  const split = isSplitView(splitWanted, offer);
   const rooms = config.collaboration;
-  // Who the person is on each side of a split view: made once per page.
+  // A deck of a space is in its own room, whatever rooms the server keeps.
+  const spaceRoom = open ? isSpaceRoomDeck(open) : false;
+  const offer = splitViewOffer({ signedIn, open: Boolean(open), room: Boolean(room) && (spaceRoom || Boolean(rooms)) });
+  const split = isSplitView(splitWanted, offer);
+  // Who the person is on each side of a split view: who is signed in to
+  // Datalayer in the room of a space's deck, the server's reader in the
+  // server's rooms. Made once per deck opened.
+  const openId = open ? deckId(open) : undefined;
   const people = useMemo(() => {
-    if (!rooms) {
-      return undefined;
-    }
-    const first = localDeckUser(rooms.identity);
-    return { first, second: splitViewUser(first) };
-  }, [rooms]);
+    const first = spaceRoom && openId ? spaceDeckRoomUser(openId) : rooms ? localDeckUser(rooms.identity) : undefined;
+    return first ? { first, second: splitViewUser(first) } : undefined;
+    // `signedIn`: who is signed in is read again when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rooms, spaceRoom, openId, signedIn]);
   return (
     <DecksHostProvider host={host}>
       <ReactorSlot slot="root" />
@@ -360,7 +372,7 @@ function Shell({ config }: { config: DecksHostConfig }) {
           offer={offer}
           checked={split}
           onChange={setSplitWanted}
-          unavailable="This deck is in no room: only a deck the server keeps is edited with others."
+          unavailable="This deck is in no room: a deck the server keeps, or one of your Datalayer spaces, is edited with others."
         />
         <HomeButton />
         <ReactorSlot slot="header" />
@@ -411,7 +423,11 @@ function Shell({ config }: { config: DecksHostConfig }) {
             people={people}
             // The viewport, less the header and the page's margins.
             height="calc(100dvh - 113px)"
-            second={() => (open && rooms ? <SecondPane key={deckId(open)} deck={open} backendUrl={BACKEND_URL} collaboration={rooms} /> : null)}
+            second={() =>
+              open && (spaceRoom || rooms) ? (
+                <SecondPane key={deckId(open)} deck={open} backendUrl={BACKEND_URL} collaboration={rooms} />
+              ) : null
+            }
           >
             <MainSlot />
           </SplitView>

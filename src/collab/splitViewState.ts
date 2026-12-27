@@ -15,6 +15,10 @@
  * then lists the other, marks the slide it is on and the text it edits,
  * through the path any two collaborators take.
  *
+ * Whose room it is does not matter: the local server's for a deck it keeps,
+ * its space's on Datalayer for a deck of a space. Both sides ask that room's
+ * door, each for itself.
+ *
  * Nothing of a room is loaded here: what a page's header and its tests read.
  *
  * @module collab/splitViewState
@@ -43,7 +47,7 @@ export const splitViewOffer = (page: {
   signedIn: boolean;
   /** A deck is open. */
   open: boolean;
-  /** The open deck is in a room. */
+  /** The open deck is in a room: the server's, or its space's for a deck of a space. */
   room: boolean;
 }): SplitViewOffer => (!page.signedIn || !page.open ? 'hidden' : page.room ? 'available' : 'unavailable');
 

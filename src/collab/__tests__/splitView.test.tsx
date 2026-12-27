@@ -81,7 +81,7 @@ describe('what the page offers', () => {
     expect(splitViewOffer({ signedIn: true, open: false, room: false })).toBe('hidden');
   });
 
-  it('a toggle to who is signed in: switched only for a deck in a room', () => {
+  it('a toggle to who is signed in: switched only for a deck in a room, the server\'s or its space\'s', () => {
     expect(splitViewOffer({ signedIn: true, open: true, room: true })).toBe('available');
     expect(splitViewOffer({ signedIn: true, open: true, room: false })).toBe('unavailable');
   });

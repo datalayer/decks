@@ -137,6 +137,12 @@ export type SpaceOrigin = {
   artifact: string;
   /** Whether a change is written back to the space; else the deck here is a copy. */
   saves: boolean;
+  /**
+   * The deck is edited in its room on the space's service, with whoever else
+   * has it open: it is changed in that room or not at all, and what is
+   * written back to the space is the room's deck.
+   */
+  room?: boolean;
 };
 
 /** The stable identity of an entry: its address without the route prefix. */

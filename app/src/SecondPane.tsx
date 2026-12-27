@@ -8,6 +8,9 @@
  * The second side of the split view: the open deck once more, in a view of
  * its own, on a connection of its own to the deck's room.
  *
+ * The room is the local server's for a deck it keeps, and the deck's room
+ * on Datalayer for a deck of a space.
+ *
  * Nothing is shared with the first side but the room's server: this side
  * asks the door for itself (its own token), joins the room for itself (its
  * own Loro document, websocket, session and presence) and is somebody else
@@ -17,7 +20,8 @@
  * It is a view of the room and nothing more: its deck is the room's, never
  * the catalog's (it seeds nothing, saves nothing, and the toolbar's
  * commands and the agent's tools work on the first side), with its own
- * slide on screen.
+ * slide on screen. In a room that only lets the person view, it is read-only
+ * as the first side is.
  *
  * Mounted while the view is split, and only then: unmounted, its room is
  * closed and its presence withdrawn.
@@ -28,24 +32,30 @@ import { Flash, Spinner, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { DeckView, deckId, type DeckEntry } from '@datalayer/decks';
 import { isDeckRoom, splitViewUser, useDeckCollaboration, type DeckRoomOptions } from '@datalayer/decks/collab';
-import { useDecksState } from '@datalayer/decks/plugin';
+import { isSpaceRoomDeck, spaceDeckRoomOptions, useDecksState } from '@datalayer/decks/plugin';
 import { localDeckCollaboration, localDeckUser, type DecksCollaborationConfig } from './collaboration';
 
 export type SecondPaneProps = {
   /** The open deck. */
   deck: DeckEntry;
-  /** Where the server is, and the rooms it keeps. */
+  /** Where the server is, and the rooms it keeps: none when it keeps none (a deck of a space has its own). */
   backendUrl: string;
-  collaboration: DecksCollaborationConfig;
+  collaboration?: DecksCollaborationConfig;
 };
 
 export function SecondPane({ deck, backendUrl, collaboration }: SecondPaneProps): JSX.Element {
   const id = deckId(deck);
   const source = deck.source;
-  // The same door, asked as the second connection.
+  const spaceRoom = isSpaceRoomDeck(deck);
+  // The same door (the server's, or the space's for a deck of a space), asked as the second connection.
   const resolve = useMemo(
-    () => localDeckCollaboration(backendUrl, collaboration, splitViewUser(localDeckUser(collaboration.identity))),
-    [backendUrl, collaboration],
+    () =>
+      spaceRoom
+        ? () => spaceDeckRoomOptions(id, splitViewUser)
+        : collaboration
+          ? localDeckCollaboration(backendUrl, collaboration, splitViewUser(localDeckUser(collaboration.identity)))
+          : () => undefined,
+    [backendUrl, collaboration, spaceRoom, id],
   );
   const [door, setDoor] = useState<{ id: string; options?: DeckRoomOptions; error?: string }>();
   useEffect(() => {

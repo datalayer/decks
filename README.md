@@ -211,8 +211,45 @@ contributes an opener for `deck` artifacts to the reactor's `ArtifactOpeners`
 (see the [Datalayer Spaces plugin](https://datalayer.ai/agentspecs/ui/spaces) of `@datalayer/agent-runtimes`).
 `decks server` mounts the spaces plugin in its sidebar: once signed in to
 Datalayer, browse your spaces as a tree or a list and open a deck; it shows
-under _From your spaces_, and an edit is saved back to its space. Deleting it
-there takes it off the list only: the space keeps it.
+under _From your spaces_. Deleting it there takes it off the list only: the
+space keeps it.
+
+A deck of a space is edited **in its room on Datalayer**, with whoever else
+has it open, here or in the Datalayer editor. The host says so with the
+plugin's `spaces` option (`datalayerDeckRooms`, from `@datalayer/decks/collab`,
+given where Spacer is, the token of who is signed in and who they are):
+
+```ts
+DecksPlugin.configure({
+  spaces: datalayerDeckRooms({
+    spacerUrl: () => coreStore.getState().configuration?.spacerUrl,
+    token: () => iamStore.getState().token,
+    user: () => whoIsSignedIn(),
+  }),
+});
+```
+
+- **Opening** asks the room's door (`GET <spacer>/api/spacer/v1/sync/deck/<deck uid>`)
+  beside the read of the deck, once, and joins the room with what it answered.
+  Nothing is asked for a local deck, or while nobody is signed in.
+- **The room is the deck.** A change goes into the room and never to the
+  space as a copy: a deck that has not joined its room, or whose room could
+  not be joined, refuses the change and says why.
+- **The space's file** (what the deck's page, its exports and a reader with
+  no room open read) is written from the room's deck after each change made
+  through the toolbar, the agent's tools or Save, as the Datalayer editor's
+  Save writes it, and only while this page is in step with the room: a page
+  that lost its connection writes nothing until it is back. Text typed in
+  place on a slide is in the room at once and reaches the file with the next
+  such change, or Save (Ctrl/⌘+S).
+- **Shared to view**, the deck is read-only, on both sides of a split view,
+  and nothing is written to the space.
+- **Refused** (the deck is not shared with you, the session has ended, the
+  deck is gone, Spacer cannot be reached): the deck does not open, and the
+  message says which. No copy is opened in its place.
+
+Without `spaces`, a deck of a space opens as a copy and each edit is saved
+back to its space (`content.write`), alone.
 
 What the engine needs from the application around it — the theme, a footer
 logo, whether the reader is signed in — arrives through `DecksHostProvider`,
@@ -647,7 +684,7 @@ A deck open in two browsers on one `decks server` is edited in both at once, wit
 | `WS /api/spacer/v1/sync/ws/deck/{id}?token=` | The room. Closed with 4003 for another token, or a deck that is not there. |
 | `GET /config` | `collaboration: {door, identity: {id, name, color}}`. |
 
-- **Split view.** Signed in to Datalayer (the agent's sign-in), the header of `decks server` offers **Split view** while a deck of the server is open: the deck beside itself, the second side on a connection of its own to the room. Each side lists two people, both you, and shows where the other side is (its slide, the text it edits); a change on one side reaches the other through the server.
+- **Split view.** Signed in to Datalayer (the agent's sign-in), the header of `decks server` offers **Split view** while a deck in a room is open (a deck of the server, in the server's room; a deck of one of your Datalayer spaces, in its room on Datalayer): the deck beside itself, the second side on a connection of its own to that room, asked of the room's door for itself. Each side lists two people, both you, and shows where the other side is (its slide, the text it edits); a change on one side reaches the other through the server.
 - **Who you are.** Your operating system's user name, or `decks server --name Ada` (or `$DATALAYER_DECKS_USER`); `?as=Ada` in the address changes it for one browser, which remembers it. Each browser is one person, with a colour made from the name and the browser, so it stays the same; two tabs of one browser are the same person.
 - **What local sharing is.** Whoever can reach the server can open, read and change every deck, as with the rest of its API: the door asks nobody who they are and hands out the server's token, which only tells this server's rooms from another's. `decks server` listens on `127.0.0.1`, so by default the people on a deck are the browsers of your machine. With `--host 0.0.0.0` they are everybody on your network: do that on a network you trust. Nobody is read only locally.
 - **The deck file stays the deck.** A room adds two files under `.rooms/deck/` in the decks folder: `<slug>.loro`, the room's Loro snapshot (the history that lets somebody who was offline merge), and `<slug>.json`, what the deck file was when the room last wrote it. While a deck is open, the server alone writes its `.deck` file, from the room: a moment after each pause in the editing (at most every 2 seconds) and when the last person leaves. So `decks ls`, the API, the exports, the MCP tools and a text editor always read a whole, current deck. The interface writes nothing while a deck is in its room.

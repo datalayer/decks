@@ -44,7 +44,14 @@ export {
   type DeckUser,
   type RoomCollaborator,
 } from './presence';
-export { deckRoomOptionsOf, joinDeckRoom, type DeckDoorAnswer, type JoinedDeckRoom } from './room';
+export { DeckDoorRefusal, deckRoomOptionsOf, joinDeckRoom, type DeckDoorAnswer, type JoinedDeckRoom } from './room';
+export {
+  DATALAYER_SOURCE,
+  datalayerDeckRoomDoorUrl,
+  datalayerDeckRooms,
+  type DatalayerRoomsSession,
+  type SpaceDeckRooms,
+} from './spaceRooms';
 export { DeckCollaboration, deckCollaborationOf, type DeckCollaborationState } from './session';
 export {
   DeckCollaborationContext,
