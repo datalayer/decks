@@ -87,6 +87,8 @@ import {
   beginRename,
   closeDeck,
   configureDecksBackend,
+  configureDeckCollaboration,
+  type DeckCollaborationResolver,
   deleteSlide,
   exampleById,
   getDecksState,
@@ -170,6 +172,13 @@ export type DecksPluginConfig = {
   dialogSlot: string;
   /** The Reactor backend serving `/decks`, or none for a catalog-only host. */
   backendUrl?: string;
+  /**
+   * How an open deck is edited with others: for a deck, the room the host
+   * joined, what it takes to join one (`deckRoomOptionsOf` makes it from a
+   * door's answer), or nothing for a deck that stays the person's alone.
+   * Asked once each time a deck is opened. Absent, every deck is alone.
+   */
+  collaboration?: DeckCollaborationResolver;
   /** Whether to contribute a "Decks" view to the shell's selector. */
   shellView: boolean;
   /** Its place in the selector. */
@@ -626,6 +635,7 @@ export const DecksPlugin = definePlugin<DecksPluginConfig, unknown, ReactorReact
     // builds every startup plugin before it registers any, so this is the
     // first phase that runs — and the fetch below needs the address.
     configureDecksBackend(config.backendUrl);
+    configureDeckCollaboration(config.collaboration);
     // What the backend has, pulled once the platform is up. Async and
     // unawaited: the list renders empty and fills, rather than the whole
     // platform waiting on a server that may not be there.

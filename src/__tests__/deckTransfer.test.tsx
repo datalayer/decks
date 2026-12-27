@@ -27,7 +27,7 @@ import {
 import { DeckView } from '../DeckView';
 import { exportOptions, IMPORT_OPTIONS } from '../DeckTransfer';
 import { DecksView } from '../plugin/DecksView';
-import { configureDeckControls, getDecksState, openDeck, resetDecksState } from '../plugin/store';
+import { configureDeckControls, configureDecksBackend, getDecksState, openDeck, resetDecksState } from '../plugin/store';
 import { DECK_CONTROLS } from '../deckControls';
 import { clearDecks, registerDecks, type DeckEntry } from '../registry/catalog';
 import type { DeckSpec } from '../types';
@@ -98,6 +98,8 @@ describe('an example opens read only', () => {
   beforeEach(() => {
     registerDecks([example, mine]);
     configureDeckControls(DECK_CONTROLS, { editable: true, editText: true });
+    // A store to keep a copy in: without one no deck is started here.
+    configureDecksBackend('http://decks.test');
   });
 
   it('offers no editing, no drawing and no import on an example; Make a copy and Export instead', async () => {
@@ -137,6 +139,17 @@ describe('an example opens read only', () => {
     await ready();
     expect(host.querySelector('[data-deck-make-copy]')).toBeNull();
     expect(buttonNamed(host, 'Export')).toBeDefined();
+  });
+
+  it('offers no Make a copy where there is no store to keep it, the example still read with its slide panel', async () => {
+    configureDecksBackend(undefined);
+    act(() => openDeck('examples/tour'));
+    const host = mount(createElement(DecksView));
+    await ready();
+    expect(host.querySelector('[data-deck-make-copy]')).toBeNull();
+    expect(buttonNamed(host, 'Export')!.disabled).toBe(false);
+    // The slide panel, changing nothing, is still the editable reader's.
+    expect(buttonNamed(host, 'Inspect slide')).toBeDefined();
   });
 });
 

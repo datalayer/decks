@@ -23,6 +23,10 @@ import type { RevealApi } from 'reveal.js';
 import { DeckRenderer } from './runtime/DeckRenderer';
 import { DeckIcon } from './DeckIcon';
 import { setTextAt, type SpecPath } from './textEdit';
+import { TextPresenceContext, type TextPresence } from './EditableText';
+import { DeckCollaborationContext, useDeckPresence, useDeckSession } from './collab/react';
+import { DeckCollaborators } from './collab/DeckCollaborators';
+import type { DeckRoom } from './collab/presence';
 import { DeckThemeScope, useDecksHost, useDecksNarrator, useDecksTheme, type DecksTheme } from './host';
 import { PlaybackCaptions, SpeakerNotes, useDeckPlayback } from './DeckPlayback';
 import {
@@ -390,6 +394,26 @@ export type DeckViewProps = {
    * does.
    */
   toolbar?: readonly DeckToolbarItem[];
+  /**
+   * The room the deck is edited in with others: a room of
+   * `@datalayer/loro-sync`, joined (`joinRoom({ kind: 'deck', … })`). The
+   * deck itself stays `spec` and `onSpecChange`, which the host takes from
+   * the room: `useDeckCollaboration(source)` of `@datalayer/decks/collab`
+   * joins the room when it is given what it takes rather than a room, and
+   * answers the deck, its change and the room to give here; `DeckEditor`
+   * does all of it by itself. With it the view says where the person is (the
+   * slide on screen, the text being edited) and shows where the others are:
+   * their avatars beside the title (a press goes to their slide), a dot in
+   * their colour beside the slides they are on, their colour and their name
+   * around a text they are editing. Absent, the deck is the person's alone.
+   */
+  collaboration?: DeckRoom;
+  /**
+   * Whether the people on the deck are drawn beside its title. They are,
+   * unless the host draws them itself (`DeckCollaborators`), as `DeckEditor`
+   * does in its own header.
+   */
+  collaborators?: boolean;
 };
 
 /**
@@ -565,6 +589,8 @@ export const DeckView = ({
   toolbar = DECK_TOOLBAR_ITEMS,
   wrapControls = false,
   markControls = false,
+  collaboration,
+  collaborators = true,
 }: DeckViewProps): JSX.Element => {
   const frame = useRef<HTMLDivElement>(null);
   const chrome = useChromeHeight(frame);
@@ -743,6 +769,15 @@ export const DeckView = ({
     [onSpecChange, spec],
   );
   const onEditText = editText && onSpecChange && !tried ? editTextAt : undefined;
+
+  // The deck in a room: where the person here is, published; where the others are, drawn.
+  // The view reads nobody: a marker follows its own people, so somebody moving redraws markers only.
+  const session = useDeckSession(collaboration);
+  const editing = useDeckPresence(session, index, spec.slides[index]?.id);
+  const textPresence = useMemo<TextPresence | null>(
+    () => (session ? { edit: editing, subscribe: session.subscribe, editorOf: session.editorOf } : null),
+    [session, editing],
+  );
 
   // Drawing on the slide: per slide, while the deck is open (the user, 30 November 2026).
   const drawing = useDeckDrawing();
@@ -1065,7 +1100,7 @@ export const DeckView = ({
         }
       : undefined;
   const thumbnails = thumbnailsShown ? (
-    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} edit={slidesEdit} componentOrder={componentOrder} />
+    <DeckThumbnails id={thumbnailsId} spec={spec} theme={inForce} current={index} onGo={goTo} edit={slidesEdit} componentOrder={componentOrder} people={session} />
   ) : null;
 
   const changed = useCallback(
@@ -1114,10 +1149,12 @@ export const DeckView = ({
   }, [compact, wrapControls]);
 
   return (
-    // The same column the header and the home page keep to: 1280 wide,
-    // centred, with the page gutter. The layout hands a view the full
-    // width, and a deck that took it ran edge to edge under a header that
-    // does not. `wide` is for a host whose page is the deck's.
+    <DeckCollaborationContext.Provider value={session}>
+    <TextPresenceContext.Provider value={textPresence}>
+    {/* The same column the header and the home page keep to: 1280 wide,
+        centred, with the page gutter. The layout hands a view the full
+        width, and a deck that took it ran edge to edge under a header that
+        does not. `wide` is for a host whose page is the deck's. */}
     <Box
       sx={{
         display: 'flex',
@@ -1149,6 +1186,7 @@ export const DeckView = ({
               <span>{spec.deck.title}</span>
             </Heading>
             {status}
+            {collaborators && session ? <DeckCollaborators onGo={goTo} /> : null}
           </Box>
           {spec.deck.subtitle && (
             <Text sx={{ color: 'fg.muted', fontSize: 1 }}>{spec.deck.subtitle}</Text>
@@ -1416,6 +1454,8 @@ export const DeckView = ({
         {narrator?.synthesize ? ' · Video records it' : null}
       </Text>
     </Box>
+    </TextPresenceContext.Provider>
+    </DeckCollaborationContext.Provider>
   );
 };
 

@@ -10,7 +10,7 @@
  * yet), then the decks opened from the reader's spaces (by space), then the
  * examples (the decks a host or a plugin ships in its code, which no store
  * holds). A section with no deck is left out, except the store's, which says
- * it is empty.
+ * it is empty where there is a store to start a deck in (`saysEmptyStore`).
  *
  * @module plugin/sections
  */
@@ -79,6 +79,26 @@ export const deckSections = (entries: DeckEntry[]): DeckSection[] => {
   }
   return sections;
 };
+
+/**
+ * Whether the list and the page offer to start a deck (*New deck*, an
+ * example's *Make a copy*): only where there is a store to keep it (the
+ * plugin was given a backend) and the reader may start one (the host says:
+ * `editable`). A page that only shows the decks shipped in its code offers
+ * neither: a deck made there would be gone at the next load. The commands
+ * are not concerned: a host that keeps the decks itself makes them through
+ * those.
+ */
+export const offersNewDeck = (editable: boolean, backendUrl: string | undefined): boolean =>
+  editable && Boolean(backendUrl);
+
+/**
+ * Whether the store's section is shown with no deck in it, saying so: where a
+ * deck can be started in it (`offersNewDeck`). A page with no store has none
+ * to name.
+ */
+export const saysEmptyStore = (editable: boolean, backendUrl: string | undefined): boolean =>
+  offersNewDeck(editable, backendUrl);
 
 /**
  * The collection's name as a heading under its section, or none: a collection

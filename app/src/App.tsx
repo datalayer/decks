@@ -83,6 +83,7 @@ import {
 } from '@datalayer/decks/plugin';
 import { exampleDecks } from '../../examples';
 import { Band, DecksHero, Eyebrow } from './FrontPage';
+import { localDeckCollaboration, type DecksCollaborationConfig } from './collaboration';
 import { appDeckComponents } from './deckComponents';
 import { browserNarrator } from './browserNarrator';
 
@@ -105,6 +106,8 @@ export type DecksHostConfig = {
   sandbox?: PageAgentSandbox;
   /** The MCP server `decks server` serves the agent at `/mcp`: the file tools of its folder. */
   mcpServer?: PageAgentMcpServer;
+  /** The rooms `decks server` keeps for its decks: an open deck is edited with whoever else has it open. */
+  collaboration?: DecksCollaborationConfig;
 };
 
 /**
@@ -247,7 +250,12 @@ function createReactor(config: DecksHostConfig) {
     // The decks and the toolbar of the open deck: two plugins, delivered as
     // one extension, each switched off on its own in the plugins manager.
     DecksExtension,
-    configurePlugin(DecksPlugin, { backendUrl: BACKEND_URL }),
+    configurePlugin(DecksPlugin, {
+      backendUrl: BACKEND_URL,
+      // A deck of the server joins its room when it opens: the path a cloud
+      // host takes, with this server's door in place of the cloud's.
+      collaboration: config.collaboration ? localDeckCollaboration(BACKEND_URL, config.collaboration) : undefined,
+    }),
     // The Datalayer design illustrations as components a slide may name:
     // an entry of the decks package, fetched when a deck first opens, offered
     // by the Edit slide panel.

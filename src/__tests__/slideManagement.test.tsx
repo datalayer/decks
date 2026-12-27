@@ -121,7 +121,8 @@ describe('slide operations', () => {
     expect(copied.index).toBe(1);
     expect(copied.spec.slides[1].id).toBe('one-copy');
     expect(duplicateSlideAt(copied.spec, 0).spec.slides[1].id).toBe('one-copy-2');
-    expect(duplicateSlideAt(spec, 1).spec.slides[2].id).toBeUndefined();
+    // A slide that had no id is copied with one all the same: every new slide has an id.
+    expect(duplicateSlideAt(spec, 1).spec.slides[2].id).toMatch(/^s-/);
   });
 
   it('removes a slide, never the last one', () => {

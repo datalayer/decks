@@ -4,11 +4,23 @@
  * Datalayer License
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LAYOUTS, POINTS_MAX_ITEMS, PointsSlide, ROWS_MAX_ITEMS, RowsSlide, SLIDE_TYPES } from '../slides';
+import { DEFAULT_LAYOUTS, POINTS_MAX_ITEMS, PointsSlide, ROWS_FIT_ITEMS, ROWS_MAX_ITEMS, RowsSlide, SLIDE_TYPES } from '../slides';
 import { convertSlide } from '../slideLayouts';
-import type { DeckSpec, SlideSpec } from '../types';
+import { datalayerTemplate } from '../templates';
+import type { DeckSpec, DeckTheme, RowsSlideSpec, SlideSpec } from '../types';
 import { validateDeck } from '../validation';
+
+const common = { template: datalayerTemplate, theme: datalayerTemplate.theme as DeckTheme, footer: null, index: 1, total: 1 };
+const rowsOf = (count: number, detail?: string): RowsSlideSpec => ({
+  type: 'rows',
+  title: 'Ranked',
+  items: Array.from({ length: count }, (_, at) => ({ label: String(at + 1), title: `Row ${at + 1}`, detail, status: '+1 pts' })),
+});
 
 const deck = (slide: SlideSpec): DeckSpec => ({ deck: { title: 'Open', template: 'datalayer' }, slides: [slide] });
 
@@ -31,6 +43,40 @@ describe('the open layouts', () => {
     expect(POINTS_MAX_ITEMS).toBe(5);
     // An empty marker is a point with none, and still a valid one.
     expect(validateDeck(deck({ type: 'points', items: [{ marker: '', title: 'Readiness' }] }))).toEqual([]);
+  });
+
+  it('scale six rows or more to the height the slide has left, so none runs under the footer', () => {
+    expect(ROWS_FIT_ITEMS).toBe(6);
+    const five = renderToStaticMarkup(createElement(RowsSlide, { slide: rowsOf(5, 'A sentence.'), ...common }));
+    expect(five).toContain('dla-rows--dense');
+    expect(five).not.toContain('dla-rows--fit');
+    expect(five).not.toContain('--dla-rows-count');
+    const six = renderToStaticMarkup(createElement(RowsSlide, { slide: rowsOf(6, 'A sentence.'), ...common }));
+    expect(six).toContain('dla-rows--dense dla-rows--fit dla-rows--detailed');
+    expect(six).toContain('style="--dla-rows-count:6"');
+    // Rows of a title alone are shorter: their own measure.
+    const seven = renderToStaticMarkup(createElement(RowsSlide, { slide: rowsOf(7), ...common }));
+    expect(seven).toContain('dla-rows--fit');
+    expect(seven).not.toContain('dla-rows--detailed');
+    expect(seven).toContain('style="--dla-rows-count:7"');
+    // No row is marked unless its item says `current`.
+    expect(six).not.toContain('dla-row--current');
+    const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
+    const fit = css.slice(css.indexOf('.dla-deck .dla-rows--fit {'), css.indexOf('.dla-deck .dla-open-footnote {'));
+    // The list takes the height left and is what its rows are measured against.
+    expect(fit).toContain('flex: 1 1 auto;');
+    expect(fit).toContain('min-height: 0;');
+    expect(fit).toContain('container-type: size;');
+    expect(fit).toContain('--dla-row-share: calc(100cqh / var(--dla-rows-count, 6) / var(--dla-rows-pitch));');
+    // Never larger than the dense row.
+    expect(fit).toContain('font-size: clamp(15px, calc(var(--dla-row-share) * 23), 23px);');
+  });
+
+  it('keep the labels’ column to its widest label, so a number stands beside its title', () => {
+    const css = readFileSync(join(__dirname, '..', 'decks.css'), 'utf8');
+    expect(css).toContain('grid-template-columns: fit-content(25%) minmax(0, 1fr) auto;');
+    expect(css).toContain('grid-template-columns: fit-content(25%) minmax(0, 1fr);');
+    expect(css).not.toContain('minmax(0, 0.4fr) minmax(0, 1fr)');
   });
 
   it('become one another and other lists, the tag and the status kept with the detail', () => {

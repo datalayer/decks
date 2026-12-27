@@ -12,6 +12,7 @@ import * as ReactorReact from '@datalayer/reactor/react';
 import { Box, ThemedProvider, useThemeStore } from '@datalayer/primer-addons';
 import { readPageAgentMcpServer, readPageAgentSandbox } from '@datalayer/decks-plugin-ai-agents';
 import App, { type DecksHostConfig } from './App';
+import { readDecksCollaboration } from './collaboration';
 import { LocalDeckEditorExample } from '../../src/examples/editor/LocalDeckEditorExample';
 import { DatalayerDeckEditorExample } from '../../src/examples/editor/DatalayerDeckEditorExample';
 import './styles.css';
@@ -37,7 +38,7 @@ const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
  * a static preview — means the defaults, not a broken page.
  */
 async function hostConfig(): Promise<DecksHostConfig> {
-  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown };
+  let body: { ai_inference_url?: unknown; sandbox?: unknown; mcp_server?: unknown; collaboration?: unknown };
   try {
     const response = await fetch(`${BACKEND_URL}/config`, {
       headers: { Accept: 'application/json' },
@@ -59,6 +60,9 @@ async function hostConfig(): Promise<DecksHostConfig> {
     // The agent's MCP server, which `decks server` serves at /mcp: the file
     // tools of its folder. A description this page cannot read fails here.
     mcpServer: readPageAgentMcpServer(body.mcp_server),
+    // The rooms `decks server` keeps for its decks, and who the person is in
+    // them. A description this page cannot read fails here.
+    collaboration: readDecksCollaboration(body.collaboration),
   };
 }
 

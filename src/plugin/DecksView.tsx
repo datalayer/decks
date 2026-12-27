@@ -36,9 +36,11 @@ import {
 } from '../registry/catalog';
 import { useContributedDeckComponents, useDeckToolbarItems } from './contributed';
 import { DeckCatalog } from './points';
-import { deckSections, isExample } from './sections';
+import { deckSections, isExample, offersNewDeck, saysEmptyStore } from './sections';
 import {
   beginNewDeck,
+  deckRoomOf,
+  useHeldDeckRoom,
   goToSlide,
   openDeck,
   replaceDeck,
@@ -154,6 +156,9 @@ export const DecksView = (): JSX.Element => {
   // The open deck as it has to be to draw it: whole, when its frames need the
   // components its entry keeps aside (`DeckEntry.loadComponents`).
   const toDraw = useDeckSpecToDraw(open, componentOrder);
+  // The open deck in its room, when the host says it has one (`configureDeckCollaboration`):
+  // joined when the deck opens, left when it closes, one websocket.
+  const standing = useHeldDeckRoom(open ? deckId(open) : undefined);
   const { slide, controls, editable, editText, wide, thumbnailsOpen, unlocked, saving, error, backendUrl } = useDecksState();
   // Where the open deck's changes go: the decks server, or the space it came
   // from. A deck only on this page (no server) is the host's to save; an
@@ -198,8 +203,8 @@ export const DecksView = (): JSX.Element => {
           }}
         >
           <Heading sx={{ fontSize: 4, fontWeight: 'bold', mb: 1 }}>Decks</Heading>
-          {/* Starting a deck is for who may edit them (the host says: `editable`). */}
-          {editable && (
+          {/* Starting a deck is for who may edit them, where there is a store to keep it (`offersNewDeck`). */}
+          {offersNewDeck(editable, backendUrl) && (
             <Button variant="primary" leadingVisual={PlusIcon} onClick={() => beginNewDeck()}>
               New deck
             </Button>
@@ -208,17 +213,17 @@ export const DecksView = (): JSX.Element => {
         <Text sx={{ color: 'fg.muted', display: 'block', mb: 3 }}>
           Presentations described as data.{' '}
           {entries.length > 0
-            ? editable
+            ? offersNewDeck(editable, backendUrl)
               ? 'Open one, or start a new one.'
               : 'Open one.'
-            : editable
+            : offersNewDeck(editable, backendUrl)
               ? 'There is nothing to open yet; start a new one.'
               : 'There is nothing to open yet.'}
         </Text>
         {entries.length > 0
           ? deckSections(entries)
-              // An empty store is said only to who may start a deck in it.
-              .filter((section) => editable || section.count > 0)
+              // An empty store is said only where there is one, to who may start a deck in it.
+              .filter((section) => saysEmptyStore(editable, backendUrl) || section.count > 0)
               .map((section) => (
               <Box
                 key={section.key}
@@ -262,7 +267,9 @@ export const DecksView = (): JSX.Element => {
   // drawing on it; who may start decks makes a copy of it to edit, and
   // everybody may export it.
   const example = isExample(open);
-  const changes = editable && !example;
+  // In a room, the deck is changed once it is there, and by who the server lets:
+  // read only while it joins, when the server said `view`, and when the room refused.
+  const changes = editable && !example && (standing === 'alone' || standing === 'joined');
   return (
     <DeckAccess
       // One view per deck: what it keeps for the deck on screen (its unlocking,
@@ -293,14 +300,16 @@ export const DecksView = (): JSX.Element => {
         // Its texts edited in place on a double-click, when the deck is the
         // reader's to change and the host asks for it (`configureDeckControls`).
         editText={changes && editText === true}
-        // An example's one way to edit: a new deck started from it.
-        onCopy={example && editable ? () => beginNewDeck(id) : undefined}
+        // An example's one way to edit: a new deck started from it, where one can be started.
+        onCopy={example && offersNewDeck(editable, backendUrl) ? () => beginNewDeck(id) : undefined}
         // And its one way to be read: the slide panel, changing nothing, for who may copy it.
         inspect={example && editable}
         status={saved ? <DeckSave saving={saving} error={error} /> : undefined}
         printPath={deckPrintPath(open)}
         slide={slide}
         onSlideChange={goToSlide}
+        // The deck in a room: who else is on it, and where.
+        collaboration={deckRoomOf(id)}
       />
       ) : (
         <DeckComponentsLoading problem={toDraw.problem} retry={toDraw.retry} />

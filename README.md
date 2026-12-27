@@ -109,6 +109,9 @@ half a deck and a crash leaves the old one whole.
   deck's file.
 - **A save that fails** slides a panel in, with the reason and *Try again*;
   the change stays on screen.
+- **A deck open in the interface** is edited in a room, and written to its
+  file by the server (*Editing a deck together*, below): its `.deck` file
+  stays the deck, and `.rooms/` beside it holds the room's history.
 
 ### `datalayer decks repair`
 
@@ -598,6 +601,56 @@ import { DatalayerDecks, DatalayerDeckEditor } from '@datalayer/decks/datalayer'
 Both modes run in the example app: `make dev-app`, then `?example=editor`
 (no backend, the deck kept in the browser) and `?example=datalayer`
 (`src/examples/editor/`).
+
+### Editing a deck together
+
+Give the editor one thing, `collaboration`, and the deck is edited by several people at once, in a room of [`@datalayer/loro-sync`](https://github.com/datalayer/loro-sync) over [Loro](https://loro.dev): slides added, moved and removed by different people all land, two people changing different elements of one slide both keep their change, and two people writing in one text have both their words. Undo and redo are each person's own changes. Nothing is saved from the editor: the room keeps the deck.
+
+`collaboration` is a room the host joined, what it takes to join one, or nothing (the deck is then the person's alone):
+
+```tsx
+import { DeckEditor } from '@datalayer/decks';
+import { deckRoomOptionsOf } from '@datalayer/decks/collab';
+import { joinRoom } from '@datalayer/loro-sync';
+
+// What it takes to join: the editor joins when it mounts and leaves when it goes.
+// The room is at <url>/deck/<id>?token=.
+<DeckEditor collaboration={{ url, id, token, user: { id, name, color } }} defaultValue={deck} editText />
+
+// The same from a door's answer ({ endpoint, kind, token, access }), in the cloud and locally.
+// `endpoint` is a ws(s) address, or a path on the host the door was asked at (`door`).
+<DeckEditor collaboration={deckRoomOptionsOf(answer, { id, user, door })} defaultValue={deck} editText />
+
+// Or a room the host joined, and closes.
+const room = joinRoom({ url, kind: 'deck', id, token, user });
+<DeckEditor collaboration={room} defaultValue={deck} editText />
+```
+
+- **One websocket per open deck**, whatever is edited in it. The door is asked when the deck opens, and by a `token` function when the room reconnects; never for an edit.
+- **Seeding.** The server does not seed a deck's room. `defaultValue` (or `value`) is the deck an empty room starts from: it is written by the first person whose room is synced, finds no deck and may write, never before the sync. A room that already holds a deck shows its own. Two people who arrive at an empty room in the same instant may both seed it: the room then keeps one of the two decks, the same for everybody, and no slide is doubled. A change typed in that instant into the deck that is not kept is lost with it.
+- **Who is there.** The people on the deck are in the editor's header (`Collaborators` of `@datalayer/primer-addons`), each saying the slide they are on; a press on one goes to their slide. The slide rail shows a dot in each person's colour beside the slide they are on, and a text somebody is editing is outlined in their colour under their name. Somebody moving redraws those marks and nothing else.
+- **Read only.** A room the server says may only be viewed (`access: 'view'`) shows the deck, what the others change and where they are, changes nothing, and says *Read only* in the header.
+- **A typed letter is a letter.** A change of a text goes into the room as the splice of that text, a moved slide as one move: never the slide or the deck again.
+- `DeckView` takes the room as `collaboration`, with `spec` and `onSpecChange` from `useDeckCollaboration(source)`, which joins the room when it is given what it takes and answers `{ room, spec, change, undo, redo, readOnly, synced }`. `DeckCollaborators` draws the people for a host's own header.
+- **In the decks plugin**, the host says how an open deck is edited with others, once: `configurePlugin(DecksPlugin, { collaboration: deck => … })` answers, for a deck, a room, what it takes to join one, or nothing. The deck joins its room when it opens and leaves when it closes; every write through the plugin's store (an agent's too) goes into the room and not to the backend. `bindDeckRoom(deckId, room)` does the same for a room the host holds.
+- Every slide has an `id` in a room: one is given to a slide that has none, and new slides and copies get their own.
+
+How the deck is laid out in the Loro document (for a server, or a tool in another language, that reads or writes it) is written at the top of `src/collab/binding.ts`. `loro-crdt` must be one copy in the page: the room's document and the deck's binding share it.
+
+#### With `decks server`
+
+A deck open in two browsers on one `decks server` is edited in both at once, with no setup: the server keeps a room for each open deck, at the addresses the cloud uses.
+
+| | |
+| --- | --- |
+| `GET /api/spacer/v1/sync/deck/{id}` | The door: `{endpoint, kind, token, access}`, `endpoint` being the path `/api/spacer/v1/sync/ws` on this server. 404 for a deck that is not there. |
+| `WS /api/spacer/v1/sync/ws/deck/{id}?token=` | The room. Closed with 4003 for another token, or a deck that is not there. |
+| `GET /config` | `collaboration: {door, identity: {id, name, color}}`. |
+
+- **Who you are.** Your operating system's user name, or `decks server --name Ada` (or `$DATALAYER_DECKS_USER`); `?as=Ada` in the address changes it for one browser, which remembers it. Each browser is one person, with a colour made from the name and the browser, so it stays the same; two tabs of one browser are the same person.
+- **What local sharing is.** Whoever can reach the server can open, read and change every deck, as with the rest of its API: the door asks nobody who they are and hands out the server's token, which only tells this server's rooms from another's. `decks server` listens on `127.0.0.1`, so by default the people on a deck are the browsers of your machine. With `--host 0.0.0.0` they are everybody on your network: do that on a network you trust. Nobody is read only locally.
+- **The deck file stays the deck.** A room adds two files under `.rooms/deck/` in the decks folder: `<slug>.loro`, the room's Loro snapshot (the history that lets somebody who was offline merge), and `<slug>.json`, what the deck file was when the room last wrote it. While a deck is open, the server alone writes its `.deck` file, from the room: a moment after each pause in the editing (at most every 2 seconds) and when the last person leaves. So `decks ls`, the API, the exports, the MCP tools and a text editor always read a whole, current deck. The interface writes nothing while a deck is in its room.
+- **A file changed by something else.** When nobody has the deck open, the file wins: a room opened later starts from its snapshot only if the file still is what the room last wrote; otherwise the snapshot is left aside and the first person in seeds the room from the file. While the deck is open, the room wins: a file changed by something else is replaced at the room's next change, and what was replaced is kept in `.backups`. A deck deleted while it is open is not brought back: its room closes and the interface says so.
 
 ### The buttons above a deck
 

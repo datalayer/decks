@@ -42,6 +42,10 @@
       "types": "./lib/datalayer/index.d.ts",
       "import": "./lib/datalayer/index.js"
     },
+    "./collab": {
+      "types": "./lib/collab/index.d.ts",
+      "import": "./lib/collab/index.js"
+    },
     "./style/decks.css": "./style/decks.css"
   },
   "files": [
@@ -74,9 +78,11 @@
     "watch:lib": "tsc -w -p tsconfig.json"
   },
   "dependencies": {
+    "@datalayer/loro-sync": "^1.0.9",
     "@revealjs/react": "^0.2.1",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.1",
+    "loro-crdt": "^1.16.4",
     "mediabunny": "^1.65.0",
     "mermaid": "^10.9.8",
     "reveal.js": "^6.0.1",
@@ -132,6 +138,9 @@
       ],
       "datalayer": [
         "lib/datalayer/index.d.ts"
+      ],
+      "collab": [
+        "lib/collab/index.d.ts"
       ]
     }
   }

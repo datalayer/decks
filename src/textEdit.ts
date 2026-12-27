@@ -85,3 +85,42 @@ export const setTextAt = (spec: DeckSpec, path: SpecPath, text: string): DeckSpe
   }
   return writeAt(spec, path, 0, text) as DeckSpec;
 };
+
+/** What turns `from` into `to`: where it starts, how much of `from` it removes, what it puts there. */
+const spliceOf = (from: string, to: string): { start: number; removed: number; inserted: string } => {
+  const limit = Math.min(from.length, to.length);
+  let start = 0;
+  while (start < limit && from.charCodeAt(start) === to.charCodeAt(start)) {
+    start += 1;
+  }
+  let end = 0;
+  while (end < limit - start && from.charCodeAt(from.length - 1 - end) === to.charCodeAt(to.length - 1 - end)) {
+    end += 1;
+  }
+  return { start, removed: from.length - end - start, inserted: to.slice(start, to.length - end) };
+};
+
+/**
+ * A text two people changed from the same `base`: `mine` made on `theirs`,
+ * when the two changed different parts of it; `mine` when they changed the
+ * same part. What an edit kept in place answers when the text moved on
+ * while it was being written.
+ */
+export const mergeText = (base: string, mine: string, theirs: string): string => {
+  if (theirs === base || mine === theirs) {
+    return mine;
+  }
+  if (mine === base) {
+    return theirs;
+  }
+  const my = spliceOf(base, mine);
+  const their = spliceOf(base, theirs);
+  if (my.start + my.removed <= their.start) {
+    return theirs.slice(0, my.start) + my.inserted + theirs.slice(my.start + my.removed);
+  }
+  if (their.start + their.removed <= my.start) {
+    const at = my.start + their.inserted.length - their.removed;
+    return theirs.slice(0, at) + my.inserted + theirs.slice(at + my.removed);
+  }
+  return mine;
+};

@@ -25,6 +25,9 @@ export const POINTS_MAX_ITEMS = 5;
 /** As many rows as read on a 16:9 slide. */
 export const ROWS_MAX_ITEMS = 7;
 
+/** From this many rows, the rows share the height the slide has left: none runs under the footer. */
+export const ROWS_FIT_ITEMS = 6;
+
 /** Two to five points side by side: a rule, a marker, a title, a sentence. */
 export const PointsSlide = ({
   slide,
@@ -105,6 +108,9 @@ export const RowsSlide = ({
   // A column is drawn only when a row uses it, so the titles take the room.
   const labelled = slide.items.some(item => item.label);
   const statused = slide.items.some(item => item.status);
+  // Many rows are scaled to the height left for them, by how many they are and whether they carry a sentence.
+  const fit = slide.items.length >= ROWS_FIT_ITEMS;
+  const detailed = slide.items.some(item => item.detail);
   return (
     <SlideFrame
       theme={theme}
@@ -123,9 +129,12 @@ export const RowsSlide = ({
           labelled ? 'dla-rows--labelled' : '',
           statused ? 'dla-rows--statused' : '',
           slide.items.length > 3 ? 'dla-rows--dense' : '',
+          fit ? 'dla-rows--fit' : '',
+          fit && detailed ? 'dla-rows--detailed' : '',
         ]
           .filter(Boolean)
           .join(' ')}
+        style={fit ? ({ '--dla-rows-count': slide.items.length } as never) : undefined}
       >
         {slide.items.map((item, position) => {
           const key = `${position}-${item.title}`;

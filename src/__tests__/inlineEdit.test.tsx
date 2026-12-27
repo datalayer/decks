@@ -300,7 +300,8 @@ describe('the Decks view (decks server)', () => {
     const { join } = await import('path');
     const view = readFileSync(join(__dirname, '..', 'plugin', 'DecksView.tsx'), 'utf8');
     // An example is never the reader's to change: read only, whoever reads it.
-    expect(view).toMatch(/const changes = editable && !example;/);
+    // Nor is a deck whose room is still joining, was refused, or is read only.
+    expect(view).toMatch(/const changes = editable && !example && \(standing === 'alone' \|\| standing === 'joined'\);/);
     expect(view).toMatch(/editText=\{changes && editText === true\}/);
     const app = readFileSync(join(__dirname, '..', '..', 'app', 'src', 'App.tsx'), 'utf8');
     expect(app).toMatch(/configureDeckControls\(DECK_CONTROLS, \{ editable: true, editText: true/);

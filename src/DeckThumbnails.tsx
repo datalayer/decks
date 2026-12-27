@@ -33,6 +33,7 @@ import { cssVariables, useDeckLook } from './runtime/DeckRenderer';
 import { SlideContent } from './runtime/SlideRenderer';
 import { DeckComponentsProvider, type DeckComponentOrder } from './deckComponents/scope';
 import type { DeckSpec, SlideSpec } from './types';
+import { useSlideCollaborators, type DeckPeople } from './collab/react';
 
 /** The local-storage key under which the reader's choice is remembered: `open` or `closed`. */
 export const THUMBNAILS_KEY = 'dla-deck-thumbnails';
@@ -182,6 +183,42 @@ export type DeckThumbnailsProps = {
   edit?: ThumbnailsEdit;
   /** As the deck beside it: whose component draws a name both have (`DeckComponentOrder`). */
   componentOrder?: DeckComponentOrder;
+  /**
+   * Where the others on the deck are (a deck's session): a dot in their
+   * colour beside the slide each is on. Each slide follows its own people,
+   * so somebody moving redraws two rows of dots and nothing else.
+   */
+  people?: DeckPeople;
+};
+
+/** The others on one slide: a dot each, in their colour, and their names for a screen reader (`saidBy`). */
+const SlideCollaborators = ({
+  people,
+  position,
+  saidBy,
+}: {
+  people: DeckPeople;
+  position: number;
+  saidBy: string;
+}): JSX.Element => {
+  const there = useSlideCollaborators(people, position);
+  return (
+    <>
+      <span id={saidBy} hidden>
+        {there.length > 0 ? `${there.map(each => each.name).join(', ')} here` : ''}
+      </span>
+      {there.map(each => (
+        <Box
+          key={each.id}
+          as="span"
+          title={each.editing ? `${each.name} is editing this slide` : `${each.name} is on this slide`}
+          data-slide-collaborator={each.id}
+          sx={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0 }}
+          style={{ backgroundColor: each.color, opacity: each.focused ? 1 : 0.5 }}
+        />
+      ))}
+    </>
+  );
 };
 
 /** What the sidebar of an owner's deck does to its slides; every index 0-based. */
@@ -203,7 +240,7 @@ export type ThumbnailsEdit = {
  * Enter or Space moving the deck to the slide reached. The slide on screen
  * is the one selected, and is scrolled into view as the deck moves.
  */
-export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit, componentOrder }: DeckThumbnailsProps): JSX.Element => {
+export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit, componentOrder, people }: DeckThumbnailsProps): JSX.Element => {
   // What the last change to the slides was, said to a screen reader.
   const [said, setSaid] = useState('');
   // The vignette being dragged, and the one it is held over.
@@ -406,6 +443,8 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit, component
                 role="option"
                 aria-selected={selected}
                 aria-label={vignetteLabel(slide, position + 1)}
+                // Who else is on the slide, said after its name: written by the dots themselves.
+                aria-describedby={people ? `${id}-here-${position}` : undefined}
                 data-slide-option={position}
                 tabIndex={position === focused ? 0 : -1}
                 onClick={() => {
@@ -464,18 +503,20 @@ export const DeckThumbnails = ({ id, spec, theme, current, onGo, edit, component
                   '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.fg', outlineOffset: '2px' },
                 }}
               >
-                <Text
-                  aria-hidden="true"
-                  sx={{
-                    width: 20,
-                    textAlign: 'right',
-                    fontSize: 0,
-                    fontWeight: selected ? 'bold' : 'normal',
-                    color: selected ? 'accent.fg' : 'fg.muted',
-                  }}
-                >
-                  {position + 1}
-                </Text>
+                <Box sx={{ width: 20, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
+                  <Text
+                    aria-hidden="true"
+                    sx={{
+                      fontSize: 0,
+                      fontWeight: selected ? 'bold' : 'normal',
+                      color: selected ? 'accent.fg' : 'fg.muted',
+                    }}
+                  >
+                    {position + 1}
+                  </Text>
+                  {/* Who else is on this slide: a dot each, in their colour. */}
+                  {people ? <SlideCollaborators people={people} position={position} saidBy={`${id}-here-${position}`} /> : null}
+                </Box>
                 <Box
                   sx={{
                     borderRadius: 2,

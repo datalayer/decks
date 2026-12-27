@@ -162,8 +162,17 @@ def server(
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help="Who you are for the others on a deck (else $DATALAYER_DECKS_USER, else your user name).",
+    ),
 ) -> None:
     """Serve the decks API and interface, optionally opening one deck file.
+
+    A deck open in two browsers is edited in both at once: whoever can reach
+    this server joins. It listens on this machine only unless --host says
+    otherwise.
 
     The agent beside the decks gets a code sandbox: a Jupyter kernel on this
     machine, working in the folder the command runs in; and an MCP
@@ -211,7 +220,9 @@ def server(
         # Before the host listens: a sandbox that cannot start ends the command.
         with _serving_sandbox(host) as sandbox:
             # The agent's MCP server works in the sandbox's folder: loopback only, as it.
-            application = create_app(with_ui=ui, decks_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root)
+            application = create_app(
+                with_ui=ui, decks_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root, user_name=name
+            )
             typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
             unrepaired = DeckStore(selected_dir).earlier_decks()
             if unrepaired:

@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from datalayer_decks.host import create_app
+from datalayer_decks.rooms import local_identity
 
 
 def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path) -> None:
@@ -38,17 +39,25 @@ def test_the_plugin_is_registered_once_and_the_api_uses_its_store(tmp_path: Path
 def test_the_host_says_what_it_was_started_with(tmp_path: Path, monkeypatch) -> None:
     """``/config`` is how the interface learns where its agent reaches the model."""
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_URL", raising=False)
-    bare = TestClient(create_app(with_ui=False, decks_dir=tmp_path))
-    assert bare.get("/config").json() == {"ai_inference_url": None, "sandbox": None, "mcp_server": None}
+    # The rooms open decks are edited in: their door, and who the person here is in them.
+    collaboration = {"door": "/api/spacer/v1/sync", "identity": local_identity("Ada")}
+    bare = TestClient(create_app(with_ui=False, decks_dir=tmp_path, user_name="Ada"))
+    assert bare.get("/config").json() == {
+        "ai_inference_url": None,
+        "sandbox": None,
+        "mcp_server": None,
+        "collaboration": collaboration,
+    }
 
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     configured = TestClient(
-        create_app(with_ui=False, decks_dir=tmp_path)
+        create_app(with_ui=False, decks_dir=tmp_path, user_name="Ada")
     )
     assert configured.get("/config").json() == {
         "ai_inference_url": "https://inference.example",
         "sandbox": None,
         "mcp_server": None,
+        "collaboration": collaboration,
     }
     # An explicit URL wins over the environment.
     explicit = TestClient(

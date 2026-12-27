@@ -26,6 +26,7 @@ from reactor.sandbox import LocalCodeSandbox, include_code_sandbox_routes
 from .api import build_decks_router
 from .extension import DECKS_PLUGIN_MANIFEST, DecksPlugin
 from .mcp import include_mcp_server
+from .rooms import include_deck_rooms
 from .storage import DeckStore
 
 #: This application's UI directory, under ``share/datalayer/reactor/apps``.
@@ -48,6 +49,7 @@ def create_app(
     ai_inference_url: str | None = None,
     sandbox: LocalCodeSandbox | None = None,
     files_root: str | os.PathLike[str] | None = None,
+    user_name: str | None = None,
 ) -> FastAPI:
     """One platform with the decks plugin, the API under ``/decks``, the UI at ``/``.
 
@@ -64,6 +66,11 @@ def create_app(
     ``files_root`` is the folder the agent's MCP server works in
     (:mod:`datalayer_decks.mcp`, at ``/mcp``): ``server`` gives the folder it
     runs in, as it gives the code sandbox. Without it, no MCP server.
+
+    An open deck is edited with whoever else has it open: the server keeps a
+    room for it (:mod:`datalayer_decks.rooms`), at the cloud's addresses.
+    ``user_name`` is who the person at this server is for the others
+    (``$DATALAYER_DECKS_USER``, else the operating system's user).
     """
     # Even if a client calls `/plugins/frontend-extensions?refresh=true`, scan
     # an application-private empty group rather than the global extension
@@ -79,6 +86,8 @@ def create_app(
         # The agent's MCP server, at `/mcp`: the file tools of `files_root`.
         "mcp_server": include_mcp_server(app, Path(files_root)) if files_root is not None else None,
     }
+    # The rooms open decks are edited in, their door, and who the person is in them.
+    config["collaboration"] = include_deck_rooms(app, plugin.store, user_name)
     app.state.decks_config = config
 
     @app.get("/config", tags=["decks"])

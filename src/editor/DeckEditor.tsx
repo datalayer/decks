@@ -52,6 +52,9 @@ import type { DeckStore } from './stores';
 import type { DeckComponentOrder } from '../deckComponents/scope';
 import type { DeckToolbarItem } from '../toolbar/types';
 import { DeckComponentsPanel, PlainCodeEditor } from './DeckComponentsPanel';
+import { useDeckCollaboration } from '../collab/react';
+import { DeckCollaborators } from '../collab/DeckCollaborators';
+import type { DeckCollaborationSource, DeckRoom } from '../collab/presence';
 
 /** The tabs of the editor. */
 export type DeckEditorPane = 'slides' | 'spec' | 'components';
@@ -162,7 +165,27 @@ export type DeckEditorProps = {
    * unsaved, saved by Save. Never when `readOnly`.
    */
   editText?: boolean;
+  /**
+   * The deck edited with others: a room of `@datalayer/loro-sync` the host
+   * joined (`joinRoom({ kind: 'deck', … })`, which the host closes), or what
+   * it takes to join one (`{ url, id, token, user }`: joined when the editor
+   * mounts, one websocket, closed when it goes; `deckRoomOptionsOf` makes it
+   * from a door's answer). Absent, the deck is the person's alone.
+   *
+   * The deck is then the room's: every change goes into it as the few
+   * operations that make it, what the others change shows as it arrives,
+   * undo and redo are the person's own changes only, and nothing is saved
+   * from here (the room keeps the deck): `onSave`, `store` and `savedValue`
+   * are left aside. `value` or `defaultValue` is the deck an empty room
+   * starts from. The people on the deck are in the editor's header, a press
+   * on one going to their slide; a room the server says may only be viewed
+   * makes the editor read only.
+   */
+  collaboration?: DeckCollaborationSource;
 };
+
+/** A deck's history held elsewhere than in the editor: a room's. */
+type DeckHistory = { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
 
 /** How long edits made in a row count as one step of undo: typing in a field is one step. */
 const UNDO_COALESCE_MS = 700;
@@ -209,9 +232,13 @@ const inTextField = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable);
 
-type HeldDeckEditorProps = Omit<DeckEditorProps, 'store' | 'defaultValue'> & {
+type HeldDeckEditorProps = Omit<DeckEditorProps, 'store' | 'defaultValue' | 'collaboration'> & {
   initial: DeckSpec;
+  /** The room the deck is in, joined. */
+  collaboration?: DeckRoom;
   handle: Ref<DeckEditorHandle>;
+  /** The history of a deck in a room, in place of the editor's own. */
+  history?: DeckHistory;
 };
 
 /** The editor over a deck that is there: given, or loaded from the store. */
@@ -241,6 +268,8 @@ const HeldDeckEditor = ({
   onStateChange,
   editText = false,
   handle,
+  history,
+  collaboration,
 }: HeldDeckEditorProps): JSX.Element => {
   // The deck: the host's when it holds it, the editor's otherwise.
   const [held, setHeld] = useState<DeckSpec>(initial);
@@ -260,7 +289,9 @@ const HeldDeckEditor = ({
   const lastChange = useRef(0);
   const [, setHistoryTick] = useState(0);
   if (spec !== specRef.current) {
-    if (travelling.current) {
+    if (history) {
+      // A deck in a room: its history is the room's, each person's own changes.
+    } else if (travelling.current) {
       travelling.current = false;
     } else {
       const now = Date.now();
@@ -298,8 +329,10 @@ const HeldDeckEditor = ({
     },
     [change, readOnly],
   );
-  const undo = useCallback(() => travel(past, future), [travel]);
-  const redo = useCallback(() => travel(future, past), [travel]);
+  const roomUndo = history?.undo;
+  const roomRedo = history?.redo;
+  const undo = useCallback(() => (roomUndo ? roomUndo() : travel(past, future)), [travel, roomUndo]);
+  const redo = useCallback(() => (roomRedo ? roomRedo() : travel(future, past)), [travel, roomRedo]);
 
   // What "saved" means: the host's word for it, or what this editor last saved.
   const [savedHere, setSavedHere] = useState<DeckSpec>(initial);
@@ -451,8 +484,8 @@ const HeldDeckEditor = ({
 
   // What was saved is the deck the text was applied as, once it is the deck on screen.
   const dirty = !readOnly && (spec !== saved || sourceEdited);
-  const canUndo = !readOnly && past.current.length > 0;
-  const canRedo = !readOnly && future.current.length > 0;
+  const canUndo = !readOnly && (history ? history.canUndo : past.current.length > 0);
+  const canRedo = !readOnly && (history ? history.canRedo : future.current.length > 0);
 
   useImperativeHandle(handle, () => ({ save, spec: () => specRef.current, undo, redo, showPane }), [
     save,
@@ -557,6 +590,16 @@ const HeldDeckEditor = ({
           {dirty ? ' · unsaved changes' : ''}
         </Text>
         <Box flex={1} />
+        {/* Who else is on the deck: a press goes to their slide, on the Slides tab. */}
+        {collaboration && (
+          <DeckCollaborators
+            room={collaboration}
+            onGo={index => {
+              moved(index + 1);
+              setPane('slides');
+            }}
+          />
+        )}
         {!onNotice && (
           <Text
             role="status"
@@ -601,6 +644,9 @@ const HeldDeckEditor = ({
             onSlideChange={moved}
             videoPublisher={videoPublisher}
             editText={editText && !readOnly}
+            collaboration={collaboration}
+            // In the editor's own header, above: on every tab.
+            collaborators={false}
           />
         </Box>
       ) : pane === 'components' ? (
@@ -657,7 +703,7 @@ const StoredDeckEditor = ({
   store,
   handle,
   ...props
-}: Omit<DeckEditorProps, 'defaultValue'> & { store: DeckStore; handle: Ref<DeckEditorHandle> }): JSX.Element => {
+}: Omit<DeckEditorProps, 'defaultValue' | 'collaboration'> & { store: DeckStore; handle: Ref<DeckEditorHandle> }): JSX.Element => {
   const [loaded, setLoaded] = useState<{ store: DeckStore; spec: DeckSpec } | undefined>();
   const [failure, setFailure] = useState<string | undefined>();
   useEffect(() => {
@@ -693,12 +739,65 @@ const StoredDeckEditor = ({
   return <HeldDeckEditor {...props} handle={handle} initial={loaded.spec} onSave={props.onSave ?? onSave} />;
 };
 
+/** The editor over a deck in a room: the deck is the room's, and so is its history. */
+const RoomDeckEditor = ({
+  room,
+  seed,
+  handle,
+  onChange,
+  readOnly,
+  ...props
+}: Omit<DeckEditorProps, 'store' | 'defaultValue' | 'value' | 'onSave' | 'savedValue' | 'collaboration'> & {
+  room: DeckCollaborationSource;
+  seed?: DeckSpec;
+  handle: Ref<DeckEditorHandle>;
+}): JSX.Element => {
+  // The room joined here when the host gave what it takes rather than a room: one websocket for the deck.
+  const deck = useDeckCollaboration(room, { seed });
+  const { spec, change } = deck;
+  const changed = useCallback((next: DeckSpec) => onChange?.(change(next)), [change, onChange]);
+  if (deck.problem && !spec) {
+    return (
+      <Flash variant="danger" data-deck-room-problem="">
+        This deck's room could not be joined: {deck.problem}
+      </Flash>
+    );
+  }
+  if (!spec) {
+    return (
+      <Box display="flex" justifyContent="center" py={6} aria-busy="true" data-deck-joining="">
+        <Spinner srText="Joining the deck" />
+      </Box>
+    );
+  }
+  return (
+    <HeldDeckEditor
+      {...props}
+      handle={handle}
+      initial={spec}
+      value={spec}
+      // What is on screen is what the room holds: there is nothing to save.
+      savedValue={spec}
+      onChange={changed}
+      // A room that closed for good keeps its deck on screen, to read: a change would go nowhere.
+      readOnly={readOnly || deck.readOnly || Boolean(deck.problem)}
+      history={deck}
+      collaboration={deck.room}
+    />
+  );
+};
+
 /**
  * The editor of a deck. See the module's notes for the three ways to give it
  * one; `value`, `defaultValue` or `store`, and it refuses to draw without any.
+ * With `collaboration` the deck is the room's.
  */
 export const DeckEditor = forwardRef<DeckEditorHandle, DeckEditorProps>(
-  ({ store, defaultValue, ...props }, handle): JSX.Element => {
+  ({ store, defaultValue, collaboration, ...props }, handle): JSX.Element => {
+    if (collaboration) {
+      const { value, onSave: _onSave, savedValue: _savedValue, ...rest } = props;
+      return <RoomDeckEditor {...rest} room={collaboration} seed={value ?? defaultValue} handle={handle} />;
+    }
     if (store) {
       return <StoredDeckEditor store={store} handle={handle} {...props} />;
     }

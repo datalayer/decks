@@ -15,8 +15,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeckList } from '../plugin/DeckList';
 import { DecksView } from '../plugin/DecksView';
-import { deckSections, familyHeading } from '../plugin/sections';
-import { configureDeckControls, getDecksState, resetDecksState } from '../plugin/store';
+import { deckSections, familyHeading, offersNewDeck, saysEmptyStore } from '../plugin/sections';
+import { configureDeckControls, configureDecksBackend, getDecksState, resetDecksState } from '../plugin/store';
 import { clearDecks, registerDecks, type DeckEntry } from '../registry/catalog';
 import type { DeckSpec } from '../types';
 
@@ -96,6 +96,16 @@ describe('deckSections', () => {
     ]);
   });
 
+  it('says an empty store only where there is one, to who may start a deck in it', () => {
+    expect(saysEmptyStore(true, 'http://decks.test')).toBe(true);
+    expect(saysEmptyStore(true, undefined)).toBe(false);
+    expect(saysEmptyStore(false, 'http://decks.test')).toBe(false);
+    // The same rule offers New deck and an example's Make a copy.
+    expect(offersNewDeck(true, 'http://decks.test')).toBe(true);
+    expect(offersNewDeck(true, undefined)).toBe(false);
+    expect(offersNewDeck(false, 'http://decks.test')).toBe(false);
+  });
+
   it('names no collection after its own section', () => {
     const [, examples] = deckSections([review, contributed]);
     expect(familyHeading(examples, 'examples')).toBeUndefined();
@@ -119,7 +129,7 @@ describe('the sidebar list', () => {
     expect(Array.from(examples.querySelectorAll('h3')).map(h => h.textContent)).toEqual([]);
   });
 
-  it('says the store is empty to who may edit the decks, and shows a reader no Store', () => {
+  it('says the store is empty to who may edit the decks where there is a store, and shows a reader no Store', () => {
     registerDecks([review]);
     const reader = mount(DeckList);
     expect(reader.querySelector('section[aria-labelledby="deck-list-store"]')).toBeNull();
@@ -129,6 +139,11 @@ describe('the sidebar list', () => {
     act(() =>
       configureDeckControls(state.controls, { editable: true, wide: state.wide, thumbnailsOpen: state.thumbnailsOpen }),
     );
+    // No backend, no store to name: the decks shipped in the host's code are all there is.
+    const noStore = mount(DeckList);
+    expect(noStore.querySelector('section[aria-labelledby="deck-list-store"]')).toBeNull();
+    expect(noStore.textContent).not.toContain('No deck in the store yet');
+    act(() => configureDecksBackend('http://decks.test'));
     const editor = mount(DeckList);
     expect(editor.querySelector('section[aria-labelledby="deck-list-store"]')!.textContent).toContain(
       'No deck in the store yet.',
@@ -146,7 +161,7 @@ describe('the page', () => {
     });
   });
 
-  it('offers New deck only to who may edit the decks', () => {
+  it('offers New deck only to who may edit the decks, where there is a store to keep it', () => {
     registerDecks([review]);
     const newDeck = (host: HTMLElement): boolean =>
       Array.from(host.querySelectorAll('button')).some(button => button.textContent?.trim() === 'New deck');
@@ -160,8 +175,17 @@ describe('the page', () => {
     act(() =>
       configureDeckControls(state.controls, { editable: true, wide: state.wide, thumbnailsOpen: state.thumbnailsOpen }),
     );
+    const noStore = mount(DecksView);
+    // No backend: no deck is started here, and there is no store to name.
+    expect(newDeck(noStore)).toBe(false);
+    expect(noStore.textContent).toContain('Open one.');
+    expect(noStore.textContent).not.toContain('start a new one');
+    expect(noStore.textContent).not.toContain('No deck in the store yet');
+    expect(Array.from(noStore.querySelectorAll('h2')).map(h => h.textContent)).toEqual(['Decks', 'Examples']);
+    act(() => configureDecksBackend('http://decks.test'));
     const editor = mount(DecksView);
     expect(newDeck(editor)).toBe(true);
+    expect(editor.textContent).toContain('Open one, or start a new one.');
     expect(editor.textContent).toContain('No deck in the store yet: start a new one.');
   });
 });

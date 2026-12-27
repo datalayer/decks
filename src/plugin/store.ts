@@ -23,7 +23,7 @@
  */
 
 import starterDeck from './starterDeck.json';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { deckSpecToYaml } from '../specYaml';
 import {
   addDeckComponent,
@@ -49,6 +49,9 @@ import { DECK_CONTROLS, type DeckControl } from '../deckControls';
 import { stashDeckForPrint } from '../printStash';
 import { validateDeck, type DeckIssue } from '../validation';
 import { isExample } from './sections';
+import { loadDeckCollaboration } from '../collab/react';
+import { isDeckRoom, type DeckCollaborationSource, type DeckRoom } from '../collab/presence';
+import type { DeckCollaboration } from '../collab/session';
 
 export type DecksState = {
   /** The id of the open deck, or none — the list is shown instead. */
@@ -407,6 +410,23 @@ export const loadDecksFromBackend = async (): Promise<DeckEntry[]> => {
   }
 };
 
+/**
+ * Read one deck of the backend again into the catalog: the deck as its file
+ * is now. What a room is seeded from, so that a list loaded a while ago
+ * never puts an older deck into an empty room.
+ */
+const readDeckFromBackend = async (id: string): Promise<void> => {
+  const base = state.backendUrl;
+  if (!base) {
+    return;
+  }
+  const response = await fetch(`${base}/decks/${id}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`The deck ${id} could not be read again (HTTP ${response.status}).`);
+  }
+  registerDecks([toEntry((await response.json()) as DeckRecord)]);
+};
+
 /** What a deck is made from: where it goes, and what it says. */
 export type DeckInput = {
   collection?: string;
@@ -554,9 +574,16 @@ export const replaceDeck = async (
   if (!current) {
     throw new Error(`There is no deck ${id} to replace.`);
   }
-  const spec = assertSpec(input.spec);
-  // A deck of a space keeps its address: it is the artifact's, not the reader's to move.
-  const fixed = current.source === 'space';
+  // A deck in a room goes into the room, as the change from the catalog's copy.
+  const room = deckRooms.get(id);
+  if (room && !room.session.state().spec) {
+    // Its deck has not arrived: a change made now would be of a deck the room may not hold.
+    throw new Error(`The deck ${id} is joining its room: it can be changed once it is there.`);
+  }
+  const spec = room ? room.session.change(assertSpec(input.spec), current.spec) : assertSpec(input.spec);
+  // A deck of a space keeps its address: it is the artifact's, not the reader's to move. So does a deck in a room.
+  const space = current.source === 'space';
+  const fixed = space || Boolean(room);
   const entry: DeckEntry = {
     collection: fixed || input.collection === undefined ? current.collection : input.collection || undefined,
     slug: !fixed && input.slug ? slugify(input.slug) : current.slug,
@@ -578,7 +605,10 @@ export const replaceDeck = async (
       slide: Math.min(state.slide, spec.slides.length || 1),
     });
   }
-  if (fixed) {
+  if (room) {
+    // The room keeps the deck: nothing is written from here.
+    set({ error: undefined, saving: 'saved' });
+  } else if (space) {
     await saveToSpace(id, spec);
   } else {
     await persist(
@@ -589,6 +619,215 @@ export const replaceDeck = async (
     );
   }
   return { entry, issues: validateDeck(spec) };
+};
+
+/** The room each deck is edited in with others, by deck id. */
+const deckRooms = new Map<string, { room: DeckRoom; session: DeckCollaboration }>();
+
+/** The room the deck `id` is edited in, if it is in one. */
+export const deckRoomOf = (id: string | undefined): DeckRoom | undefined =>
+  id === undefined ? undefined : deckRooms.get(id)?.room;
+
+/** The room of the deck `id`, followed: what the open deck's view is given as `collaboration`. */
+export const useDeckRoom = (id: string | undefined): DeckRoom | undefined => {
+  useDecksState();
+  return deckRoomOf(id);
+};
+
+/**
+ * Where the deck `id` stands with its room: in none (`alone`), its deck not
+ * there yet (`joining`: it is read, not changed), in it (`joined`), in it
+ * to read only (`view`: the server's word), or refused (`failed`).
+ */
+export type DeckRoomStanding = 'alone' | 'joining' | 'joined' | 'view' | 'failed';
+
+export const deckRoomStanding = (id: string | undefined): DeckRoomStanding => {
+  if (id === undefined) {
+    return 'alone';
+  }
+  if (roomFailures.has(id)) {
+    return 'failed';
+  }
+  const bound = deckRooms.get(id);
+  if (!bound) {
+    // Held and asked: joining until the host answered; alone when it answered no room.
+    const join = roomJoins.get(id);
+    return join && !join.settled ? 'joining' : 'alone';
+  }
+  const { spec, readOnly, problem } = bound.session.state();
+  return problem ? 'failed' : !spec ? 'joining' : readOnly ? 'view' : 'joined';
+};
+
+/** What the host answers for a deck to be edited with others: a room it joined, what it takes to join one, or nothing. */
+export type DeckCollaborationResolver = (
+  deck: DeckEntry & { id: string },
+) => DeckCollaborationSource | undefined | Promise<DeckCollaborationSource | undefined>;
+
+let resolveCollaboration: DeckCollaborationResolver | undefined;
+
+/**
+ * Say how an open deck is edited with others. The host answers, for a deck,
+ * the room it joined or what it takes to join one (`{ url, id, token, user }`,
+ * which `deckRoomOptionsOf` makes from a door's answer), or nothing for a
+ * deck that stays the person's alone. Asked once each time a deck is opened,
+ * never for an edit. The same for every host: the cloud asks its door, the
+ * local decks server its own.
+ */
+export const configureDeckCollaboration = (resolver: DeckCollaborationResolver | undefined): void => {
+  resolveCollaboration = resolver;
+  set({});
+};
+
+/** The rooms being joined or joined for open decks, by deck id: one each, whoever shows the deck. */
+const roomJoins = new Map<string, { holders: number; settled: boolean; leave: Promise<() => void> }>();
+/** Why the room of a deck could not be joined, by deck id. */
+const roomFailures = new Map<string, string>();
+
+const joinRoomOf = async (id: string): Promise<() => void> => {
+  const entry = deckById(id);
+  const source = entry && resolveCollaboration ? await resolveCollaboration({ ...entry, id }) : undefined;
+  if (!source) {
+    return () => undefined;
+  }
+  // A room the host joined is the host's to close; one joined here is closed here.
+  const joined = isDeckRoom(source) ? undefined : await (await import('../collab/room')).joinDeckRoom(source);
+  const room = joined ?? (source as DeckRoom);
+  try {
+    if (entry?.source === 'server') {
+      // While the room connects: an empty room is seeded from the deck as it is now, not as it was listed.
+      await readDeckFromBackend(id);
+    }
+    const unbind = await bindDeckRoom(id, room);
+    return () => {
+      unbind();
+      joined?.close();
+    };
+  } catch (error) {
+    joined?.close();
+    throw error;
+  }
+};
+
+/**
+ * The deck `id` is on screen: it is in its room for as long as somebody
+ * holds it (`configureDeckCollaboration` says which room). One room per
+ * deck, one websocket, whoever asks and however often; the door is asked
+ * once. Answers how to let go: the room is left when the last holder has.
+ * A deck the host gives no room stays alone.
+ */
+export const holdDeckRoom = (id: string): (() => void) => {
+  let join = roomJoins.get(id);
+  if (!join) {
+    roomFailures.delete(id);
+    const made = { holders: 0, settled: false, leave: joinRoomOf(id) };
+    join = made;
+    roomJoins.set(id, made);
+    made.leave.then(
+      () => {
+        made.settled = true;
+        set({});
+      },
+      error => {
+        if (roomJoins.get(id) === made) {
+          roomJoins.delete(id);
+          roomFailures.set(id, describeError(error));
+          set({ error: `This deck could not join its room: ${describeError(error)}` });
+        }
+      },
+    );
+    set({});
+  }
+  const held = join;
+  held.holders += 1;
+  let let_go = false;
+  return () => {
+    if (let_go) {
+      return;
+    }
+    let_go = true;
+    held.holders -= 1;
+    // Not at once: a view unmounted and mounted again keeps its room.
+    setTimeout(() => {
+      if (held.holders > 0 || roomJoins.get(id) !== held) {
+        return;
+      }
+      roomJoins.delete(id);
+      void held.leave.then(leave => {
+        leave();
+        set({});
+      }, () => undefined);
+    }, 0);
+  };
+};
+
+/** Hold the room of the deck `id` while the component shows it; answers where the deck stands with it. */
+export const useHeldDeckRoom = (id: string | undefined): DeckRoomStanding => {
+  useDecksState();
+  const configured = resolveCollaboration;
+  useEffect(() => (id !== undefined && configured ? holdDeckRoom(id) : undefined), [id, configured]);
+  // The session's own word (its deck arrived, the server said `view`) is not the store's: followed here.
+  const session = id === undefined ? undefined : deckRooms.get(id)?.session;
+  useSyncExternalStore<DeckRoomStanding>(
+    session ? session.subscribe : noRoomSubscription,
+    () => deckRoomStanding(id),
+    () => 'alone',
+  );
+  return deckRoomStanding(id);
+};
+
+const noRoomSubscription = (): (() => void) => () => undefined;
+
+/**
+ * Edit the deck `id` with others, in `room` (a room of `@datalayer/loro-sync`,
+ * joined). From then on the deck is the room's: a room that is empty once it
+ * is synced is seeded with the catalog's copy; every change made through this
+ * store (`replaceDeck`, and with it the per-slide writes and an agent's)
+ * goes into the room as the few operations that make it, and is not written
+ * to the backend or the space, which the room does; what the others change
+ * replaces the catalog's copy as it arrives. Answers how to leave the room
+ * (which closes nothing: the room is the host's).
+ */
+export const bindDeckRoom = async (id: string, room: DeckRoom): Promise<() => void> => {
+  const entry = deckById(id);
+  if (!entry) {
+    throw new Error(`There is no deck ${id}.`);
+  }
+  if (deckRooms.has(id)) {
+    throw new Error(`The deck ${id} is already in a room.`);
+  }
+  const whole = await wholeDeckSpec(entry);
+  const session = await loadDeckCollaboration(room);
+  if (deckRooms.has(id)) {
+    throw new Error(`The deck ${id} is already in a room.`);
+  }
+  session.retain();
+  // Kept by the session until the room is synced; dropped if the room's deck arrives first.
+  session.seed(whole);
+  const adopt = (): void => {
+    const spec = session.state().spec;
+    const current = deckById(id);
+    if (!spec || !current || current.spec === spec) {
+      return;
+    }
+    // The room's deck is whole: a loader the entry had is not kept.
+    const { loadComponents: _loadComponents, ...kept } = current;
+    registerDecks([{ ...kept, spec }]);
+    if (state.selected === id && state.slide > (spec.slides.length || 1)) {
+      set({ slide: spec.slides.length || 1 });
+    }
+  };
+  deckRooms.set(id, { room, session });
+  adopt();
+  const unsubscribe = session.subscribe(adopt);
+  set({});
+  return () => {
+    unsubscribe();
+    if (deckRooms.get(id)?.session === session) {
+      deckRooms.delete(id);
+    }
+    session.release();
+    set({});
+  };
 };
 
 /**

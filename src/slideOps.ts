@@ -14,6 +14,7 @@
  */
 
 import { SLIDE_TYPES } from './slides';
+import { newSlideId } from './slideId';
 import { SLIDE_LAYOUT_LABELS, switchSlide } from './slideLayouts';
 import type { DeckSpec, SlideSpec, SlideType } from './types';
 
@@ -41,13 +42,14 @@ const SEED: SlideSpec = {
 /**
  * A slide to start from in the layout `type`: a title and three points poured
  * into it (`switchSlide`), with a placeholder where the layout needs a
- * picture. Refuses a layout the library does not have.
+ * picture, and an id of its own (`newSlideId`): a slide is known by its id
+ * wherever it is moved. Refuses a layout the library does not have.
  */
 export const newSlide = (type: SlideType): SlideSpec => {
   if (!SLIDE_TYPES.includes(type)) {
     throw new Error(`There is no slide layout ${type}.`);
   }
-  return switchSlide(SEED, type).slide;
+  return { ...switchSlide(SEED, type).slide, id: newSlideId() };
 };
 
 const assertIndex = (spec: DeckSpec, index: number): void => {
@@ -96,13 +98,13 @@ export const addSlideAfter = (spec: DeckSpec, index: number, type?: SlideType): 
   insertSlideAt(spec, index + 1, newSlide(type ?? layoutAfter(spec, index)));
 
 /**
- * A copy of the slide at `index`, right after it, and shown. A slide with an
- * id gets one of its own: two slides never share an id.
+ * A copy of the slide at `index`, right after it, and shown, with an id of
+ * its own: two slides never share an id.
  */
 export const duplicateSlideAt = (spec: DeckSpec, index: number): SlidesChange => {
   assertIndex(spec, index);
   const source = spec.slides[index];
-  const copy: SlideSpec = source.id ? { ...source, id: freeId(spec, `${source.id}-copy`) } : { ...source };
+  const copy: SlideSpec = { ...source, id: source.id ? freeId(spec, `${source.id}-copy`) : newSlideId() };
   return insertSlideAt(spec, index + 1, copy);
 };
 

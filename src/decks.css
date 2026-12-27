@@ -1469,8 +1469,10 @@ html.reveal-print .dla-deck {
   border-top: 2px solid var(--dla-deck-border);
 }
 
+/* The labels' column is as wide as its widest label, up to a quarter of the
+   slide: a number stands right beside its title, a few words wrap. */
 .dla-deck .dla-rows--labelled {
-  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr);
+  grid-template-columns: fit-content(25%) minmax(0, 1fr);
 }
 
 .dla-deck .dla-rows--statused {
@@ -1478,7 +1480,7 @@ html.reveal-print .dla-deck {
 }
 
 .dla-deck .dla-rows--labelled.dla-rows--statused {
-  grid-template-columns: minmax(0, 0.4fr) minmax(0, 1fr) auto;
+  grid-template-columns: fit-content(25%) minmax(0, 1fr) auto;
 }
 
 .dla-deck .dla-row {
@@ -1552,6 +1554,49 @@ html.reveal-print .dla-deck {
 
 .dla-deck .dla-rows--dense .dla-row-detail {
   font-size: 18px;
+}
+
+/*
+ * Six rows or more: the rows share the height the slide has left above its
+ * footer, so the last one never runs under it. The list takes what the body
+ * has left (a summary or a footnote then stands at its foot) and is the box
+ * its rows are measured against: a row is the dense row, scaled down to its
+ * share of that height (`--dla-rows-count` rows of `--dla-rows-pitch` pixels
+ * at full size, the pitch with room for a sentence that wraps), and never
+ * larger than the dense row. Without container units the dense row stands.
+ */
+.dla-deck .dla-rows--fit {
+  --dla-rows-pitch: 64;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  container-type: size;
+}
+
+.dla-deck .dla-rows--fit.dla-rows--detailed {
+  --dla-rows-pitch: 92;
+}
+
+.dla-deck .dla-rows--fit .dla-row {
+  --dla-row-share: calc(100cqh / var(--dla-rows-count, 6) / var(--dla-rows-pitch));
+  padding: clamp(5px, calc(var(--dla-row-share) * 15), 15px) 0;
+}
+
+.dla-deck .dla-rows--fit .dla-row-main {
+  gap: clamp(1px, calc(var(--dla-row-share) * 4), 4px);
+}
+
+.dla-deck .dla-rows--fit .dla-row-label,
+.dla-deck .dla-rows--fit .dla-row-title {
+  font-size: clamp(15px, calc(var(--dla-row-share) * 23), 23px);
+}
+
+.dla-deck .dla-rows--fit .dla-row-detail {
+  font-size: clamp(12px, calc(var(--dla-row-share) * 18), 18px);
+}
+
+.dla-deck .dla-rows--fit .dla-row-status {
+  font-size: clamp(12px, calc(var(--dla-row-share) * 16), 16px);
 }
 
 .dla-deck .dla-open-footnote {
