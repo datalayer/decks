@@ -14,14 +14,18 @@
  * It follows the session by itself: the header around it is not redrawn
  * when somebody moves.
  *
+ * On a side of a split view (`SplitView`), the person of that side is listed
+ * first, before the others.
+ *
  * @module collab/DeckCollaborators
  */
 
-import { useMemo, type JSX } from 'react';
+import { useContext, useMemo, type JSX } from 'react';
 import { Label } from '@primer/react';
 import { Box, Collaborators, type Collaborator } from '@datalayer/primer-addons';
 import type { DeckRoom } from './presence';
 import { useDeckSessionAround, useDeckSessionState, useSessionCollaborators } from './react';
+import { DeckSelfContext } from './SplitView';
 
 export type DeckCollaboratorsProps = {
   /** The deck's room; absent inside a `DeckView` given one, which is then the deck around. */
@@ -36,18 +40,21 @@ export const DeckCollaborators = ({ room, onGo, max }: DeckCollaboratorsProps): 
   const session = useDeckSessionAround(room);
   const people = useSessionCollaborators(session);
   const { readOnly, synced, spec, problem } = useDeckSessionState(session);
-  const rows = useMemo<Collaborator[]>(
-    () =>
-      people.map(each => ({
-        id: each.id,
-        name: each.name,
-        color: each.color,
-        avatarUrl: each.avatarUrl,
-        focused: each.focused,
-        detail: each.detail || undefined,
-      })),
-    [people],
-  );
+  // On a side of a split view, the person of that side is listed too, first.
+  const self = useContext(DeckSelfContext);
+  const rows = useMemo<Collaborator[]>(() => {
+    const others = people.map(each => ({
+      id: each.id,
+      name: each.name,
+      color: each.color,
+      avatarUrl: each.avatarUrl,
+      focused: each.focused,
+      detail: each.detail || undefined,
+    }));
+    return self
+      ? [{ id: self.id, name: self.name, color: self.color, avatarUrl: self.avatarUrl, focused: true, detail: 'This side' }, ...others]
+      : others;
+  }, [people, self]);
   if (!session) {
     return null;
   }

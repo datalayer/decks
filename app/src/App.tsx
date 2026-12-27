@@ -32,7 +32,7 @@
  * every other plugin off and on.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   buildReactorFromPlugins,
   configurePlugin,
@@ -45,7 +45,7 @@ import { AppearancePlugin, ScrollbarPlugin, ThemePlugin } from '@datalayer/prime
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { SpacesPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import { SpacesPlugin, datalayerSpaces } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
 import {
   DecksAiAgentsPlugin,
   LOCAL_DECKS_AGENT,
@@ -79,11 +79,14 @@ import {
   useDeckEntries,
   useDecksState,
   useAppSidebar,
+  useDeckRoom,
   useOpenDeck,
 } from '@datalayer/decks/plugin';
+import { SplitView, SplitViewToggle, isSplitView, splitViewOffer, splitViewUser } from '@datalayer/decks/collab';
 import { exampleDecks } from '../../examples';
 import { Band, DecksHero, Eyebrow } from './FrontPage';
-import { localDeckCollaboration, type DecksCollaborationConfig } from './collaboration';
+import { localDeckCollaboration, localDeckUser, type DecksCollaborationConfig } from './collaboration';
+import { SecondPane } from './SecondPane';
 import { appDeckComponents } from './deckComponents';
 import { browserNarrator } from './browserNarrator';
 
@@ -97,6 +100,9 @@ registerDecks(exampleDecks);
 registerDeckComponents(appDeckComponents);
 
 const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
+
+/** Whether somebody is signed in to Datalayer: the session of the spaces and of the agent. */
+const signedInNow = (): boolean => datalayerSpaces.session().signedIn;
 
 /** What the server was started with, as `main.tsx` read it from `/config`. */
 export type DecksHostConfig = {
@@ -313,6 +319,24 @@ function Shell({ config }: { config: DecksHostConfig }) {
   // The left sidebar, hidden from the header so a deck takes the whole width.
   const [sidebarOpen, setSidebarOpen] = useAppSidebar();
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
+  // The split view: asked for with the header's toggle, and offered to who
+  // is signed in to Datalayer (the session of the agent and the spaces)
+  // while the open deck is in its room: the deck beside itself, on a second
+  // connection to that room (`SecondPane`). Off, nothing of it is mounted.
+  const [splitWanted, setSplitWanted] = useState(false);
+  const signedIn = useSyncExternalStore(datalayerSpaces.subscribe, signedInNow);
+  const room = useDeckRoom(open ? deckId(open) : undefined);
+  const offer = splitViewOffer({ signedIn, open: Boolean(open), room: Boolean(room) && Boolean(config.collaboration) });
+  const split = isSplitView(splitWanted, offer);
+  const rooms = config.collaboration;
+  // Who the person is on each side of a split view: made once per page.
+  const people = useMemo(() => {
+    if (!rooms) {
+      return undefined;
+    }
+    const first = localDeckUser(rooms.identity);
+    return { first, second: splitViewUser(first) };
+  }, [rooms]);
   return (
     <DecksHostProvider host={host}>
       <ReactorSlot slot="root" />
@@ -332,6 +356,12 @@ function Shell({ config }: { config: DecksHostConfig }) {
         <AppSidebarToggle open={sidebarOpen} onToggle={setSidebarOpen} controls="decks-sidebar" />
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Decks</Box>
         <Box sx={{ flex: 1 }} />
+        <SplitViewToggle
+          offer={offer}
+          checked={split}
+          onChange={setSplitWanted}
+          unavailable="This deck is in no room: only a deck the server keeps is edited with others."
+        />
         <HomeButton />
         <ReactorSlot slot="header" />
       </Box>
@@ -376,7 +406,15 @@ function Shell({ config }: { config: DecksHostConfig }) {
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
             one margin on every side, narrower beside an open deck, whose toolbar needs the width. */}
         <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: open ? 3 : [3, 3, 4], py: [3, 3, 4] }}>
-          <MainSlot />
+          <SplitView
+            split={split}
+            people={people}
+            // The viewport, less the header and the page's margins.
+            height="calc(100dvh - 113px)"
+            second={() => (open && rooms ? <SecondPane key={deckId(open)} deck={open} backendUrl={BACKEND_URL} collaboration={rooms} /> : null)}
+          >
+            <MainSlot />
+          </SplitView>
         </Box>
         {/* Where the agent's chat docks when "Sidebar panel" is picked in its
             header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and

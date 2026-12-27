@@ -63,3 +63,11 @@ export {
   type DeckPeople,
 } from './react';
 export { DeckCollaborators, type DeckCollaboratorsProps } from './DeckCollaborators';
+export { DeckSelfContext, SplitView, SplitViewToggle, type SplitViewProps, type SplitViewToggleProps } from './SplitView';
+export {
+  SPLIT_VIEW_ID_SUFFIX,
+  isSplitView,
+  splitViewOffer,
+  splitViewUser,
+  type SplitViewOffer,
+} from './splitViewState';

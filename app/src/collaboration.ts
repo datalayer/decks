@@ -68,13 +68,14 @@ export const localDeckUser = (identity: DecksCollaborationConfig['identity']): D
  * How a deck of this server is edited with others: its door is asked when
  * the deck opens, and again each time the room reconnects (a server started
  * again gives another token, and a token may have expired), never for an edit. The bundled examples and
- * the decks of a space have no room here.
+ * the decks of a space have no room here. `user` is who joins: the person
+ * here, or their second connection in a split view (`splitViewUser`).
  */
 export const localDeckCollaboration = (
   backendUrl: string,
   config: DecksCollaborationConfig,
+  user: DeckUser = localDeckUser(config.identity),
 ): DeckCollaborationResolver => {
-  const user = localDeckUser(config.identity);
   return async deck => {
     if (deck.source !== 'server') {
       return undefined;
