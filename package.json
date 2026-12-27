@@ -78,7 +78,7 @@
     "watch:lib": "tsc -w -p tsconfig.json"
   },
   "dependencies": {
-    "@datalayer/loro-sync": "^1.1.2",
+    "@datalayer/loro-sync": "^2.0.0",
     "@revealjs/react": "^0.2.1",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.1",
