@@ -49,8 +49,8 @@
     "@datalayer/primer-addons": "^1.0.54",
     "@docusaurus/core": "^3.5.0",
     "@primer/react": "^37.31.0",
-    "react": ">=18",
-    "react-dom": ">=18"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@datalayer/primer-addons": "^1.0.54",
