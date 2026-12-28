@@ -6,6 +6,12 @@
 
 # Changelog
 
+## 1.0.47
+
+- Decks sync on loro-sync rooms: one `collaboration` prop (a room, room options or none), with the collaborators of the room; `useDeckRoom`, `useHeldDeckRoom`, `deckRoomOf` and `deckRoomStanding` from `@datalayer/decks/plugin`.
+- A host may open every deck with no password asked (`configureDeckControls`' `unlocked`).
+- Local app: a space artifact opens in its space room, and a Split view toggle edits it on two sides of the same room.
+
 ## 1.0.46
 
 - A deck in a theme of its own paints nothing around the slide: the theme's page background (a gradient, a texture) showed on each side of the slide where the page is wider than the 16:9 frame.
