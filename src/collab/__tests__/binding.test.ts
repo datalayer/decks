@@ -270,10 +270,11 @@ describe('a deck in a room', () => {
     change(a.binding, spec => ({ ...spec, slides: [{ ...spec.slides[0], layout: 'wide-left' }] }));
     change(b.binding, spec => setTextAt(spec, ['slides', 0, 'columns', 1, 'items', 1], 'Two, rewritten'));
     change(b.binding, spec => {
-      const slide = spec.slides[0] as Extract<SlideSpec, { type: 'two-columns' }>;
+      type Column = { type: string; heading?: string; items?: string[] };
+      const slide = spec.slides[0] as unknown as { columns?: Column[] };
       const [left, right] = slide.columns ?? [];
-      const more = { ...right, items: [...(right as { items: string[] }).items, 'Three'] };
-      return { ...spec, slides: [{ ...slide, columns: [left, more] } as SlideSpec] };
+      const more = { ...right, items: [...(right.items ?? []), 'Three'] };
+      return { ...spec, slides: [{ ...slide, columns: [left, more] } as unknown as SlideSpec] };
     });
     sync(a.doc, b.doc);
     expect(b.binding.read()).toEqual(a.binding.read());
