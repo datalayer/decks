@@ -40,4 +40,10 @@ export const DECKS_DATA_COMMANDS = {
   getSlide: 'decks.getSlide',
   addSlide: 'decks.addSlide',
   deleteDeck: 'decks.deleteDeck',
+  // The components a deck carries as code (`DeckSpec.components`), on the open deck unless told otherwise.
+  listComponents: 'decks.listComponents',
+  getComponent: 'decks.getComponent',
+  setComponent: 'decks.setComponent',
+  renameComponent: 'decks.renameComponent',
+  deleteComponent: 'decks.deleteComponent',
 } as const;

@@ -9,6 +9,7 @@ Decks written as data, to show the slide library rather than any product:
 | `src/examples/everyLayout.ts` | **every** semantic slide type, one slide each — including the live-component slide, the component artifact visual and the component backdrop |
 | `src/examples/reactorInFiveSlides.ts` | title, bullets with inline markup, two columns, code, statement |
 | `src/examples/quarterlyReview.ts` | metrics, chart, timeline, comparison, section, fragments |
+| `src/examples/carriedComponents.ts`, `examples/components/components.yaml` | a deck that **carries its own React components as code** (`components`): a mark under the title, bars drawn from a slide's props, a line chart in SVG, a live counter and a price switch (as a title's visual, a whole slide, a column and a block of a stack), each in a sandboxed frame, with nothing registered by the host |
 | `examples/welcome/welcome.yaml` | the file-based CLI flow, Mermaid slides and blocks, the principal semantic layouts, and two live components — the appearance chooser and a Jupyter cell on a Pyodide kernel |
 
 `everyLayout` is the reference deck: `src/__tests__/examples.test.ts` asserts it
@@ -19,11 +20,14 @@ Run the YAML example directly:
 
 ```bash
 make example
-# equivalent to: datalayer decks serve examples/welcome/welcome.yaml
+# equivalent to: datalayer decks server examples/welcome/welcome.yaml
 ```
 
+Some slides carry a **corner ribbon** (`cornerRibbon`: a text, or a text and a tone);
+`everyLayout` shows one in each tone.
+
 They ship in the package as `@datalayer/decks/examples` (`exampleDecks`). The
-app registers them all at start-up (`app/src/App.tsx`), so `datalayer decks serve`
+app registers them all at start-up (`app/src/App.tsx`), so `datalayer decks server`
 opens with them in the list beside whatever the server holds; the Agent's
 DecksAgent example does the same. To register your
 own in any host:

@@ -77,12 +77,15 @@ afterEach(() => {
 });
 
 describe('controls', () => {
-  it('lists eleven buttons, Slides first, the readers without Template, Layout and Edit slide', () => {
-    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'pdf', 'play', 'video', 'present', 'draw', 'appearance', 'template', 'layout', 'edit']);
+  it('lists fourteen buttons, Thumbnails first, the readers without Template, Layout, Edit slide and Import', () => {
+    expect(DECK_CONTROLS).toEqual(['thumbnails', 'notes', 'export', 'import', 'play', 'video', 'present', 'draw', 'appearance', 'deck', 'template', 'slides', 'layout', 'edit']);
+    expect(READER_DECK_CONTROLS).toContain('export');
+    expect(READER_DECK_CONTROLS).not.toContain('import');
     expect(READER_DECK_CONTROLS).not.toContain('edit');
     expect(READER_DECK_CONTROLS).toContain('draw');
     expect(READER_DECK_CONTROLS).toContain('thumbnails');
     expect(READER_DECK_CONTROLS).not.toContain('template');
+    expect(READER_DECK_CONTROLS).not.toContain('deck');
     expect(READER_DECK_CONTROLS).not.toContain('layout');
   });
 

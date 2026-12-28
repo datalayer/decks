@@ -32,6 +32,7 @@ export const reactorInFiveSlides: DeckSpec = {
     {
       type: 'bullets',
       title: 'Three constructs',
+      cornerRibbon: 'Start here',
       icon: 'arrow',
       items: [
         'A **plugin** declares what it needs and what it offers',
@@ -59,6 +60,7 @@ export const reactorInFiveSlides: DeckSpec = {
     {
       type: 'code',
       title: 'One `pip install`, both halves',
+      cornerRibbon: { text: 'Python', tone: 'done' },
       language: 'python',
       code: `def extension() -> ReactorExtension:
     return ReactorExtension(
@@ -72,6 +74,7 @@ export const reactorInFiveSlides: DeckSpec = {
     },
     {
       type: 'statement',
+      cornerRibbon: { text: 'Shipped', tone: 'success' },
       statement: 'A plugin should be installable by somebody who is not building the application.',
       attribution: 'The roadmap, now shipped',
     },

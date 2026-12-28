@@ -47,7 +47,7 @@ export type DecksPluginOptions = {
    * The toolbar's controls of every deck (`thumbnails`, `notes`, `play`, `present`, and
    * the engine's `pdf` and `video`), unless a `<Deck controls="…">` says
    * otherwise. `thumbnails`, `notes`, `play` and `present` when absent: the
-   * thumbnails sidebar shows, open, as on datalayer.ai and in `decks serve`. *Play* shows each
+   * thumbnails sidebar shows, open, as on datalayer.ai and in `decks server`. *Play* shows each
    * slide's notes as captions at reading pace, with no voice; `pdf` needs a
    * print route and `video` a voice, which a documentation site lacks.
    */

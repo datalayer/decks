@@ -21,6 +21,8 @@ import { resolveTemplate, resolveTheme } from '../templates';
 import { validateDeck } from '../validation';
 import type { DeckFooterSpec, DeckSpec, DeckTemplate, DeckTheme } from '../types';
 import { SlideRenderer } from './SlideRenderer';
+import type { SpecPath } from '../textEdit';
+import { DeckComponentsProvider, type DeckComponentOrder } from '../deckComponents/scope';
 
 // Reveal's stylesheet, imported the ordinary way: it lives in reveal's own
 // package, whose policy keeps it.
@@ -141,6 +143,14 @@ const DEFAULT_CONFIG: RevealConfig = {
 
 type DeckRendererProps = {
   spec: DeckSpec;
+  /**
+   * Whose component draws a name both the deck and the host have. The deck's
+   * own code, in its frame, by default. `host-first` is for a deck the host
+   * ships itself: its registered components draw, in the page, and the deck's
+   * copies only where the host has none. Never set it for a deck the host did
+   * not write (see `DeckComponentOrder`).
+   */
+  componentOrder?: DeckComponentOrder;
   /** Reaches the Reveal instance from outside, for a Present button. */
   deckRef?: Ref<RevealApi | null>;
   /**
@@ -170,6 +180,12 @@ type DeckRendererProps = {
    * it changes afterwards, so the URL can drive the deck as well as follow it.
    */
   slide?: number;
+  /**
+   * The slides' texts are editable in place: a hover marks each, a
+   * double-click edits it, and the edit is handed here with its path in the
+   * spec (`setTextAt` makes the deck it asks for). Absent, the deck is read only.
+   */
+  onEditText?: (path: SpecPath, text: string) => void;
 };
 
 /** The deck's theme as the CSS variables its stylesheet reads. */
@@ -345,6 +361,8 @@ export const DeckRenderer = ({
   mode = 'embedded',
   onPdfReady,
   slide,
+  onEditText,
+  componentOrder,
 }: DeckRendererProps): JSX.Element => {
   useDeckStylesheet();
   const printing = mode === 'print';
@@ -397,13 +415,27 @@ export const DeckRenderer = ({
       index={position + 1}
       total={total}
       watermark={spec.deck?.watermark}
+      // A printed page is not edited.
+      onEditText={printing ? undefined : onEditText}
     />
   ));
+
+  // The deck's own components and its theme, for the slides that name one.
+  const scoped = (deck: JSX.Element): JSX.Element => (
+    <DeckComponentsProvider
+      components={spec.components}
+      order={componentOrder}
+      variables={cssVariables(theme) as unknown as Record<string, string | number>}
+      eager={printing}
+    >
+      {deck}
+    </DeckComponentsProvider>
+  );
 
   if (printing) {
     // No frame: the print view sizes the body itself, and a 16:9 box capped
     // at the window would be a second opinion. The tokens go on the deck.
-    return (
+    return scoped(
       <Deck
         className="dla-deck dla-deck--print"
         style={cssVariables(theme)}
@@ -434,11 +466,11 @@ export const DeckRenderer = ({
         }}
       >
         {slides}
-      </Deck>
+      </Deck>,
     );
   }
 
-  return (
+  return scoped(
     <>
       {issues.length > 0 && (
         <div className="dla-deck-issues" style={cssVariables(theme)} role="alert">
@@ -485,7 +517,7 @@ export const DeckRenderer = ({
           {slides}
         </Deck>
       </div>
-    </>
+    </>,
   );
 };
 

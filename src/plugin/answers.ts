@@ -16,9 +16,12 @@
  * @module plugin/answers
  */
 
-import { deckById, deckId, type DeckEntry } from '../registry/catalog';
-import type { DeckSpec } from '../types';
+import { deckById, deckId, wholeDeckSpec, type DeckEntry } from '../registry/catalog';
+import type { DeckComponentSpec, DeckSpec } from '../types';
 import type { DeckWriteResult } from './store';
+import { findDeckComponent } from '../deckComponents/spec';
+import { COMPONENT_IMPORT_SURFACE } from '../deckComponents/surface';
+import { componentRows } from '../editor/componentList';
 
 /** A deck in a list: enough to choose it and to address it. */
 export type DeckSummary = {
@@ -27,6 +30,8 @@ export type DeckSummary = {
   slug: string;
   title: string;
   subtitle?: string;
+  /** What the deck is about, from `deck.description`. */
+  description?: string;
   /** How many slides. */
   slides: number;
   source?: DeckEntry['source'];
@@ -38,6 +43,7 @@ export const deckSummary = (entry: DeckEntry): DeckSummary => ({
   slug: entry.slug,
   title: entry.spec.deck.title,
   subtitle: entry.spec.deck.subtitle,
+  description: entry.spec.deck.description,
   slides: entry.spec.slides.length,
   source: entry.source,
 });
@@ -63,9 +69,10 @@ export type DeckDetails = DeckSummary & {
   outline: OutlineEntry[];
 };
 
-export const deckDetails = (entry: DeckEntry): DeckDetails => ({
+/** The deck with its components, loaded when the entry keeps them aside (`wholeDeckSpec`). */
+export const deckDetails = async (entry: DeckEntry): Promise<DeckDetails> => ({
   ...deckSummary(entry),
-  spec: entry.spec,
+  spec: await wholeDeckSpec(entry),
   outline: deckOutline(entry.spec),
 });
 
@@ -111,3 +118,42 @@ export const existingDeck = (id: string): DeckEntry => {
 /** A string argument, or nothing: what an optional `slug` or `collection` reads as. */
 export const textOf = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
+
+/** The `name` of a command's argument: which component. */
+export const componentNameOf = (argument: { name?: unknown } | undefined): string => {
+  const name = argument?.name;
+  if (typeof name !== 'string' || !name) {
+    throw new Error('Which component? Pass its `name`, as listed by decks_list_components.');
+  }
+  return name;
+};
+
+/** The components a deck carries, to choose one from, and what one may import. */
+export type DeckComponentsListed = {
+  id: string;
+  components: { name: string; description?: string; slides: number[]; lines: number }[];
+  /** The modules a component may import, each with its names (`*` is all of them). */
+  imports: Record<string, '*' | readonly string[]>;
+};
+
+export const listedComponents = async (entry: DeckEntry): Promise<DeckComponentsListed> => ({
+  id: deckId(entry),
+  components: componentRows(await wholeDeckSpec(entry)),
+  imports: COMPONENT_IMPORT_SURFACE,
+});
+
+/** One component, whole, and the slides (1-based) that name it. */
+export type DeckComponentRead = { id: string; component: DeckComponentSpec; slides: number[] };
+
+export const readComponent = async (entry: DeckEntry, name: string): Promise<DeckComponentRead> => {
+  const spec = await wholeDeckSpec(entry);
+  const component = findDeckComponent(spec, name);
+  if (!component) {
+    throw new Error(`Deck ${deckId(entry)} has no component ${name}.`);
+  }
+  return {
+    id: deckId(entry),
+    component,
+    slides: componentRows(spec).find(row => row.name === name)?.slides ?? [],
+  };
+};

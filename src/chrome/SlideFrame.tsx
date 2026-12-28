@@ -7,7 +7,7 @@
 import type { JSX } from 'react';
 import type { ReactNode } from 'react';
 import type { DeckFooterSpec, DeckTheme, SlideLayout } from '../types';
-import { inline } from '../inline';
+import { EditableText } from '../EditableText';
 import { DeckFooter } from './DeckFooter';
 import { SlideBackdrop } from './SlideBackdrop';
 
@@ -62,8 +62,8 @@ export const SlideFrame = ({
       <SlideBackdrop name={backdrop} />
       <div className="dla-slide-head">
         {eyebrow && <div className="dla-slide-eyebrow">{eyebrow}</div>}
-        {title && <h2 className="dla-slide-title">{inline(title)}</h2>}
-        {subtitle && <p className="dla-slide-subtitle">{inline(subtitle)}</p>}
+        {title && <h2 className="dla-slide-title"><EditableText at="title" text={title} /></h2>}
+        {subtitle && <p className="dla-slide-subtitle"><EditableText at="subtitle" text={subtitle} /></p>}
       </div>
       <div className="dla-slide-body">{children}</div>
       {footer && (

@@ -8,8 +8,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, ReactElement } from 'react';
 import { Code, Fragment } from '@revealjs/react';
 import { DownloadIcon, StarIcon } from '@primer/octicons-react';
-import { deckComponent } from '../registry/components';
-import { inline, paragraphs } from '../inline';
+import { NamedDeckComponent } from '../deckComponents/DeckComponentsContext';
+import type { FrameFit } from '../deckComponents/protocol';
+import { EditableText, TextEditScope } from '../EditableText';
+import type { SpecPath } from '../textEdit';
+import { paragraphs } from '../inline';
 import type { BlockSpec, BulletIcon, ColumnSpec, MetricIcon, MetricSpec } from '../types';
 
 const MARKS: Record<Exclude<BulletIcon, 'none'>, string> = {
@@ -38,33 +41,53 @@ export const stepped = (
     element
   );
 
-type BulletsProps = { items: string[]; icon?: BulletIcon; fragments?: boolean };
+type BulletsProps = {
+  items: string[];
+  icon?: BulletIcon;
+  fragments?: boolean;
+  /** Each point led by its number (1, 2, 3…) in an ordered list; `icon` is then not drawn. */
+  numbered?: boolean;
+};
 
 export const Bullets = ({
   items,
   icon = 'dot',
   fragments,
-}: BulletsProps): JSX.Element => (
-  // A list with no marks is a plain list of lines — a set of names, say —
-  // and reads as one at a tighter pitch than points with marks in front.
-  <ul className={icon === 'none' ? 'dla-bullets dla-bullets--plain' : 'dla-bullets'}>
-    {items.map((item, position) => {
-      const key = `${position}-${item.slice(0, 24)}`;
-      return stepped(
-        <li key={key}>
-          {icon !== 'none' && (
-            <span className={`dla-bullet-mark dla-bullet-mark--${icon}`} aria-hidden>
-              {MARKS[icon]}
-            </span>
-          )}
-          <span>{inline(item)}</span>
-        </li>,
-        fragments,
-        key,
-      );
-    })}
-  </ul>
-);
+  numbered,
+}: BulletsProps): JSX.Element => {
+  const List = numbered ? 'ol' : 'ul';
+  return (
+    // A list with no marks is a plain list of lines — a set of names, say —
+    // and reads as one at a tighter pitch than points with marks in front.
+    <List
+      className={
+        numbered ? 'dla-bullets dla-bullets--numbered' : icon === 'none' ? 'dla-bullets dla-bullets--plain' : 'dla-bullets'
+      }
+    >
+      {items.map((item, position) => {
+        const key = `${position}-${item.slice(0, 24)}`;
+        return stepped(
+          <li key={key}>
+            {numbered ? (
+              <span className="dla-bullet-mark dla-bullet-mark--number" aria-hidden>
+                {position + 1}
+              </span>
+            ) : (
+              icon !== 'none' && (
+                <span className={`dla-bullet-mark dla-bullet-mark--${icon}`} aria-hidden>
+                  {MARKS[icon]}
+                </span>
+              )
+            )}
+            <span><EditableText at={['items', position]} text={item} /></span>
+          </li>,
+          fragments,
+          key,
+        );
+      })}
+    </List>
+  );
+};
 
 type MetricsProps = { metrics: MetricSpec[]; fragments?: boolean };
 
@@ -91,11 +114,13 @@ export const Metrics = ({ metrics, fragments }: MetricsProps): JSX.Element => (
                 {METRIC_ICONS[metric.icon]}
               </span>
             )}
-            {metric.value}
+            <EditableText at={['metrics', position, 'value']} text={metric.value}>
+              {metric.value}
+            </EditableText>
           </div>
-          <div className="dla-metric-label">{inline(metric.label)}</div>
+          <div className="dla-metric-label"><EditableText at={['metrics', position, 'label']} text={metric.label} /></div>
           {metric.detail && (
-            <div className="dla-metric-detail">{inline(metric.detail)}</div>
+            <div className="dla-metric-detail"><EditableText at={['metrics', position, 'detail']} text={metric.detail} /></div>
           )}
         </div>,
         fragments,
@@ -122,7 +147,7 @@ export const CodeBlock = ({
     <Code language={language} lineNumbers={lineNumbers} trim>
       {code}
     </Code>
-    {caption && <div className="dla-code-caption">{inline(caption)}</div>}
+    {caption && <div className="dla-code-caption"><EditableText at="caption" text={caption} /></div>}
   </div>
 );
 
@@ -137,6 +162,36 @@ let mermaidRenderSequence = 0;
  * markup that Reveal can scale and print. `strict` is important here because
  * diagram source may have arrived from a YAML file or an agent.
  */
+/**
+ * A CSS colour as Mermaid can read it: `#rrggbb`. Whatever the browser
+ * accepts (`color-mix()`, `oklch()`, a colour with alpha) is painted on a
+ * one-pixel canvas over `under`, and the pixel read back; a value the browser
+ * refuses, or no canvas, leaves the value as it is.
+ */
+export function solidColor(value: string, under: string): string {
+  if (/^#[0-9a-f]{6}$/i.test(value)) {
+    return value;
+  }
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  const context = canvas?.getContext?.('2d', { willReadFrequently: true });
+  if (!canvas || !context) {
+    return value;
+  }
+  canvas.width = 1;
+  canvas.height = 1;
+  context.fillStyle = under;
+  context.fillRect(0, 0, 1, 1);
+  const before = context.fillStyle;
+  context.fillStyle = value;
+  if (context.fillStyle === before && value.trim() !== under.trim()) {
+    // Refused: the canvas kept its previous style.
+    return value;
+  }
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.Element => {
   const target = useRef<HTMLDivElement>(null);
   const reactId = useId();
@@ -156,19 +211,24 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
       const styles = getComputedStyle(element);
       const token = (name: string, fallback: string): string =>
         styles.getPropertyValue(name).trim() || fallback;
+      const background = solidColor(token('--dla-deck-background', '#ffffff'), '#ffffff');
+      // Mermaid parses hex, rgb and hsl only: a theme's `color-mix()` or `var()`
+      // is resolved by the browser to a solid colour first, over the background.
+      const colour = (name: string, fallback: string): string =>
+        solidColor(token(name, fallback), background);
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
         fontFamily: token('--dla-deck-font', 'system-ui, sans-serif'),
         themeVariables: {
-          background: token('--dla-deck-background', '#ffffff'),
-          primaryColor: token('--dla-deck-surface', '#f6f8fa'),
-          primaryTextColor: token('--dla-deck-foreground', '#1f2328'),
-          primaryBorderColor: token('--dla-deck-border', '#d0d7de'),
-          lineColor: token('--dla-deck-muted', '#59636e'),
-          secondaryColor: token('--dla-deck-accent-soft', '#ddf4ff'),
-          tertiaryColor: token('--dla-deck-background', '#ffffff'),
+          background,
+          primaryColor: colour('--dla-deck-surface', '#f6f8fa'),
+          primaryTextColor: colour('--dla-deck-foreground', '#1f2328'),
+          primaryBorderColor: colour('--dla-deck-border', '#d0d7de'),
+          lineColor: colour('--dla-deck-muted', '#59636e'),
+          secondaryColor: colour('--dla-deck-accent-soft', '#ddf4ff'),
+          tertiaryColor: background,
         },
       });
       // StrictMode may start the effect twice before the first render settles;
@@ -206,7 +266,7 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
       {error && (
         <div className="dla-slide-error">Mermaid could not render this diagram: {error}</div>
       )}
-      {caption && <figcaption>{inline(caption)}</figcaption>}
+      {caption && <figcaption><EditableText at="caption" text={caption} /></figcaption>}
     </figure>
   );
 };
@@ -214,28 +274,35 @@ export const MermaidDiagram = ({ diagram, caption }: MermaidDiagramProps): JSX.E
 /**
  * A component named by a spec, or a visible complaint that it does not exist.
  *
- * The complaint is on the slide rather than in the console because a deck is
- * usually being fixed minutes before it is presented, and a blank column is
- * not a symptom anyone reads as "that name is not in the registry".
+ * The name is the deck's own component (code it carries, drawn in a
+ * sandboxed frame) or one the host registered, the deck's first
+ * (`NamedDeckComponent`). The complaint is on the slide rather than in the
+ * console because a deck is usually being fixed minutes before it is
+ * presented, and a blank column is not a symptom anyone reads as "nobody has
+ * a component of that name".
  */
-const NamedComponent = ({
+export const NamedComponent = ({
   name,
   props,
+  fit,
 }: {
   name: string;
   props?: Record<string, unknown>;
-}): JSX.Element => {
-  const Component = deckComponent(name);
-  if (!Component) {
-    return (
+  /** How a component of the deck is fitted in its frame. */
+  fit?: FrameFit;
+}): JSX.Element => (
+  <NamedDeckComponent
+    name={name}
+    props={props}
+    fit={fit}
+    unknown={
       <div className="dla-slide-error">
-        Unknown component <code>{name}</code>. Register it in
-        <code> registry/componentsRegistry.ts</code>.
+        Unknown component <code>{name}</code>: the deck carries no component of that name and this host registered
+        none.
       </div>
-    );
-  }
-  return <Component {...(props ?? {})} />;
-};
+    }
+  />
+);
 
 export const Block = ({
   block,
@@ -246,9 +313,15 @@ export const Block = ({
 }): JSX.Element => {
   switch (block.type) {
     case 'text':
-      return <>{paragraphs(block.content)}</>;
+      return (
+        <EditableText at="content" text={block.content} multiline block>
+          {paragraphs(block.content)}
+        </EditableText>
+      );
     case 'bullets':
       return <Bullets items={block.items} icon={block.icon} fragments={fragments} />;
+    case 'numbered':
+      return <Bullets items={block.items} numbered fragments={fragments} />;
     case 'metrics':
       return <Metrics metrics={block.metrics} fragments={fragments} />;
     case 'code':
@@ -266,7 +339,7 @@ export const Block = ({
       return (
         <figure className={`dla-figure${block.fit === 'cover' ? ' dla-figure--cover' : ''}`}>
           <img src={block.src} alt={block.alt ?? ''} />
-          {block.caption && <figcaption>{inline(block.caption)}</figcaption>}
+          {block.caption && <figcaption><EditableText at="caption" text={block.caption} /></figcaption>}
         </figure>
       );
     case 'component':
@@ -275,7 +348,9 @@ export const Block = ({
       return (
         <div className="dla-stack">
           {block.blocks.map((inner, position) => (
-            <Block key={`${position}-${inner.type}`} block={inner} fragments={fragments} />
+            <TextEditScope key={`${position}-${inner.type}`} at={['blocks', position]}>
+              <Block block={inner} fragments={fragments} />
+            </TextEditScope>
           ))}
         </div>
       );
@@ -297,13 +372,18 @@ export const Column = ({
   column,
   className,
   fragments,
+  at,
 }: {
   column: ColumnSpec;
   className?: string;
   fragments?: boolean;
+  /** Where the column sits in its slide (`['columns', 1]`, `['left']`), for its texts to be edited in place. */
+  at?: SpecPath;
 }): JSX.Element => (
   <div className={className ? `dla-column ${className}` : 'dla-column'}>
-    {column.heading && <div className="dla-column-heading">{inline(column.heading)}</div>}
-    <Block block={column} fragments={fragments} />
+    <TextEditScope at={at ?? []}>
+      {column.heading && <div className="dla-column-heading"><EditableText at="heading" text={column.heading} /></div>}
+      <Block block={column} fragments={fragments} />
+    </TextEditScope>
   </div>
 );

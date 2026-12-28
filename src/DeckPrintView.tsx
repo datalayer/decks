@@ -25,16 +25,20 @@ import {
   type ThemeVariant,
 } from '@datalayer/primer-addons';
 import { DeckRenderer } from './runtime/DeckRenderer';
+import type { DeckComponentOrder } from './deckComponents/scope';
+import { deckFramesSettled } from './deckComponents/DeckComponentFrame';
 import { deckAccessKey, type DeckEntry } from './registry/catalog';
 import { DeckAccess } from './DeckAccess';
+import { showOnKeysOf, specShownOn } from './showOn';
 import { DeckThemeScope, useDecksTheme } from './host';
+import { DeckComponentsLoading, useDeckSpecToDraw } from './DeckSpecToDraw';
 
 const PRINT_FALLBACK_MS = 6000;
 
 /**
  * The deck as pages, printing itself: `<route>/:collection/:slug/print`.
  *
- * Opened by the Download PDF button in a tab of its own, because Reveal's
+ * Opened by Export's PDF in a tab of its own, because Reveal's
  * print view needs the whole page — it sizes the body, tags the document
  * element and lays every slide out as a page of the slide's proportions. Once
  * Reveal reports the pages ready the print dialog opens, where "Save as PDF"
@@ -49,6 +53,14 @@ export type DeckPrintViewProps = {
   /** The theme to print in, as the reading view put it on the address. */
   theme?: string | null;
   colorMode?: string | null;
+  /**
+   * Whose component draws a name both the deck and the host have. The deck's
+   * own code, in its frame, by default. `host-first` is for a deck the host
+   * ships itself: its registered components draw, in the page, and the deck's
+   * copies only where the host has none. Never set it for a deck the host did
+   * not write (see `DeckComponentOrder`).
+   */
+  componentOrder?: DeckComponentOrder;
 };
 
 /** The theme and mode asked for on a print address, `?theme=…&mode=…`. */
@@ -64,6 +76,7 @@ export const DeckPrintView = ({
   entry,
   theme: asked,
   colorMode: askedMode,
+  componentOrder,
 }: DeckPrintViewProps): JSX.Element => {
   const stored = useDecksTheme();
 
@@ -82,13 +95,17 @@ export const DeckPrintView = ({
       : stored.colorMode;
 
   const printed = useRef(false);
+  // Whole when the pages are drawn from the deck's own code and its entry keeps that code aside.
+  const toDraw = useDeckSpecToDraw(entry, componentOrder);
+  const drawable = Boolean(toDraw.spec);
 
   const print = useCallback(() => {
     if (printed.current) {
       return;
     }
     printed.current = true;
-    window.print();
+    // The deck's own components are drawn in frames, a moment after the pages are laid out.
+    void deckFramesSettled(document).then(() => window.print());
   }, []);
 
   useEffect(() => {
@@ -99,7 +116,8 @@ export const DeckPrintView = ({
     // after the deck.
     const previous = document.title;
     document.title = entry.spec.deck.title;
-    const fallback = window.setTimeout(print, PRINT_FALLBACK_MS);
+    // Nothing is printed before there is a deck to print.
+    const fallback = drawable ? window.setTimeout(print, PRINT_FALLBACK_MS) : undefined;
     return () => {
       window.clearTimeout(fallback);
       document.title = previous;
@@ -107,7 +125,7 @@ export const DeckPrintView = ({
       // canvas is not white; it is this page's, and goes with it.
       document.documentElement.style.removeProperty('background');
     };
-  }, [entry, print]);
+  }, [entry, drawable, print]);
 
   if (!entry) {
     return <p>There is no deck at this address.</p>;
@@ -130,7 +148,11 @@ export const DeckPrintView = ({
         title={entry.spec.deck.title}
         access={entry.spec.deck.access}
       >
-        <DeckRenderer spec={entry.spec} mode="print" onPdfReady={print} />
+        {toDraw.spec ? (
+          <DeckRenderer spec={specShownOn(toDraw.spec, showOnKeysOf())} mode="print" onPdfReady={print} componentOrder={componentOrder} />
+        ) : (
+          <DeckComponentsLoading problem={toDraw.problem} retry={toDraw.retry} />
+        )}
       </DeckAccess>
     </DeckThemeScope>
   );

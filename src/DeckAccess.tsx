@@ -29,7 +29,8 @@
 
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Button, Heading, Text, TextInput } from '@primer/react';
+import { Button, Heading, Text, TextInput } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
 import { KeyIcon, LockIcon, SignInIcon } from '@primer/octicons-react';
 import { useDecksHost } from './host';
 import type { DeckAccessSpec } from './types';
@@ -114,6 +115,12 @@ type DeckAccessProps = {
   deckId: string;
   title: string;
   access?: DeckAccessSpec;
+  /**
+   * The password, given by the host for a reader who may open every deck: the
+   * deck opens as it does for a reader who typed it. Nothing is remembered on
+   * the browser for it.
+   */
+  given?: string;
   children: React.ReactNode;
 };
 
@@ -167,7 +174,7 @@ const useSignedIn = (): boolean => {
   return useIsSignedIn ? useIsSignedIn() : false;
 };
 
-export const DeckAccess = ({ deckId, title, access, children }: DeckAccessProps): JSX.Element => {
+export const DeckAccess = ({ deckId, title, access, given, children }: DeckAccessProps): JSX.Element => {
   const { signIn } = useDecksHost();
   const signedIn = useSignedIn();
   const password = access?.password;
@@ -224,7 +231,7 @@ export const DeckAccess = ({ deckId, title, access, children }: DeckAccessProps)
     );
   }
 
-  if (password && !unlocked) {
+  if (password && !unlocked && !matches(given, password)) {
     return (
       <Gate icon={<KeyIcon size={24} />} heading="This deck has a password">
         <Text sx={{ color: 'fg.muted' }}>

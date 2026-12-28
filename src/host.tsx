@@ -170,6 +170,13 @@ export const useDecksHost = (): DecksHost => useContext(DecksHostContext);
 const DeckThemeScopeContext = createContext<DecksTheme | undefined>(undefined);
 
 /**
+ * The scope's own element paints nothing: it is as wide as the page gives the
+ * deck, wider than the 16:9 slide, and a theme's page background (a gradient,
+ * a texture) showed on each side of the slide. The slide paints its own.
+ */
+const SCOPE_PAINTS_NOTHING = { backgroundColor: 'transparent', backgroundImage: 'none' } as const;
+
+/**
  * A deck in a theme of its own, and only the deck: a primer-addons theme
  * provider around it — its Primer theme, its CSS variables and its colour
  * scheme on the deck's own element — and the theme its slides, footer and
@@ -186,7 +193,12 @@ export const DeckThemeScope = ({
 }): JSX.Element => {
   const config = getThemeConfig(theme.theme);
   return (
-    <DatalayerThemeProvider colorMode={theme.colorMode} theme={config.primerTheme} themeStyles={config.themeStyles}>
+    <DatalayerThemeProvider
+      colorMode={theme.colorMode}
+      theme={config.primerTheme}
+      themeStyles={config.themeStyles}
+      baseStyles={SCOPE_PAINTS_NOTHING}
+    >
       <DeckThemeScopeContext.Provider value={theme}>{children}</DeckThemeScopeContext.Provider>
     </DatalayerThemeProvider>
   );

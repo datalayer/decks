@@ -19,37 +19,50 @@
 export type DeckControl =
   | 'thumbnails'
   | 'notes'
-  | 'pdf'
   | 'play'
   | 'video'
   | 'present'
   | 'draw'
   | 'appearance'
+  | 'deck'
   | 'template'
   | 'layout'
-  | 'edit';
+  | 'edit'
+  | 'slides'
+  | 'export'
+  | 'import';
 
 /** Every control, in the toolbar's order: what a deck shows when it is not told otherwise. */
 export const DECK_CONTROLS: readonly DeckControl[] = [
   'thumbnails',
   'notes',
-  'pdf',
+  'export',
+  'import',
   'play',
   'video',
   'present',
   'draw',
   'appearance',
+  'deck',
   'template',
+  'slides',
   'layout',
   'edit',
 ];
 
-/** The controls that change the deck: its owner's alone (`DeckView`'s `onSpecChange`). */
-export const OWNER_DECK_CONTROLS: readonly DeckControl[] = ['template', 'layout', 'edit'];
+/**
+ * The controls that change the deck: its owner's alone (`DeckView`'s
+ * `onSpecChange`). `deck` edits the deck's own fields — name, subtitle,
+ * description, emoji, footer — or its `deck:` YAML. `slides` is the pair that adds a slide after the current
+ * one (in its layout, or one chosen) and removes the current one. `import`
+ * loads a deck or slide file (or a PowerPoint) into the deck; `export` (the
+ * deck or the slide as YAML, JSON, PDF, PowerPoint or PNG) is everybody's.
+ */
+export const OWNER_DECK_CONTROLS: readonly DeckControl[] = ['deck', 'template', 'layout', 'edit', 'slides', 'import'];
 
 /**
- * What a reader is offered: everything but the three that change the deck
- * (Template, Layout and Edit slide). The visitors' pages show these — Thumbnails and Draw
+ * What a reader is offered: everything but the ones that change the deck
+ * (Deck, Template, Layout, Edit slide, adding or removing a slide, and Import). The visitors' pages show these — Thumbnails and Draw
  * among them: a drawing is the reader's while the deck is open, never saved.
  */
 export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter(
@@ -57,7 +70,7 @@ export const READER_DECK_CONTROLS: readonly DeckControl[] = DECK_CONTROLS.filter
 );
 
 /**
- * The controls a comma-separated list names (`"thumbnails,notes,pdf,present"`), in the
+ * The controls a comma-separated list names (`"thumbnails,notes,export,present"`), in the
  * toolbar's order; every one when the list is absent. An unknown name is
  * refused, so a typo cannot hide a control silently.
  */

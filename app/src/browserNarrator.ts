@@ -5,7 +5,7 @@
  */
 
 /**
- * The voice of `datalayer decks serve`: the browser's own speech, so *Play*
+ * The voice of `datalayer decks server`: the browser's own speech, so *Play*
  * reads the notes aloud with nothing to sign in to. The browser's speech
  * gives no audio to record, so *Video* is offered and says so when pressed
  * (the user, 5 December 2026: every control of a deck shown when serving).

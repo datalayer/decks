@@ -29,6 +29,7 @@ import type { DeckEntry } from '../registry/catalog';
 import { reactorInFiveSlides } from './reactorInFiveSlides';
 import { quarterlyReview } from './quarterlyReview';
 import { everyLayout } from './everyLayout';
+import { carriedComponents } from './carriedComponents';
 
 export const exampleDecks: DeckEntry[] = [
   {
@@ -39,9 +40,11 @@ export const exampleDecks: DeckEntry[] = [
   },
   { collection: 'examples', slug: 'quarterly-review', spec: quarterlyReview, source: 'bundled' },
   { collection: 'examples', slug: 'every-layout', spec: everyLayout, source: 'bundled' },
+  // A deck that carries its own React components as code: drawn with nothing registered.
+  { collection: 'examples', slug: 'components-in-a-deck', spec: carriedComponents, source: 'bundled' },
 ];
 
-export { reactorInFiveSlides, quarterlyReview, everyLayout };
+export { reactorInFiveSlides, quarterlyReview, everyLayout, carriedComponents };
 export {
   AgentsHero,
   AppearanceChooser,

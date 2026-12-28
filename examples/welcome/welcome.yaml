@@ -65,6 +65,7 @@ slides:
 
   - id: metrics
     type: metrics
+    cornerRibbon: In numbers
     title: Numbers get room to breathe
     metrics:
       - value: "20+"
@@ -134,7 +135,7 @@ slides:
     diagram: |
       sequenceDiagram
         participant Author
-        participant CLI as datalayer decks serve
+        participant CLI as datalayer decks server
         participant Deck as Deck renderer
         Author->>CLI: welcome.yaml
         CLI->>Deck: validated specification
@@ -146,11 +147,14 @@ slides:
     title: The command is deliberately small
     language: bash
     code: |
-      datalayer decks serve my-deck.yaml
+      datalayer decks server my-deck.yaml
     caption: The CLI imports the YAML into an isolated temporary catalog and opens it directly.
 
   - id: live
     type: component
+    cornerRibbon:
+      text: Live
+      tone: success
     title: And when a slide needs a real component
     subtitle: The spec names it, the host decides what the name means — so a YAML file can hold a live control without holding any code.
     component: LiveAppearance
@@ -174,6 +178,9 @@ slides:
 
   - id: pyodide
     type: component
+    cornerRibbon:
+      text: Python
+      tone: done
     title: And when the slide needs to run code
     subtitle: A Jupyter cell on a Pyodide kernel — Python running in this tab, with no server behind it.
     component: JupyterPyodideCell

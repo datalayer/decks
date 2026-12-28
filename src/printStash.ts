@@ -7,7 +7,7 @@
 /**
  * The deck handed to the print tab.
  *
- * *Download PDF* opens the print view in a tab of its own, which starts the
+ * Export's *PDF* opens the print view in a tab of its own, which starts the
  * application afresh: a deck that exists only in the page that opened it — a
  * deck from a space, registered for the editor, or one with unsaved edits —
  * is not in the new tab's catalog, and its print address answered "There is

@@ -7,6 +7,8 @@
 import type { JSX } from 'react';
 import { Slide } from '@revealjs/react';
 import { resolveLayout } from '../templates';
+import { TextEditScope } from '../EditableText';
+import type { SpecPath } from '../textEdit';
 import { CornerRibbon } from '../chrome/CornerRibbon';
 import { SlideTrail } from '../chrome/SlideTrail';
 import { SlideWatermark } from '../chrome/Watermark';
@@ -27,6 +29,14 @@ type SlideRendererProps = {
   total: number;
   /** The deck's watermark (`deck.watermark`), which the slide's own goes over. */
   watermark?: WatermarkSpec;
+};
+
+type SlideRendererOwnProps = SlideRendererProps & {
+  /**
+   * The slide's texts are editable in place (`EditableText`): each edit is
+   * handed here with its path from the deck's root (`['slides', index - 1, …]`).
+   */
+  onEditText?: (path: SpecPath, text: string) => void;
 };
 
 /**
@@ -89,8 +99,9 @@ export const SlideContent = ({
 };
 
 /** One slide: the `<section>` Reveal wants, around its content. */
-export const SlideRenderer = (props: SlideRendererProps): JSX.Element => {
+export const SlideRenderer = ({ onEditText, ...props }: SlideRendererOwnProps): JSX.Element => {
   const { slide } = props;
+  const content = <SlideContent {...props} />;
   return (
     <Slide
       id={slide.id}
@@ -99,7 +110,13 @@ export const SlideRenderer = (props: SlideRendererProps): JSX.Element => {
       backgroundImage={slide.backgroundImage}
       transition={slide.transition}
     >
-      <SlideContent {...props} />
+      {onEditText ? (
+        <TextEditScope at={['slides', props.index - 1]} commit={onEditText}>
+          {content}
+        </TextEditScope>
+      ) : (
+        content
+      )}
     </Slide>
   );
 };

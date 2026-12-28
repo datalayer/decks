@@ -2,11 +2,18 @@
 #
 # Datalayer License
 
-"""The decks API: list, read, write and delete decks as JSON specs.
+"""The decks API: list, read, write and delete decks.
 
 Mounted under ``/decks`` by the host, and by any Reactor host that installed
 this distribution, since the extension's Python plugin provides the same
 router. The frontend plugin's ``backendUrl`` points here.
+
+A deck is written as YAML, the way it is stored: ``POST /decks`` and
+``PUT /decks/{id}`` take the spec as the body, sent with
+``Content-Type: application/yaml``, and its address as query parameters
+(``collection``, ``slug``). Any other content type is refused (415), as is
+YAML that is not a deck (400, saying why). Reading answers JSON records
+(``id``, ``collection``, ``slug``, ``spec``), the listing included.
 """
 
 from __future__ import annotations
@@ -14,19 +21,37 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, Field
 
-from .storage import DeckNotFound, DeckStore, InvalidDeckId
+from .storage import DeckNotFound, DeckStore, InvalidDeck, InvalidDeckId, StoreBusy, load_deck, split_id
+
+#: What a deck is sent as.
+DECK_CONTENT_TYPE = "application/yaml"
+#: The media types a write may be sent as: YAML's, the registered one first.
+DECK_MEDIA_TYPES = frozenset({"application/yaml", "application/x-yaml", "text/yaml"})
+
+#: The request body a write documents: the spec, as YAML text.
+_YAML_BODY = {"requestBody": {"required": True, "content": {DECK_CONTENT_TYPE: {"schema": {"type": "string"}}}}}
+
+_COLLECTION = "The family, or empty for a standalone deck."
+_SLUG = "The address segment: lowercase, digits, - _ ."
 
 
-class DeckPayload(BaseModel):
-    """What a client sends to create or replace a deck."""
+async def _raw_body(request: Request) -> bytes:
+    """The request's bytes as sent: FastAPI does not parse them, so the route can say why it refuses them."""
+    return await request.body()
 
-    collection: str = Field(default="", description="The family, or empty for a standalone deck.")
-    slug: str = Field(min_length=1, description="The address segment: lowercase, digits, - _ .")
-    spec: dict[str, Any] = Field(description="The deck specification, as the frontend renders it.")
+
+def _sent_deck(body: bytes, content_type: str | None) -> dict[str, Any]:
+    """The deck a write carries: YAML (415 otherwise), and a deck (400 saying why not)."""
+    media_type = (content_type or "").split(";", 1)[0].strip().lower()
+    if media_type not in DECK_MEDIA_TYPES:
+        raise HTTPException(status_code=415, detail=f"A deck is sent as YAML (Content-Type: {DECK_CONTENT_TYPE}).")
+    try:
+        return load_deck(body)
+    except InvalidDeck as error:
+        raise HTTPException(status_code=400, detail=f"Not a deck: {error}") from error
 
 
 # The page and the JSON share an address, told apart by ``Accept``: a browser
@@ -71,32 +96,64 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
             return store.get(identifier).to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 
-    @router.post("", status_code=201)
-    def create_deck(payload: DeckPayload) -> dict[str, Any]:
+    @router.post("", status_code=201, openapi_extra=_YAML_BODY)
+    def create_deck(
+        slug: str = Query(default="", description=f"{_SLUG} Required."),
+        collection: str = Query(default="", description=_COLLECTION),
+        body: bytes = Depends(_raw_body),
+        content_type: str | None = Header(None),
+    ) -> dict[str, Any]:
+        """Add a deck at ``collection/slug``: the body is its spec, as YAML.
+
+        The slug is checked here rather than by FastAPI, so a client sending
+        something other than YAML hears that first (415), not a missing slug.
+        """
+        spec = _sent_deck(body, content_type)
+        if not slug:
+            raise HTTPException(status_code=400, detail="A deck is added at an address: ?slug=… (and ?collection=…).")
         try:
-            return store.put(payload.collection, payload.slug, payload.spec).to_dict()
+            return store.put(collection, slug, spec).to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
 
-    @router.put("/{identifier:path}")
-    def replace_deck(identifier: str, payload: DeckPayload) -> dict[str, Any]:
-        """Replace a deck — and move it, when the payload names another address.
+    @router.put("/{identifier:path}", openapi_extra=_YAML_BODY)
+    def replace_deck(
+        identifier: str,
+        slug: str | None = Query(default=None, description=f"{_SLUG} Omitted: the deck's own."),
+        collection: str | None = Query(default=None, description=f"{_COLLECTION} Omitted: the deck's own."),
+        body: bytes = Depends(_raw_body),
+        content_type: str | None = Header(None),
+    ) -> dict[str, Any]:
+        """Replace a deck's spec (the body, as YAML) — and move it, when the query names another address.
 
-        A rename is a PUT whose slug or collection differs from the identifier.
-        The new record is written first and the old one removed after, so a
-        failure on the way leaves the deck where it was rather than nowhere.
+        A rename is a PUT whose ``slug`` or ``collection`` differs from the
+        identifier's. The new record is written first and the old one removed
+        after, so a failure on the way leaves the deck where it was rather
+        than nowhere.
         """
+        spec = _sent_deck(body, content_type)
         try:
-            store.get(identifier)
-            record = store.put(payload.collection, payload.slug, payload.spec)
-            if record.id != identifier:
-                store.delete(identifier)
+            own_collection, own_slug = split_id(identifier)
+            target_collection = own_collection if collection is None else collection
+            target_slug = own_slug if slug is None else slug
+            # One change under one lock: no other write lands between the two.
+            with store.locked():
+                store.get(identifier)
+                record = store.put(target_collection, target_slug, spec)
+                if record.id != identifier:
+                    store.delete(identifier)
             return record.to_dict()
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 
@@ -106,6 +163,8 @@ def build_decks_router(store: DeckStore, ui_index: Path | None = None) -> APIRou
             store.delete(identifier)
         except InvalidDeckId as error:
             raise HTTPException(status_code=400, detail=f"Not a deck id: {error}") from error
+        except StoreBusy as error:
+            raise HTTPException(status_code=503, detail=str(error), headers={"Retry-After": "1"}) from error
         except DeckNotFound as error:
             raise HTTPException(status_code=404, detail=f"No deck {identifier}") from error
 

@@ -35,6 +35,7 @@ import { fitCaption } from './captions';
 import { narrationBus } from './sound';
 import { buildTimeline, followAt, frameAt, type VideoTimeline } from './timeline';
 import { toVtt } from './vtt';
+import { deckFramesSettled, pictureDeckFrames } from '../deckComponents/DeckComponentFrame';
 
 export const VIDEO_WIDTH = 1920;
 export const VIDEO_HEIGHT = 1080;
@@ -317,6 +318,10 @@ const withSlidesStill = async <T>(
       // Two frames' worth for the layout to settle, by timer: a hidden tab
       // gives no animation frames.
       await pause(80);
+      // A component the deck carries is drawn in a frame, which a picture of the
+      // page cannot see into: each frame's own picture stands in its place.
+      await deckFramesSettled(section, SLIDE_READY_MS);
+      const framesBack = await pictureDeckFrames(section);
       const drawn = await toCanvas(element, {
         filter: onSlide,
         fontEmbedCSS,
@@ -330,7 +335,7 @@ const withSlidesStill = async <T>(
         throw error instanceof Error
           ? error
           : new Error(`Slide ${index + 1} has a picture this page may not read.`);
-      });
+      }).finally(framesBack);
       const picture = document.createElement('canvas');
       picture.width = size.width;
       picture.height = size.height;

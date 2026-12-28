@@ -5,8 +5,11 @@
  */
 
 /**
- * The Decks shell: the reactor shell plugin, the decks plugin, and the two
+ * The Decks shell: the reactor shell plugin, the decks extension (the decks
+ * plugin and the toolbar of the open deck, a plugin of its own), and the two
  * plugins every Reactor host is better with — the manager and the palette.
+ * The design SVG plugin adds the Datalayer illustrations to the components a
+ * slide may name.
  *
  * The layout is three slots: `header` for the shell's view selector and, at
  * its right edge, the appearance menu — color mode, theme, description and
@@ -15,20 +18,23 @@
  * `root` is rendered once for plugins that position themselves — the palette
  * and the "new deck" dialog.
  *
- * The example decks are registered here so a fresh `decks serve` has
+ * The example decks are registered here so a fresh `decks server` has
  * something to show before anyone has made a deck; what the backend holds is
  * pulled in by the plugin and shown beside them. Their components are
  * registered in the same breath, since a spec may only name what the host
  * has offered.
  *
- * Beyond the plugins every Decks host runs, a few are bundled but off until
- * the server names them — `datalayer decks serve --reactor-plugins ai-agents`
- * — so a plugin that brings a chat and a model does not weigh on a host that
- * only shows slides. `OPTIONAL_PLUGINS` is that list, by the names the CLI
- * takes.
+ * The Decks agent is one of the plugins, as in the Docs and Cells shells: a
+ * chat that works on the decks through their own commands, once the person
+ * signs in to Datalayer. Signed in, the spaces plugin lists their spaces in
+ * the sidebar, and a deck of one opens here, in its room on Datalayer
+ * (`DATALAYER_DECK_ROOMS`): edited with whoever else has it open, there or
+ * in the Datalayer editor. The agent lists and opens them
+ * too, through the spaces plugin's tools. The plugins manager, in the sidebar, switches it and
+ * every other plugin off and on.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   buildReactorFromPlugins,
   configurePlugin,
@@ -37,11 +43,17 @@ import { ReactorSlot, useReactor } from '@datalayer/reactor/react';
 import { Button } from '@primer/react';
 import { HomeIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
-import { AppearancePlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
+import { AppearancePlugin, ScrollbarPlugin, ThemePlugin } from '@datalayer/primer-addons/lib/reactor';
 import { ShellPlugin } from '@datalayer/reactor-shell';
 import { PluginsManagerPlugin } from '@datalayer/reactor-manager';
 import { CommandsPlugin } from '@datalayer/reactor-commands';
-import { DecksAiAgentsPlugin } from '@datalayer/decks-plugin-ai-agents';
+import { SpacesPlugin, datalayerSpaces } from '@datalayer/agent-runtimes/lib/agents/plugins/spaces';
+import {
+  DecksAiAgentsPlugin,
+  LOCAL_DECKS_AGENT,
+  type PageAgentMcpServer,
+  type PageAgentSandbox,
+} from '@datalayer/decks-plugin-ai-agents';
 import {
   DECK_CONTROLS,
   DECKS_ROUTE,
@@ -56,19 +68,30 @@ import {
   resolvePrintEntry,
   resolveSlide,
 } from '@datalayer/decks';
+import { DecksDesignSvgPlugin } from '@datalayer/decks/plugin/design-svg';
 import {
+  AppSidebarToggle,
+  DecksExtension,
   DecksPlugin,
   closeDeck,
   configureDeckControls,
   configureDecksBackend,
+  isSpaceRoomDeck,
   loadDecksFromBackend,
   openDeck,
+  spaceDeckRoomUser,
   useDeckEntries,
   useDecksState,
+  useAppSidebar,
+  useDeckRoom,
   useOpenDeck,
 } from '@datalayer/decks/plugin';
+import { SplitView, SplitViewToggle, isSplitView, splitViewOffer, splitViewUser } from '@datalayer/decks/collab';
 import { exampleDecks } from '../../examples';
 import { Band, DecksHero, Eyebrow } from './FrontPage';
+import { localDeckCollaboration, localDeckUser, type DecksCollaborationConfig } from './collaboration';
+import { DATALAYER_DECK_ROOMS } from './datalayerRooms';
+import { SecondPane } from './SecondPane';
 import { appDeckComponents } from './deckComponents';
 import { browserNarrator } from './browserNarrator';
 
@@ -83,42 +106,20 @@ registerDeckComponents(appDeckComponents);
 
 const BACKEND_URL: string = __DECKS_BACKEND_URL__ || window.location.origin;
 
+/** Whether somebody is signed in to Datalayer: the session of the spaces and of the agent. */
+const signedInNow = (): boolean => datalayerSpaces.session().signedIn;
+
 /** What the server was started with, as `main.tsx` read it from `/config`. */
 export type DecksHostConfig = {
-  /** Names among {@link OPTIONAL_PLUGINS} to activate. */
-  reactorPlugins?: string[];
   /** The inference service the AI plugin reaches the model at. */
   aiInferenceUrl?: string;
+  /** The code sandbox `decks server` runs for the agent: a Jupyter kernel in the folder it started in. */
+  sandbox?: PageAgentSandbox;
+  /** The MCP server `decks server` serves the agent at `/mcp`: the file tools of its folder. */
+  mcpServer?: PageAgentMcpServer;
+  /** The rooms `decks server` keeps for its decks: an open deck is edited with whoever else has it open. */
+  collaboration?: DecksCollaborationConfig;
 };
-
-/**
- * The plugins a host may ask for by name, each built with what the host's
- * configuration has to say to it. The name is the CLI's word, not the
- * package's: `--reactor-plugins ai-agents`.
- */
-const OPTIONAL_PLUGINS: Record<string, (config: DecksHostConfig) => unknown> = {
-  // The service, in order: what the server was started with, what the app
-  // was built with (`DATALAYER_AI_INFERENCE_URL` at build time), else the
-  // plugin's default — as the cms-astro example resolves its own.
-  'ai-agents': (config) =>
-    configurePlugin(DecksAiAgentsPlugin, {
-      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
-    }),
-};
-
-/** The optional plugins the configuration names, built; unknown names are said. */
-function optionalPlugins(config: DecksHostConfig): unknown[] {
-  return (config.reactorPlugins ?? []).flatMap((name) => {
-    const build = OPTIONAL_PLUGINS[name];
-    if (!build) {
-      console.warn(
-        `[decks] No optional plugin is named "${name}"; this build knows: ${Object.keys(OPTIONAL_PLUGINS).join(', ')}.`,
-      );
-      return [];
-    }
-    return [build(config)];
-  });
-}
 
 /**
  * What the address asks for.
@@ -253,15 +254,45 @@ function useAddressBar(): void {
 
 function createReactor(config: DecksHostConfig) {
   return buildReactorFromPlugins([
-    ...optionalPlugins(config),
     // The decks *are* this application, so "none" is not a view of it: the
     // selector stays out of the header until an extension contributes a
     // second view, and the cycle command wraps among the views there are.
     configurePlugin(ShellPlugin, { defaultView: 'decks', allowNone: false }),
-    configurePlugin(DecksPlugin, { backendUrl: BACKEND_URL }),
+    // The decks and the toolbar of the open deck: two plugins, delivered as
+    // one extension, each switched off on its own in the plugins manager.
+    DecksExtension,
+    configurePlugin(DecksPlugin, {
+      backendUrl: BACKEND_URL,
+      // A deck of the server joins its room when it opens: the path a cloud
+      // host takes, with this server's door in place of the cloud's.
+      collaboration: config.collaboration ? localDeckCollaboration(BACKEND_URL, config.collaboration) : undefined,
+      // A deck of the reader's Datalayer spaces joins its own room, on Datalayer.
+      spaces: DATALAYER_DECK_ROOMS,
+    }),
+    // The Datalayer design illustrations as components a slide may name:
+    // an entry of the decks package, fetched when a deck first opens, offered
+    // by the Edit slide panel.
+    DecksDesignSvgPlugin,
+    // The service, in order: what the server was started with, what the app
+    // was built with, else core's own address for it.
+    configurePlugin(DecksAiAgentsPlugin, {
+      inferenceUrl: config.aiInferenceUrl || __DECKS_AI_INFERENCE_URL__ || undefined,
+      // The Decks agent with the code sandbox its spec declares, which the
+      // server runs: it reads the files of the folder `decks server` ran in.
+      agent: LOCAL_DECKS_AGENT,
+      sandbox: config.sandbox,
+      mcpServer: config.mcpServer,
+    }),
+    // The reader's Datalayer spaces, under the list of decks: a tree or a
+    // list of what each holds, and a deck of a space opened here, in its
+    // room, once they sign in (the same session as the agent's).
+    SpacesPlugin,
     PluginsManagerPlugin,
     CommandsPlugin,
     ThemePlugin,
+    // primer-addons' discreet scrollbar on everything that scrolls; the
+    // plugins manager switches it off for the browser's own.
+    ScrollbarPlugin,
     // The appearance menu, in the header slot after the view selector: the
     // theme plugin above is its dependency, listed anyway so the portals
     // follow the mode even in a host that drops the menu.
@@ -283,11 +314,41 @@ function Shell({ config }: { config: DecksHostConfig }) {
   const reactor = useMemo(() => createReactor(config), []);
   useReactor(reactor);
   useAddressBar();
+  const open = useOpenDeck();
   // The server's decks are the reader's own: every control, Template and
   // Layout among them, saved back to the store; Play with the browser's voice.
-  useEffect(() => configureDeckControls(DECK_CONTROLS, { editable: true }), []);
+  // The slide first: wide enough for the toolbar on one line, the thumbnails a click away.
+  useEffect(
+    () => configureDeckControls(DECK_CONTROLS, { editable: true, editText: true, wide: true, thumbnailsOpen: false }),
+    [],
+  );
   const narrator = useMemo(browserNarrator, []);
+  // The left sidebar, hidden from the header so a deck takes the whole width.
+  const [sidebarOpen, setSidebarOpen] = useAppSidebar();
   const host = useMemo(() => ({ useNarrator: () => narrator }), [narrator]);
+  // The split view: asked for with the header's toggle, and offered to who
+  // is signed in to Datalayer (the session of the agent and the spaces)
+  // while the open deck is in its room (the server's, or its space's on
+  // Datalayer): the deck beside itself, on a second connection to that room
+  // (`SecondPane`). Off, nothing of it is mounted.
+  const [splitWanted, setSplitWanted] = useState(false);
+  const signedIn = useSyncExternalStore(datalayerSpaces.subscribe, signedInNow);
+  const room = useDeckRoom(open ? deckId(open) : undefined);
+  const rooms = config.collaboration;
+  // A deck of a space is in its own room, whatever rooms the server keeps.
+  const spaceRoom = open ? isSpaceRoomDeck(open) : false;
+  const offer = splitViewOffer({ signedIn, open: Boolean(open), room: Boolean(room) && (spaceRoom || Boolean(rooms)) });
+  const split = isSplitView(splitWanted, offer);
+  // Who the person is on each side of a split view: who is signed in to
+  // Datalayer in the room of a space's deck, the server's reader in the
+  // server's rooms. Made once per deck opened.
+  const openId = open ? deckId(open) : undefined;
+  const people = useMemo(() => {
+    const first = spaceRoom && openId ? spaceDeckRoomUser(openId) : rooms ? localDeckUser(rooms.identity) : undefined;
+    return first ? { first, second: splitViewUser(first) } : undefined;
+    // `signedIn`: who is signed in is read again when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rooms, spaceRoom, openId, signedIn]);
   return (
     <DecksHostProvider host={host}>
       <ReactorSlot slot="root" />
@@ -304,8 +365,15 @@ function Shell({ config }: { config: DecksHostConfig }) {
           bg: 'canvas.subtle',
         }}
       >
+        <AppSidebarToggle open={sidebarOpen} onToggle={setSidebarOpen} controls="decks-sidebar" />
         <Box sx={{ fontWeight: 'bold' }}>Datalayer Decks</Box>
         <Box sx={{ flex: 1 }} />
+        <SplitViewToggle
+          offer={offer}
+          checked={split}
+          onChange={setSplitWanted}
+          unavailable="This deck is in no room: a deck the server keeps, or one of your Datalayer spaces, is edited with others."
+        />
         <HomeButton />
         <ReactorSlot slot="header" />
       </Box>
@@ -321,7 +389,10 @@ function Shell({ config }: { config: DecksHostConfig }) {
       >
         <Box
           as="aside"
+          id="decks-sidebar"
+          hidden={!sidebarOpen}
           sx={{
+            display: sidebarOpen ? undefined : 'none',
             flex: ['0 0 auto', '0 0 auto', '0 0 280px'],
             // A flex item's minimum is its content's width unless told
             // otherwise, and the plugins list truncates against *this* width:
@@ -345,10 +416,37 @@ function Shell({ config }: { config: DecksHostConfig }) {
           </Box>
         </Box>
         {/* The page frames what the decks plugin draws (it keeps no margins of its own):
-            one margin on every side, the list of decks and an open deck alike. */}
-        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: [3, 3, 4], py: [3, 3, 4] }}>
-          <MainSlot />
+            one margin on every side, narrower beside an open deck, whose toolbar needs the width. */}
+        <Box as="main" sx={{ flex: '1 1 auto', minWidth: 0, px: open ? 3 : [3, 3, 4], py: [3, 3, 4] }}>
+          <SplitView
+            split={split}
+            people={people}
+            // The viewport, less the header and the page's margins.
+            height="calc(100dvh - 113px)"
+            second={() =>
+              open && (spaceRoom || rooms) ? (
+                <SecondPane key={deckId(open)} deck={open} backendUrl={BACKEND_URL} collaboration={rooms} />
+              ) : null
+            }
+          >
+            <MainSlot />
+          </SplitView>
         </Box>
+        {/* Where the agent's chat docks when "Sidebar panel" is picked in its
+            header (agent-runtimes' PAGE_AGENT_SIDEBAR_ATTRIBUTE): empty, and
+            so of no width, until then; the page makes room for it. */}
+        <Box
+          as="aside"
+          data-page-agent-sidebar=""
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            position: ['static', 'static', 'sticky'],
+            top: 0,
+            alignSelf: ['stretch', 'stretch', 'flex-start'],
+            height: ['auto', 'auto', '100dvh'],
+          }}
+        />
       </Box>
     </DecksHostProvider>
   );

@@ -5,7 +5,7 @@
  */
 
 /**
- * The front page of `decks serve`: what the application is, before the list.
+ * The front page of `decks server`: what the application is, before the list.
  *
  * Laid out as the datalayer.design home page is — a hero card with the deck
  * artwork as its backdrop, washed out under the copy, then bands set against

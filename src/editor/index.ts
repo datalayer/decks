@@ -13,3 +13,5 @@
 export * from './DeckEditor';
 export * from './specText';
 export * from './stores';
+export * from './componentList';
+export * from './DeckComponentsPanel';

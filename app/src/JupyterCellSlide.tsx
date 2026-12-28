@@ -29,7 +29,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { Cell, JupyterReactTheme, useJupyter } from '@datalayer/jupyter-react';
-import { SCROLLBAR_CLASS, ScrollbarStyles, useSystemColorMode, useThemeStore } from '@datalayer/primer-addons';
+import { useSystemColorMode, useThemeStore } from '@datalayer/primer-addons';
 
 /**
  * The cell's code, with the deck's own palette folded into it.
@@ -227,8 +227,7 @@ export const JupyterCellSlide = (): JSX.Element => {
       ? 'dark_background'
       : 'default';
   return (
-    <div ref={ref} className={SCROLLBAR_CLASS} style={frame}>
-      <ScrollbarStyles />
+    <div ref={ref} style={frame}>
       {onScreen ? (
         <CellWithKernel accent={accent} style={style} />
       ) : (
