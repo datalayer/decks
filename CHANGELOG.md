@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.49
+
+- React 18 and 19: the `react` and `react-dom` peers accept `^18` again beside `^19`, as JupyterLab 4 runs React 18.
+
 ## 1.0.47
 
 - Decks sync on loro-sync rooms: one `collaboration` prop (a room, room options or none), with the collaborators of the room; `useDeckRoom`, `useHeldDeckRoom`, `deckRoomOf` and `deckRoomStanding` from `@datalayer/decks/plugin`.
