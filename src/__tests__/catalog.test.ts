@@ -81,6 +81,11 @@ describe('the deck catalog', () => {
     expect(deckPrintPath(investors, { variant: 'datalayer', colorMode: 'dark' })).toBe(
       '/decks/investors/print?theme=datalayer&mode=dark',
     );
+    // A reader the gate already let through takes the deck's password to the print tab, which has a gate of its own.
+    expect(deckPrintPath(investors, undefined, 'k3y w0rd')).toBe(
+      '/decks/investors/print?deckPassword=k3y+w0rd',
+    );
+    expect(deckPrintPath(investors, undefined, undefined)).toBe('/decks/investors/print');
   });
 
   it('builds addresses under the route a host sets, the print link included', () => {

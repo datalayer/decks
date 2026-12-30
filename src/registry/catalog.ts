@@ -223,11 +223,23 @@ export const resolveSlide = (segment: string | undefined, total: number): number
   return Math.min(Math.max(fromEnd, 1), total);
 };
 
+/** The address parameter a deck's password may come in; its gate reads it once and takes it off the address. */
+export const DECK_PASSWORD_PARAM = 'deckPassword';
+
+/**
+ * Where a deck prints. `password` is the deck's own, for a reader its gate
+ * already let through (one who may open every deck): the print tab is a new
+ * page with a gate of its own, and would ask again.
+ */
 export const deckPrintPath = (
   entry: Pick<DeckEntry, 'collection' | 'slug'>,
   theme?: { variant?: string; colorMode?: string },
+  password?: string,
 ): string => {
   const query = new URLSearchParams();
+  if (password) {
+    query.set(DECK_PASSWORD_PARAM, password);
+  }
   if (theme?.variant) {
     query.set('theme', theme.variant);
   }
