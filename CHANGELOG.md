@@ -9,6 +9,7 @@
 ## 1.0.51
 
 - `deck_show`: the deck drawn in a conversation, on a host of MCP Apps (Claude, VS Code, the Datalayer chat). The tool names the page `ui://datalayer-decks/view.html` and answers a sentence and a run of slides; the page draws them with the deck's own slide layouts, one at a time, and asks the host for the next run or a fresh one. It is one document (`datalayer_decks/view/`, built by `npm run build:view`, carried by the wheel) that holds no token, fetches nothing and runs no script but its own. A deck's own components are not drawn there and their code is not sent; Mermaid diagrams and pictures kept at an address are left out. `decks server` serves the page with the `decks` toolset. Needs loro-sync 2.5.1 or later.
+- `deck_set_slide_field`, `deck_edit_slide_text`, `deck_set_meta_field` and `deck_set_component` are writes, not destructive: only `deck_delete_slide`, `deck_delete_slide_field` and `deck_delete_component` remove something, and a host classes a tool by its hints.
 
 ## 1.0.50
 
