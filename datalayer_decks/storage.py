@@ -21,7 +21,7 @@ deck stored as ``.yaml`` or as JSON by an earlier version is not read;
 ``datalayer decks repair`` makes it a ``.deck`` file (``repair.py``).
 
 Writes are serialised: every write takes the store's lock (``.decks.lock`` in
-its directory, an OS file lock, so two processes on one folder wait for each
+its state directory, an OS file lock, so two processes on one folder wait for each
 other too). The wait is bounded (`LOCK_TIMEOUT`), so nothing can wait forever
 on a lock: a write that cannot have it fails with `StoreBusy`. The lock is
 reentrant within a thread, so a write made while holding it (a rename's put
@@ -65,11 +65,13 @@ DECK_SUFFIX = ".deck"
 #: ``.deck`` by ``datalayer decks repair``.
 EARLIER_SUFFIXES = (".yaml", ".yml", ".json")
 
-#: The store's lock file, in its directory.
+#: The environment variable that names the store's state directory.
+STATE_DIR_VARIABLE = "DATALAYER_DECKS_STATE_DIR"
+#: The store's lock file, in its state directory.
 LOCK_NAME = ".decks.lock"
 #: How long a write waits for the lock before it gives up (seconds).
 LOCK_TIMEOUT = 10.0
-#: Where backups go, in the store's directory; never a deck address.
+#: Where backups go, in the store's state directory; never a deck address.
 BACKUP_DIR = ".backups"
 #: The least time between two backups of one deck (seconds).
 BACKUP_EVERY = 60.0
@@ -117,7 +119,10 @@ _HELD_GUARD = threading.Lock()
 
 @contextmanager
 def directory_lock(directory: Path, timeout: float = LOCK_TIMEOUT) -> Iterator[None]:
-    """The lock of a folder of decks: exclusive, reentrant in a thread, bounded wait."""
+    """The lock of a folder of decks: exclusive, reentrant in a thread, bounded wait.
+
+    ``directory`` is where the lock file is: the store's state directory.
+    """
     directory.mkdir(parents=True, exist_ok=True)
     path = (directory / LOCK_NAME).resolve()
     me = threading.get_ident()
@@ -272,14 +277,23 @@ def split_id(identifier: str) -> tuple[str, str]:
 
 
 class DeckStore:
-    """The directory of decks."""
+    """The directory of decks.
 
-    def __init__(self, directory: Path | str | None = None) -> None:
+    What the store keeps beside the decks (its lock, the backups, the rooms of
+    open decks) is in its state directory: ``state_directory``, else
+    ``$DATALAYER_DECKS_STATE_DIR``, else the directory of decks itself. A
+    state directory elsewhere leaves a folder of decks with its deck files only.
+    """
+
+    def __init__(self, directory: Path | str | None = None, state_directory: Path | str | None = None) -> None:
         # The environment is the store's business, not each caller's: the
         # extension constructs a store with no arguments when a host discovers
         # it, and it must land in the same directory `--decks-dir` chose.
         chosen = directory or os.environ.get("DATALAYER_DECKS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_DECKS_DIR
+        state = state_directory or os.environ.get(STATE_DIR_VARIABLE)
+        #: Where the lock, the backups and the rooms are kept.
+        self.state_directory = Path(state).expanduser() if state else self.directory
 
     def _path(self, identifier: str) -> Path:
         collection, slug = split_id(identifier)
@@ -316,12 +330,12 @@ class DeckStore:
     @contextmanager
     def locked(self) -> Iterator[None]:
         """The store's write lock, for several writes that are one change (a rename)."""
-        with directory_lock(self.directory):
+        with directory_lock(self.state_directory):
             yield
 
     def _backup_folder(self, identifier: str) -> Path:
         collection, slug = split_id(identifier)
-        return self.directory / BACKUP_DIR / (collection or "-") / slug
+        return self.state_directory / BACKUP_DIR / (collection or "-") / slug
 
     def backups(self, identifier: str) -> list[Path]:
         """A deck's backups, oldest first."""

@@ -39,7 +39,7 @@ from typing import Any, Callable
 
 import yaml
 
-from datalayer_decks.storage import BACKUP_DIR, DECK_SUFFIX, directory_lock, dump_deck
+from datalayer_decks.storage import BACKUP_DIR, DECK_SUFFIX, DeckStore, directory_lock, dump_deck
 from datalayer_decks.validation import DeckIssue, validate_deck
 
 
@@ -173,9 +173,9 @@ def rename_yaml_deck(path: Path) -> Path | None:
     return target
 
 
-def _backups_in(folder: Path) -> list[Path]:
-    """The store's backups still named ``.yaml``."""
-    backups = folder / BACKUP_DIR
+def _backups_in(state: Path) -> list[Path]:
+    """The store's backups still named ``.yaml``, in its state directory."""
+    backups = state / BACKUP_DIR
     if not backups.is_dir():
         return []
     return sorted(path for path in backups.rglob("*") if path.is_file() and path.suffix in YAML_SUFFIXES)
@@ -196,8 +196,11 @@ def check_yaml_deck(path: Path) -> list[str]:
 def repair(folder: Path, say: Callable[[str], None] = lambda _line: None) -> RepairReport:
     """Make every JSON and ``.yaml`` deck of ``folder`` a ``.deck`` file, then check every deck."""
     report = RepairReport()
+    # Where the folder's store keeps its lock and its backups: the folder, unless a state directory is named.
+    state = DeckStore(folder).state_directory
+    backups = _backups_in(state)
     # The store's lock, as a save takes it: a server on this folder waits.
-    with directory_lock(folder):
+    with directory_lock(state):
         for path in _decks_in(folder, (".json",)):
             try:
                 target = convert_json_deck(path)
@@ -206,8 +209,8 @@ def repair(folder: Path, say: Callable[[str], None] = lambda _line: None) -> Rep
                 return report
             report.converted.append((path, target))
             say(f"converted {path.relative_to(folder)} → {target.relative_to(folder)}")
-        for path in [*_decks_in(folder, YAML_SUFFIXES), *_backups_in(folder)]:
-            backup = path.relative_to(folder).parts[0] == BACKUP_DIR
+        for path in [*_decks_in(folder, YAML_SUFFIXES), *backups]:
+            backup = path in backups
             try:
                 target = rename_yaml_deck(path)
             except RepairStopped as stop:

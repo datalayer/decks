@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.52
+
+- A state directory: `decks server --state-dir <dir>`, or `DATALAYER_DECKS_STATE_DIR` for every command, names where the store keeps its lock (`.decks.lock`), its backups (`.backups/`) and the rooms of open decks (`.rooms/`). They stay in the folder of decks when none is named, as before. With one, a folder of decks holds its `.deck` files only. `DeckStore(directory, state_directory)` and `create_app(state_dir=...)` take it too, and `repair` reads the lock and the backups there.
+
 ## 1.0.51
 
 - `deck_show`: the deck drawn in a conversation, on a host of MCP Apps (Claude, VS Code, the Datalayer chat). The tool names the page `ui://datalayer-decks/view.html` and answers a sentence and a run of slides; the page draws them with the deck's own slide layouts, one at a time, and asks the host for the next run or a fresh one. It is one document (`datalayer_decks/view/`, built by `npm run build:view`, carried by the wheel) that holds no token, fetches nothing and runs no script but its own. A deck's own components are not drawn there and their code is not sent; Mermaid diagrams and pictures kept at an address are left out. `decks server` serves the page with the `decks` toolset. Needs loro-sync 2.5.1 or later.

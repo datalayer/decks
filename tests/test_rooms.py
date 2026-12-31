@@ -89,8 +89,8 @@ def slide_node(doc: LoroDoc, identifier: str) -> Any:
 class Running:
     """The decks server, listening on a port of its own for as long as the block lasts."""
 
-    def __init__(self, directory: Path) -> None:
-        self.app = create_app(with_ui=False, decks_dir=directory, user_name="Ada")
+    def __init__(self, directory: Path, state: Path | None = None) -> None:
+        self.app = create_app(with_ui=False, decks_dir=directory, state_dir=state, user_name="Ada")
         self.server = uvicorn.Server(uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
@@ -232,6 +232,40 @@ def test_two_people_edit_one_deck_and_the_file_follows(tmp_path: Path) -> None:
         assert decks.get("talks/hello").spec == changed
 
     run(scenario)
+
+
+def test_a_state_directory_leaves_the_folder_with_its_deck_files_only(tmp_path: Path) -> None:
+    folder, state = tmp_path / "decks", tmp_path / "state"
+    decks = DeckStore(folder, state)
+    decks.put("talks", "hello", SPEC)
+
+    async def scenario() -> None:
+        with Running(folder, state) as server:
+            ada = server.client(ADA)
+            await ada.connect(timeout=10)
+            await ada.wait_synced(timeout=10)
+            seed(ada.doc, SPEC)
+            title = ada.doc.get_tree("deck").get_meta(slide_node(ada.doc, "s1")).get("title").container
+            title.insert(5, ", world")
+            ada.commit()
+            await until(lambda: decks.get("talks/hello").spec["slides"][0]["title"] == "Hello, world", "the file followed")
+            await ada.close()
+
+    run(scenario)
+    # A write again, more than a backup's interval is not needed: the first replacement is backed up.
+    decks.put("talks", "hello", SPEC)
+    # The folder holds the deck, and nothing the store or the rooms keep.
+    assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*")) == ["talks", "talks/hello.deck"]
+    assert (state / ".rooms" / "deck" / "talks" / "hello.loro").is_file()
+    assert (state / ".decks.lock").is_file()
+    assert decks.backups("talks/hello") and all(state in backup.parents for backup in decks.backups("talks/hello"))
+
+
+def test_the_state_directory_is_named_by_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert DeckStore(tmp_path).state_directory == tmp_path
+    monkeypatch.setenv("DATALAYER_DECKS_STATE_DIR", str(tmp_path / "state"))
+    assert DeckStore(tmp_path).state_directory == tmp_path / "state"
+    assert DeckStore(tmp_path, tmp_path / "other").state_directory == tmp_path / "other"
 
 
 def test_a_room_is_a_decks_and_asks_for_the_servers_token(tmp_path: Path) -> None:
