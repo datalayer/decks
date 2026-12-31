@@ -6,6 +6,10 @@
 
 # Changelog
 
+## Next
+
+- The `decks` MCP toolset ships with this package (`datalayer_decks.toolset`, entry point `datalayer-decks` in `reactor.mcp.extensions`; it was loro-sync's): the `deck_` tools join a deck's room as a peer, and an edit is one small change in the room. `decks server` serves it on its own rooms at `/mcp?decks`, with `deck_list`, for an agent outside the page; the Datalayer MCP server serves the same tools for a deck of a space. Needs loro-sync 2.5.0 or later.
+
 ## 1.0.49
 
 - React 18 and 19: the `react` and `react-dom` peers accept `^18` again beside `^19`, as JupyterLab 4 runs React 18.
