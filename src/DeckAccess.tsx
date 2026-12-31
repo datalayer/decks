@@ -33,10 +33,9 @@ import { Button, Heading, Text, TextInput } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { KeyIcon, LockIcon, SignInIcon } from '@primer/octicons-react';
 import { useDecksHost } from './host';
+import { DECK_PASSWORD_PARAM } from './registry/catalog';
 import type { DeckAccessSpec } from './types';
 
-/** The query parameter that carries a password, so a link can arrive ready. */
-export const DECK_PASSWORD_PARAM = 'deckPassword';
 
 /** How long a remembered password lasts. Long enough to outlive the meeting. */
 const REMEMBER_DAYS = 180;

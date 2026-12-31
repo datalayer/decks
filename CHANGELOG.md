@@ -6,6 +6,16 @@
 
 # Changelog
 
+## 1.0.50
+
+- The `decks` MCP toolset ships with this package (`datalayer_decks.toolset`, entry point `datalayer-decks` in `reactor.mcp.extensions`; it was loro-sync's): the `deck_` tools join a deck's room as a peer, and an edit is one small change in the room. `decks server` serves it on its own rooms at `/mcp?decks`, with `deck_list`, for an agent outside the page; the Datalayer MCP server serves the same tools for a deck of a space. Needs loro-sync 2.5.0 or later.
+- Print and PDF: a slide is one page. A tall diagram in a column no longer grows the column past the slide and onto a second page: the column is stretched as one that holds a picture, the drawing scales into what the heading leaves, and a printed slide is never more than one page.
+- Print: a reader the deck's gate already let through takes the deck's password to the print tab.
+
+## 1.0.49
+
+- React 18 and 19: the `react` and `react-dom` peers accept `^18` again beside `^19`, as JupyterLab 4 runs React 18.
+
 ## 1.0.47
 
 - Decks sync on loro-sync rooms: one `collaboration` prop (a room, room options or none), with the collaborators of the room; `useDeckRoom`, `useHeldDeckRoom`, `deckRoomOf` and `deckRoomStanding` from `@datalayer/decks/plugin`.

@@ -221,7 +221,13 @@ def server(
         with _serving_sandbox(host) as sandbox:
             # The agent's MCP server works in the sandbox's folder: loopback only, as it.
             application = create_app(
-                with_ui=ui, decks_dir=selected_dir, sandbox=sandbox, files_root=sandbox.root, user_name=name
+                with_ui=ui,
+                decks_dir=selected_dir,
+                sandbox=sandbox,
+                files_root=sandbox.root,
+                user_name=name,
+                # Where the `decks` toolset joins this server's rooms: on this machine.
+                origin=f"http://{host}:{port}",
             )
             typer.secho(local_mcp_line(application.state.mcp_host, f"http://{host}:{port}"), fg=typer.colors.GREEN, err=True)
             unrepaired = DeckStore(selected_dir).earlier_decks()

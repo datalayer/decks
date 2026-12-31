@@ -19,7 +19,8 @@ dependencies = [
   "reactor_mcp_server>=1.5.10",
   "fastapi>=0.115.0",
   # An open deck is edited with others in a room: the room server, and Loro (datalayer_decks.rooms).
-  "loro-sync>=1.1.2",
+  # Its `mcp` extra: the frame the `decks` toolset is written in (datalayer_decks.toolset).
+  "loro-sync[mcp]>=2.5.0",
   "pydantic>=2.8.0",
   "PyYAML>=6.0",
   "typer>=0.12",
@@ -27,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "httpx>=0.27", "python-pptx>=1.0.2"]
+test = ["pytest>=8", "pytest-asyncio>=0.21.0", "httpx>=0.27", "python-pptx>=1.0.2"]
 # `datalayer decks pdf` and `collage`: the print view captured by headless Chromium
 # (then `playwright install chromium`); the collage is composed with Pillow.
 pdf = ["playwright>=1.40", "pillow>=10"]
@@ -50,6 +51,12 @@ decks = "datalayer_decks.cli:plugin"
 # host's shell. The same code `datalayer-decks` serves on its own.
 [project.entry-points."datalayer.reactor.extensions"]
 decks = "datalayer_decks.extension:extension"
+
+# The `decks` toolset, for any reactor_mcp_server host (this package's own
+# server, the Datalayer MCP server): an agent edits a deck in its room, with
+# the people who have it open (datalayer_decks.toolset).
+[project.entry-points."reactor.mcp.extensions"]
+datalayer-decks = "datalayer_decks.toolset:extension"
 
 # The version lives in datalayer_decks/__version__.py; dev/bump_version.py moves
 # it and every package.json copy together (`make bump-patch`).
@@ -106,4 +113,5 @@ artifacts = [
 ]
 
 [tool.pytest.ini_options]
+asyncio_mode = "auto"
 testpaths = ["tests"]

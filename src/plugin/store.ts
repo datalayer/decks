@@ -1312,7 +1312,7 @@ export const printOpenDeck = (): { path: string; opened: boolean } | undefined =
   if (!entry || typeof window === 'undefined') {
     return undefined;
   }
-  const path = deckPrintPath(entry);
+  const path = deckPrintPath(entry, undefined, state.unlocked ? entry.spec.deck.access?.password : undefined);
   // The deck as it is here, for a tab that would not find it in its catalog.
   // An entry that keeps its components aside (`loadComponents`) is one a
   // host registers in its code: the print tab has it in its own catalog,

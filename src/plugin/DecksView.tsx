@@ -305,7 +305,7 @@ export const DecksView = (): JSX.Element => {
         // And its one way to be read: the slide panel, changing nothing, for who may copy it.
         inspect={example && editable}
         status={saved ? <DeckSave saving={saving} error={error} /> : undefined}
-        printPath={deckPrintPath(open)}
+        printPath={deckPrintPath(open, undefined, unlocked ? open.spec.deck.access?.password : undefined)}
         slide={slide}
         onSlideChange={goToSlide}
         // The deck in a room: who else is on it, and where.

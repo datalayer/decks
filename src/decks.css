@@ -2026,6 +2026,28 @@ html.reveal-print .dla-deck {
   margin: 0 auto;
 }
 
+/*
+ * A column that holds a diagram is told its own height, as one that holds a
+ * picture is: left the height of its content, a tall diagram grows the column
+ * past the slide and out through the footer, and a printed slide taller than
+ * its page. Stretched, the diagram's box takes what the heading leaves and the
+ * drawing scales into it by its own proportions.
+ */
+.dla-deck .dla-columns > .dla-column:has(.dla-mermaid) {
+  align-self: stretch;
+  min-height: 0;
+}
+
+.dla-deck .dla-column .dla-mermaid-svg {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.dla-deck .dla-column .dla-mermaid-svg svg {
+  height: 100%;
+  max-height: 100%;
+}
+
 .dla-deck .dla-mermaid figcaption {
   color: var(--dla-deck-muted);
   font-size: 17px;

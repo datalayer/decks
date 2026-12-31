@@ -124,7 +124,11 @@ def test_server_loads_a_yaml_file_and_opens_its_deep_link(
     assert "code sandbox: a Jupyter kernel in" in result.output
     # And an MCP server, with the file tools of the same folder.
     assert captured["mcp"]["url"] == "/mcp" and "write_file" in captured["mcp"]["tools"]
-    assert captured["files"] == [f"List, read and write the files under {tmp_path.resolve()}."]
+    assert captured["files"] == [
+        f"List, read and write the files under {tmp_path.resolve()}.",
+        # The decks toolset, on this server's rooms, for whoever asks for it.
+        "Read and edit a collaborative slide deck with the people who have it open.",
+    ]
     assert "The agent's MCP server: http://127.0.0.1:" in result.output
     # Off a terminal: one plain waiting line, then the sandbox's own line.
     waiting = result.output.index(f"Starting Jupyter in {tmp_path.resolve()}\u2026")

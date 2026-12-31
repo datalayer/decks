@@ -128,6 +128,9 @@ const PRINT_CONFIG: RevealConfig = {
   margin: 0,
   // Every fragment shown on one page: a printed slide has no "next".
   pdfSeparateFragments: false,
+  // A slide is one page, as it is one screen: what does not fit is cut at the
+  // page's edge, never carried onto a second page.
+  pdfMaxPagesPerSlide: 1,
 };
 
 const DEFAULT_CONFIG: RevealConfig = {

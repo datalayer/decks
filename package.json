@@ -1,6 +1,6 @@
 {
   "name": "@datalayer/decks",
-  "version": "1.0.47",
+  "version": "1.0.50",
   "repository": {
     "type": "git",
     "url": "https://github.com/datalayer/decks.git"
@@ -78,11 +78,11 @@
     "watch:lib": "tsc -w -p tsconfig.json"
   },
   "dependencies": {
-    "@datalayer/loro-sync": "^2.0.0",
+    "@datalayer/loro-sync": "^2.2.2",
     "@revealjs/react": "^0.2.1",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.1",
-    "loro-crdt": "^1.16.4",
+    "loro-crdt": "^1.21.3",
     "mediabunny": "^1.65.0",
     "mermaid": "^10.9.8",
     "reveal.js": "^6.0.1",

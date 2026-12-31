@@ -1302,6 +1302,24 @@ as the sandbox, the MCP server answers this machine's own page only: a
 request from another site, or to a name that is not a loopback one, is
 refused.
 
+The same MCP server has the **`decks` toolset**, for an agent outside the
+page (one in a terminal or an editor, connected to
+`http://127.0.0.1:<port>/mcp?decks`): `deck_list`, `deck_read`,
+`deck_read_slide`, `deck_insert_slide`, `deck_duplicate_slide`,
+`deck_move_slide`, `deck_delete_slide`, `deck_set_slide_field`,
+`deck_delete_slide_field`, `deck_edit_slide_text`, `deck_set_meta_field`,
+`deck_read_component`, `deck_set_component`, `deck_delete_component` and
+`deck_get_presence`. A tool joins the deck's room as a peer and stays in it:
+you see the agent on the slide it edits, each edit is one small change in
+the room (a field, a slide moved, a few characters), never the deck written
+again, and the server writes the `.deck` file from the room as it does for
+your own edits. A deck nobody has open is read from its file by the first
+call. These are the tools the Datalayer MCP server serves for a deck kept in
+a space (`https://mcp.datalayer.run/mcp?decks`): the toolset ships with this
+package (`datalayer_decks.toolset`, the `datalayer-decks` entry point of
+`reactor.mcp.extensions`) and any reactor MCP server that has the package
+installed can serve it.
+
 The chat's footer has a **model menu**: the models Datalayer AI inference
 routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
 model picked answers the next message, on your account's credits.
