@@ -19,7 +19,7 @@ deck file.
 
 **The deck file and the room.** A deck is its ``.deck`` file: what ``decks
 ls``, the API, the MCP tools, the exports and a text editor read. A room adds
-two files beside it, under ``.rooms/deck/`` in the decks directory:
+two files beside it, under ``.rooms/deck/`` in the store's state directory (the decks directory unless one is named):
 ``<slug>.loro``, the room's Loro snapshot (the history that lets a person
 who was offline merge), and ``<slug>.json``, what the deck file was when the
 room last wrote it.
@@ -167,7 +167,7 @@ class DeckRoomStore(LocalDirectoryStore):
     """
 
     def __init__(self, decks: DeckStore) -> None:
-        super().__init__(decks.directory / ROOMS_DIR)
+        super().__init__(decks.state_directory / ROOMS_DIR)
         self.decks = decks
         #: Told the id of a deck found deleted while its room was being saved.
         self.on_gone: Callable[[str], None] | None = None

@@ -112,6 +112,13 @@ half a deck and a crash leaves the old one whole.
 - **A deck open in the interface** is edited in a room, and written to its
   file by the server (*Editing a deck together*, below): its `.deck` file
   stays the deck, and `.rooms/` beside it holds the room's history.
+- **Only deck files in the folder.** The lock, the backups and the rooms are
+  the store's state. They are kept in the folder of decks unless a state
+  directory is named: `decks server --state-dir <dir>`, or
+  `DATALAYER_DECKS_STATE_DIR` for every command. With one, the folder holds
+  its `.deck` files and nothing else, which suits a folder under version
+  control. Name the same state directory to every command on a folder: the
+  lock is there.
 
 ### `datalayer decks repair`
 

@@ -43,7 +43,15 @@ import yaml
 from reactor import PluginManifest
 
 from .__version__ import __version__
-from .storage import DECK_SUFFIX, EARLIER_SUFFIXES, DeckNotFound, DeckStore, InvalidDeckId, split_id
+from .storage import (
+    DECK_SUFFIX,
+    EARLIER_SUFFIXES,
+    STATE_DIR_VARIABLE,
+    DeckNotFound,
+    DeckStore,
+    InvalidDeckId,
+    split_id,
+)
 
 if TYPE_CHECKING:
     from rich.console import Console
@@ -159,6 +167,11 @@ def server(
     decks_dir: Optional[Path] = typer.Option(
         None, "--decks-dir", help="Where decks are stored (else $DATALAYER_DECKS_DIR, else ~/.datalayer/decks)."
     ),
+    state_dir: Optional[Path] = typer.Option(
+        None,
+        "--state-dir",
+        help="Where the lock, the backups and the rooms are kept (else $DATALAYER_DECKS_STATE_DIR, else with the decks).",
+    ),
     ui: bool = typer.Option(True, "--ui/--no-ui", help="Serve the built interface at /."),
     open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the interface in a browser."),
     reload: bool = typer.Option(False, "--reload", help="Reload on code changes (development)."),
@@ -210,6 +223,10 @@ def server(
         selected_dir = Path(temporary.name)
 
     old_directory = os.environ.get("DATALAYER_DECKS_DIR")
+    # Every store of this command keeps its state in the one place: the environment names it.
+    old_state = os.environ.get(STATE_DIR_VARIABLE)
+    if state_dir is not None:
+        os.environ[STATE_DIR_VARIABLE] = str(state_dir)
     try:
         if specification is not None:
             assert selected_dir is not None
@@ -252,6 +269,10 @@ def server(
             os.environ.pop("DATALAYER_DECKS_DIR", None)
         else:
             os.environ["DATALAYER_DECKS_DIR"] = old_directory
+        if old_state is None:
+            os.environ.pop(STATE_DIR_VARIABLE, None)
+        else:
+            os.environ[STATE_DIR_VARIABLE] = old_state
         if temporary is not None:
             temporary.cleanup()
 
