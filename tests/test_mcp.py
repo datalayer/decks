@@ -2,18 +2,23 @@
 #
 # Datalayer License
 
-"""The agent's MCP server ``server`` puts on the host: the file tools of its folder, at ``/mcp``."""
+"""The agent's MCP server ``server`` puts on the host, at ``/mcp``: the file tools of its folder, and
+the ``decks`` toolset on the server's own rooms."""
 
 from __future__ import annotations
 
 import asyncio
+import socket
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver.exceptions import ToolError
+from reactor_mcp_server import parse_selection
 
 from datalayer_decks.host import create_app
+from datalayer_decks.storage import DeckStore, load_deck
 
 
 def _app(root: Path, tmp_path: Path):
@@ -83,3 +88,80 @@ def test_the_endpoint_answers_this_machines_own_page_only(root: Path, tmp_path: 
         assert foreign.status_code == 403
     with TestClient(_app(root, tmp_path), base_url="http://rebound.example:8797") as client:
         assert client.get("/mcp/toolsets").status_code == 403
+
+
+# -- the `decks` toolset, on this server's rooms
+
+DECK = {
+    "deck": {"title": "Review"},
+    "slides": [
+        {"type": "title", "title": "Review", "subtitle": "Q3"},
+        {"type": "bullets", "title": "Points", "items": ["One", "Two"]},
+    ],
+}
+
+
+def test_the_toolset_is_served_to_whoever_asks_for_it(root: Path, tmp_path: Path) -> None:
+    app = create_app(with_ui=False, decks_dir=tmp_path / "store", files_root=root, origin="http://127.0.0.1:8797")
+    host = app.state.mcp_host
+    # The page's agent has the decks_ commands: by default it sees the file tools only.
+    assert set(host.build().tool_names) == {"list_files", "read_file", "write_file"}
+    assert app.state.decks_config["mcp_server"]["toolsets"] == ["files"]
+    asked = host.build(parse_selection("decks"))
+    assert asked.toolsets == {"files", "decks"}
+    assert {"deck_list", "deck_read", "deck_set_slide_field", "deck_get_presence"} <= set(asked.tool_names)
+    # Without the server's address there are no rooms to join: file tools only.
+    assert [toolset.name for toolset in _app(root, tmp_path).state.mcp_host.declared_toolsets()] == ["files"]
+
+
+async def test_a_deck_file_is_edited_in_its_room_by_the_tools(root: Path, tmp_path: Path) -> None:
+    """The tools the Datalayer MCP server serves for a deck of a space, on a
+    `.deck` file: the first call seeds the room from the file, an edit is one
+    operation in the room, and the server writes the file from the room."""
+    store = DeckStore(tmp_path / "store")
+    store.put("local", "review", DECK)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    app = create_app(
+        with_ui=False, decks_dir=tmp_path / "store", files_root=root, origin=f"http://127.0.0.1:{port}"
+    )
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    serving = asyncio.create_task(server.serve())
+    try:
+        while not server.started:
+            await asyncio.sleep(0.01)
+        mcp = app.state.mcp_host.build(parse_selection("decks")).server
+
+        async def call(tool: str, **arguments):
+            return (await mcp.call_tool(tool, arguments)).structured_content
+
+        assert await call("deck_list") == {
+            "total": 1,
+            "offset": 0,
+            "decks": [{"id": "local/review", "name": "Review", "space": "local", "slides": 2}],
+        }
+        read = await call("deck_read", room_id="local/review")
+        assert read["deck"] == {"title": "Review"} and [slide["type"] for slide in read["slides"]] == ["title", "bullets"]
+        points = read["slides"][1]["id"]
+        await call("deck_set_slide_field", room_id="local/review", slide=points, path="items.2", value="Three")
+        await call("deck_insert_slide", room_id="local/review", slide={"type": "statement", "statement": "Done"})
+        # One room, one socket, kept between the calls.
+        rooms = app.state.deck_rooms
+        assert len(rooms.server.get_room("deck", "local/review").connections) == 1
+        with pytest.raises(ToolError, match="No deck local/nothing"):
+            await mcp.call_tool("deck_read", {"room_id": "local/nothing"})
+
+        # The server writes the deck file from the room, a moment after the edit.
+        def written() -> dict:
+            return load_deck((tmp_path / "store" / "local" / "review.deck").read_bytes())
+
+        deadline = asyncio.get_running_loop().time() + 10
+        while len(written()["slides"]) != 3:
+            assert asyncio.get_running_loop().time() < deadline
+            await asyncio.sleep(0.05)
+        slides = written()["slides"]
+        assert slides[1]["items"] == ["One", "Two", "Three"] and slides[2]["statement"] == "Done"
+    finally:
+        server.should_exit = True
+        await serving
