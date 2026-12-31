@@ -65,7 +65,7 @@ def create_app(
     made unrelated CMS and execution plugins start merely because they shared
     the Python environment.
 
-    ``state_dir`` is where the store keeps its lock, its backups and the rooms
+    ``state_dir`` is where the store keeps its backups and the rooms
     of open decks (``$DATALAYER_DECKS_STATE_DIR`` when unset, else the decks
     directory): elsewhere, the folder of decks holds deck files only.
 

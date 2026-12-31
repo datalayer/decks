@@ -20,9 +20,13 @@ talk.deck``) and the interface exports. Only ``.deck`` files are decks here: a
 deck stored as ``.yaml`` or as JSON by an earlier version is not read;
 ``datalayer decks repair`` makes it a ``.deck`` file (``repair.py``).
 
-Writes are serialised: every write takes the store's lock (``.decks.lock`` in
-its state directory, an OS file lock, so two processes on one folder wait for each
-other too). The wait is bounded (`LOCK_TIMEOUT`), so nothing can wait forever
+Writes are serialised: every write takes the lock of the folder, an OS file
+lock, so two processes on one folder wait for each other too. The lock file
+is not in the folder: it is in a place of the person's own
+(``~/.datalayer/locks/decks``, or under ``$DATALAYER_LOCKS_DIR``), named
+from the folder's real path, so every process on a folder meets the one
+lock whatever state directory it was given, and nothing is written in the
+folder for it. The wait is bounded (`LOCK_TIMEOUT`), so nothing can wait forever
 on a lock: a write that cannot have it fails with `StoreBusy`. The lock is
 reentrant within a thread, so a write made while holding it (a rename's put
 then delete, a repair) does not lock itself out. Reads take no lock: a deck is
@@ -38,12 +42,14 @@ backups can be taken for a deck.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from functools import lru_cache
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,8 +73,10 @@ EARLIER_SUFFIXES = (".yaml", ".yml", ".json")
 
 #: The environment variable that names the store's state directory.
 STATE_DIR_VARIABLE = "DATALAYER_DECKS_STATE_DIR"
-#: The store's lock file, in its state directory.
-LOCK_NAME = ".decks.lock"
+#: The variable that names where the locks of every folder are, else `DEFAULT_LOCKS_DIR`.
+LOCKS_DIR_VARIABLE = "DATALAYER_LOCKS_DIR"
+#: Where the locks are: a place of the person's own, never a folder of decks.
+DEFAULT_LOCKS_DIR = "~/.datalayer/locks"
 #: How long a write waits for the lock before it gives up (seconds).
 LOCK_TIMEOUT = 10.0
 #: Where backups go, in the store's state directory; never a deck address.
@@ -117,14 +125,29 @@ _HELD: dict[Path, tuple[int, int, Any]] = {}
 _HELD_GUARD = threading.Lock()
 
 
+@lru_cache(maxsize=256)
+def _lock_file(directory: str, root: str) -> Path:
+    name = hashlib.sha256(str(Path(directory).resolve()).encode("utf-8")).hexdigest()[:32]
+    return Path(root).expanduser() / "decks" / f"{name}.lock"
+
+
+def lock_path(directory: Path) -> Path:
+    """The lock file of a folder of decks: one for the folder's real path, outside the folder.
+
+    Every process on the folder finds the same file, whatever state directory
+    it keeps its backups and rooms in.
+    """
+    return _lock_file(str(directory), os.environ.get(LOCKS_DIR_VARIABLE) or DEFAULT_LOCKS_DIR)
+
+
 @contextmanager
 def directory_lock(directory: Path, timeout: float = LOCK_TIMEOUT) -> Iterator[None]:
     """The lock of a folder of decks: exclusive, reentrant in a thread, bounded wait.
 
-    ``directory`` is where the lock file is: the store's state directory.
+    ``directory`` is the folder of decks; its lock file is `lock_path` of it.
     """
-    directory.mkdir(parents=True, exist_ok=True)
-    path = (directory / LOCK_NAME).resolve()
+    path = lock_path(directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
     me = threading.get_ident()
     with _HELD_GUARD:
         held = _HELD.get(path)
@@ -279,8 +302,8 @@ def split_id(identifier: str) -> tuple[str, str]:
 class DeckStore:
     """The directory of decks.
 
-    What the store keeps beside the decks (its lock, the backups, the rooms of
-    open decks) is in its state directory: ``state_directory``, else
+    What the store keeps beside the decks (the backups, the rooms of open
+    decks) is in its state directory: ``state_directory``, else
     ``$DATALAYER_DECKS_STATE_DIR``, else the directory of decks itself. A
     state directory elsewhere leaves a folder of decks with its deck files only.
     """
@@ -292,7 +315,7 @@ class DeckStore:
         chosen = directory or os.environ.get("DATALAYER_DECKS_DIR")
         self.directory = Path(chosen).expanduser() if chosen else DEFAULT_DECKS_DIR
         state = state_directory or os.environ.get(STATE_DIR_VARIABLE)
-        #: Where the lock, the backups and the rooms are kept.
+        #: Where the backups and the rooms are kept.
         self.state_directory = Path(state).expanduser() if state else self.directory
 
     def _path(self, identifier: str) -> Path:
@@ -330,7 +353,7 @@ class DeckStore:
     @contextmanager
     def locked(self) -> Iterator[None]:
         """The store's write lock, for several writes that are one change (a rename)."""
-        with directory_lock(self.state_directory):
+        with directory_lock(self.directory):
             yield
 
     def _backup_folder(self, identifier: str) -> Path:

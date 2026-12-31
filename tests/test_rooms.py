@@ -32,7 +32,7 @@ from datalayer_decks.rooms import (
     deck_of,
     local_identity,
 )
-from datalayer_decks.storage import DeckStore
+from datalayer_decks.storage import DeckStore, lock_path
 
 SPEC = {
     "deck": {"title": "Hello", "template": "datalayer"},
@@ -257,7 +257,11 @@ def test_a_state_directory_leaves_the_folder_with_its_deck_files_only(tmp_path: 
     # The folder holds the deck, and nothing the store or the rooms keep.
     assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*")) == ["talks", "talks/hello.deck"]
     assert (state / ".rooms" / "deck" / "talks" / "hello.loro").is_file()
-    assert (state / ".decks.lock").is_file()
+    # The lock is in neither: one place of the person's own, for every process on the folder.
+    assert lock_path(folder).is_file() and folder not in lock_path(folder).parents
+    assert not (state / ".decks.lock").exists()
+    assert lock_path(folder) == lock_path(tmp_path / "state" / ".." / "decks")
+    assert DeckStore(folder).state_directory == folder and lock_path(folder) != lock_path(state)
     assert decks.backups("talks/hello") and all(state in backup.parents for backup in decks.backups("talks/hello"))
 
 

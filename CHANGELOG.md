@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.53
+
+- The lock of a folder of decks is no longer a file of the folder (`.decks.lock`): it is `~/.datalayer/locks/decks/<a name made from the folder's real path>.lock` (or under `DATALAYER_LOCKS_DIR`). Every process on a folder meets the same lock, whatever state directory it was given: 1.0.52 kept the lock in the state directory, so a server given one and a command given none wrote the same folder with no lock between them. The state directory keeps the backups and the rooms. A `.decks.lock` left in a folder by an earlier version is not used and can be deleted.
+
 ## 1.0.52
 
 - A state directory: `decks server --state-dir <dir>`, or `DATALAYER_DECKS_STATE_DIR` for every command, names where the store keeps its lock (`.decks.lock`), its backups (`.backups/`) and the rooms of open decks (`.rooms/`). They stay in the folder of decks when none is named, as before. With one, a folder of decks holds its `.deck` files only. `DeckStore(directory, state_directory)` and `create_app(state_dir=...)` take it too, and `repair` reads the lock and the backups there.
