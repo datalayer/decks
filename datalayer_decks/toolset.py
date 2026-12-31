@@ -10,6 +10,7 @@ from typing import Annotated, Any, Dict, Optional, Sequence, Union
 
 from loro_sync.kinds.deck import DeckModel, parse_path
 from loro_sync.mcp import KindExtension, RoomSession, discover_rooms, page
+from mcp.types import CallToolResult
 from loro_sync.protocol import KIND_DECK
 from pydantic import Field
 from reactor_mcp_server import ToolSpec
@@ -25,6 +26,10 @@ Path = Annotated[
     str,
     Field(description="Where in the slide, as a dotted path of keys and indexes: `title`, `items.2`, `left.blocks.0.content`."),
 ]
+
+# How many slides the page of a deck holds at once: the default, and the most.
+SHOWN_SLIDES = 20
+SHOWN_SLIDES_MAX = 50
 
 
 def _model(session: RoomSession) -> Any:
@@ -48,12 +53,16 @@ class DecksExtension(KindExtension):
     model = DeckModel
     where = "the slide they are on"
     seeds = True
+    # What draws a deck in a conversation (`deck_show`): datalayer_decks/view/, built by `npm run build:view`.
+    view = "datalayer_decks"
     description = "Read and edit a collaborative slide deck with the people who have it open."
     instructions = (
         "A deck is a list of slides, each with an id that stays its own while slides move, and each an "
         "object whose `type` says its layout. Read the deck with deck_read and a slide with deck_read_slide "
         "before editing: copy the shape of the slides that exist. Change one field with deck_set_slide_field "
-        "rather than replacing a slide. Every edit is seen at once by everybody who has the deck open."
+        "rather than replacing a slide. Every edit is seen at once by everybody who has the deck open. "
+        "deck_show draws the deck in the conversation, for the person: call it when they ask to see the deck "
+        "or a slide, not to read it yourself."
     )
 
     def tools(self) -> Sequence[ToolSpec]:
@@ -81,6 +90,57 @@ class DecksExtension(KindExtension):
                 if positions.stop < len(slides):
                     out["next_offset"] = positions.stop
                 return out
+
+        async def show(
+            room_id: RoomId,
+            slide: Annotated[
+                Optional[Union[int, str]],
+                Field(description="The slide to open on: its id (a string), or its position from 0 (a number). The first of the run when left out."),
+            ] = None,
+            offset: Annotated[int, Field(description="The first slide of the run the page holds, from 0.", ge=0)] = 0,
+            limit: Annotated[int, Field(description="How many slides the page holds.", ge=1, le=SHOWN_SLIDES_MAX)] = SHOWN_SLIDES,
+        ) -> CallToolResult:
+            """Show a deck to the person, drawn in the conversation: its slides, one at a time.
+
+            For the person, where the conversation draws pages (MCP Apps).
+            To read the deck yourself, use deck_read and deck_read_slide. The
+            page holds a run of slides and asks for the next run by itself. A
+            deck's own components and its diagrams are not drawn there.
+
+            Returns a sentence saying what is shown; the page is handed the
+            `deck`, the `slides` of the run, its `offset`, `total_slides`, the
+            `slide` it opens on and the names of the deck's `components`.
+            """
+            async with self.read(room_id) as session:
+                model = _model(session)
+                slides = model.slides()
+                at = offset
+                if slide is not None:
+                    at = model.index_of(model.get_slide(slide)["id"])
+                    # The run that holds the slide asked for.
+                    offset = at - at % limit
+                positions = page(len(slides), offset, limit)
+                at = min(max(at, positions.start), max(positions.stop - 1, positions.start))
+                meta = model.meta
+                title = meta.get("title") or "Untitled"
+                said = (
+                    f"The deck {title!r} is shown to the person, on slide {at + 1} of {len(slides)}."
+                    if slides
+                    else f"The deck {title!r} is shown to the person: it has no slide yet."
+                )
+                return self.shown(
+                    said,
+                    {
+                        "deck": meta,
+                        "slides": [slides[position] for position in positions],
+                        "offset": positions.start,
+                        "total_slides": len(slides),
+                        "slide": at,
+                        # Their names only: the code of a deck's components is not sent to the page.
+                        "components": [each["name"] for each in model.components()],
+                    },
+                    {"room_id": room_id, "offset": positions.start, "limit": limit},
+                )
 
         async def read_slide(room_id: RoomId, slide: SlideRef) -> Dict[str, Any]:
             """Read one slide in full. Returns its `index` and the `slide` object."""
@@ -247,16 +307,17 @@ class DecksExtension(KindExtension):
         return [
             self.spec("read", read, "Read Deck", read_only=True),
             self.spec("read_slide", read_slide, "Read Slide", read_only=True),
+            self.show_spec(show, "Show Deck"),
             self.spec("insert_slide", insert_slide, "Insert Slide"),
             self.spec("duplicate_slide", duplicate_slide, "Duplicate Slide"),
             self.spec("delete_slide", delete_slide, "Delete Slide", destructive=True),
             self.spec("move_slide", move_slide, "Move Slide", idempotent=True),
-            self.spec("set_slide_field", set_slide_field, "Set Slide Field", destructive=True, idempotent=True),
+            self.spec("set_slide_field", set_slide_field, "Set Slide Field", idempotent=True),
             self.spec("delete_slide_field", delete_slide_field, "Delete Slide Field", destructive=True),
-            self.spec("edit_slide_text", edit_slide_text, "Edit Slide Text", destructive=True),
-            self.spec("set_meta_field", set_meta_field, "Set Deck Meta Field", destructive=True, idempotent=True),
+            self.spec("edit_slide_text", edit_slide_text, "Edit Slide Text"),
+            self.spec("set_meta_field", set_meta_field, "Set Deck Meta Field", idempotent=True),
             self.spec("read_component", read_component, "Read Deck Component", read_only=True),
-            self.spec("set_component", set_component, "Set Deck Component", destructive=True, idempotent=True),
+            self.spec("set_component", set_component, "Set Deck Component", idempotent=True),
             self.spec("delete_component", delete_component, "Delete Deck Component", destructive=True),
             *self.shared(),
         ]

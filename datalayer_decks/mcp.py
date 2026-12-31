@@ -14,7 +14,8 @@ origin:
   as its own;
 - the ``decks`` toolset (:mod:`datalayer_decks.toolset`), on this server's
   own rooms (:func:`local_rooms`): the ``deck_`` tools the Datalayer MCP
-  server serves for a deck of a space, here for a ``.deck`` file. Asked for
+  server serves for a deck of a space, here for a ``.deck`` file, with the
+  page ``deck_show`` draws in a conversation (MCP Apps). Asked for
   by name (``/mcp?decks``): the page's agent has the ``decks_`` commands,
   an agent outside the page (a terminal, an editor) asks for the toolset.
 """
@@ -35,6 +36,8 @@ from reactor_mcp_server import (
     files_tool_note,
     include_local_mcp_server,
 )
+
+from reactor_mcp_server.extensions import apps
 
 from .__version__ import __version__
 from .rooms import DECK_KIND, SYNC_PREFIX, DeckRooms
@@ -121,8 +124,9 @@ def include_mcp_server(app: Any, root: Path, rooms: DeckRooms | None = None, ori
     With the server's ``rooms`` and its ``origin`` (``http://127.0.0.1:8797``),
     the ``decks`` toolset is served too, for whoever asks for it.
     """
-    extensions: list[McpExtension] = [FilesExtension(root), DecksFilesNote()]
+    extensions: list[Any] = [FilesExtension(root), DecksFilesNote()]
     if rooms is not None and origin:
-        extensions.append(DecksExtension(local_rooms(rooms, origin)))
+        # The toolset, and the foundation's extension that serves its page (`deck_show`, MCP Apps).
+        extensions.extend([DecksExtension(local_rooms(rooms, origin)), apps.extension()])
     host = include_local_mcp_server(app, extensions, name=MCP_SERVER_NAME)
     return describe_local_mcp_server(host)

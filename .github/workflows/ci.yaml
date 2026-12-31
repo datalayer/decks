@@ -86,7 +86,7 @@ jobs:
           npm run build
           npm test
 
-      - name: Build the interface and the container (share/)
+      - name: Build the interface, the container (share/) and the conversation view
         working-directory: decks
         run: |
           (cd app && npm install --no-audit --no-fund)
@@ -94,6 +94,10 @@ jobs:
           npm run extension:build
           test -f share/datalayer/reactor/apps/decks/index.html
           test -f share/datalayer/reactor/extensions/decks/remoteEntry.js
+          # What draws a deck in a conversation (`deck_show`): one script and one stylesheet in the Python package.
+          npm run build:view
+          test -f datalayer_decks/view/view.js
+          test -f datalayer_decks/view/view.css
 
   python:
     name: Python ${{ matrix.python-version }}
