@@ -98,8 +98,10 @@ save is written beside the deck and renamed over it, so a reader never sees
 half a deck and a crash leaves the old one whole.
 
 - **One write at a time.** Every save, rename and delete takes the folder's
-  lock (`.decks.lock`, an OS file lock, so two processes on one folder wait
-  for each other). A write waits at most 10 seconds for it, and so can never
+  lock, an OS file lock, so two processes on one folder wait for each other
+  (a server, a command, an agent). The lock file is not in the folder: it is
+  in `~/.datalayer/locks/decks` (or under `DATALAYER_LOCKS_DIR`), named from
+  the folder's real path, so every process meets the same one. A write waits at most 10 seconds for it, and so can never
   hang: past that the save fails, and the interface says so (the server
   answers 503 with *try again*).
 - **Backups.** Before a deck is replaced, the version being replaced is
@@ -112,13 +114,13 @@ half a deck and a crash leaves the old one whole.
 - **A deck open in the interface** is edited in a room, and written to its
   file by the server (*Editing a deck together*, below): its `.deck` file
   stays the deck, and `.rooms/` beside it holds the room's history.
-- **Only deck files in the folder.** The lock, the backups and the rooms are
-  the store's state. They are kept in the folder of decks unless a state
+- **Only deck files in the folder.** The backups and the rooms are the
+  store's state. They are kept in the folder of decks unless a state
   directory is named: `decks server --state-dir <dir>`, or
   `DATALAYER_DECKS_STATE_DIR` for every command. With one, the folder holds
   its `.deck` files and nothing else, which suits a folder under version
-  control. Name the same state directory to every command on a folder: the
-  lock is there.
+  control. The lock does not depend on it: two processes given different
+  state directories still wait for each other.
 
 ### `datalayer decks repair`
 

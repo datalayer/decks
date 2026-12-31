@@ -25,3 +25,9 @@ STAND_IN = "window.datalayerView = { render(root, data) { root.textContent = dat
 def deck_view(monkeypatch):
     if not VIEW_BUILT and not VIEW_REQUIRED:
         monkeypatch.setattr(DecksExtension, "view_source", lambda self: (STAND_IN, ""))
+
+
+@pytest.fixture(autouse=True)
+def locks_of_the_test(tmp_path_factory, monkeypatch):
+    """The locks of the folders a test writes are kept with the test, not in the person's home."""
+    monkeypatch.setenv("DATALAYER_LOCKS_DIR", str(tmp_path_factory.mktemp("locks")))

@@ -131,3 +131,34 @@ def test_backups_are_neither_decks_nor_repaired(tmp_path: Path, monkeypatch) -> 
     assert report.checked == [tmp_path / "talks" / "q3.deck"]
     assert report.backups_renamed == 1 and (tmp_path / ".backups" / "talks" / "q3" / "broken.deck").is_file()
     assert (tmp_path / ".backups" / "talks" / "q3" / "old.json").is_file()
+
+
+def test_a_process_given_a_state_directory_and_one_given_none_wait_for_each_other(tmp_path: Path) -> None:
+    folder, state = tmp_path / "decks", tmp_path / "state"
+    folder.mkdir()
+    holder = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import sys, time; from datalayer_decks.storage import DeckStore\n"
+            "with DeckStore(sys.argv[1], sys.argv[2]).locked():\n    print('held', flush=True); time.sleep(5)",
+            str(folder),
+            str(state),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
+    )
+    try:
+        assert holder.stdout is not None and holder.stdout.readline().strip() == "held"
+        started = time.monotonic()
+        with pytest.raises(StoreBusy):
+            # The same folder, reached by another path and with no state directory.
+            with directory_lock(tmp_path / "state" / ".." / "decks", timeout=0.3):
+                pass
+        assert time.monotonic() - started < 2
+    finally:
+        holder.kill()
+        holder.wait()
+    # Nothing was written in the folder for the lock.
+    assert list(folder.iterdir()) == []

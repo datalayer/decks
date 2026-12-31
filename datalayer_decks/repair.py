@@ -196,11 +196,10 @@ def check_yaml_deck(path: Path) -> list[str]:
 def repair(folder: Path, say: Callable[[str], None] = lambda _line: None) -> RepairReport:
     """Make every JSON and ``.yaml`` deck of ``folder`` a ``.deck`` file, then check every deck."""
     report = RepairReport()
-    # Where the folder's store keeps its lock and its backups: the folder, unless a state directory is named.
-    state = DeckStore(folder).state_directory
-    backups = _backups_in(state)
-    # The store's lock, as a save takes it: a server on this folder waits.
-    with directory_lock(state):
+    # Where the folder's store keeps its backups: the folder, unless a state directory is named.
+    backups = _backups_in(DeckStore(folder).state_directory)
+    # The folder's lock, as a save takes it: a server on this folder waits.
+    with directory_lock(folder):
         for path in _decks_in(folder, (".json",)):
             try:
                 target = convert_json_deck(path)
