@@ -14,6 +14,7 @@ from loro_sync.mcp import Caller, DirectLocator, Rooms, blank_seed
 from loro_sync.rooms import serve_websockets
 from mcp.server.mcpserver.exceptions import ToolError
 from reactor_mcp_server import build_host
+from reactor_mcp_server.extensions import apps
 
 from datalayer_decks.toolset import DecksExtension
 
@@ -39,7 +40,7 @@ class Served:
         self.rooms = Rooms(
             locator=DirectLocator(self.url), caller=self.caller, seed=self.seed, authorize=self.authorize, open_timeout=3.0
         )
-        self.mcp = build_host([DecksExtension(self.rooms)], name="toolset-test").build().server
+        self.mcp = build_host([DecksExtension(self.rooms), apps.extension()], name="toolset-test").build().server
 
     async def caller(self) -> Caller:
         return self.who

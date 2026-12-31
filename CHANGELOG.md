@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.51
+
+- `deck_show`: the deck drawn in a conversation, on a host of MCP Apps (Claude, VS Code, the Datalayer chat). The tool names the page `ui://datalayer-decks/view.html` and answers a sentence and a run of slides; the page draws them with the deck's own slide layouts, one at a time, and asks the host for the next run or a fresh one. It is one document (`datalayer_decks/view/`, built by `npm run build:view`, carried by the wheel) that holds no token, fetches nothing and runs no script but its own. A deck's own components are not drawn there and their code is not sent; Mermaid diagrams and pictures kept at an address are left out. `decks server` serves the page with the `decks` toolset. Needs loro-sync 2.5.1 or later.
+
 ## 1.0.50
 
 - The `decks` MCP toolset ships with this package (`datalayer_decks.toolset`, entry point `datalayer-decks` in `reactor.mcp.extensions`; it was loro-sync's): the `deck_` tools join a deck's room as a peer, and an edit is one small change in the room. `decks server` serves it on its own rooms at `/mcp?decks`, with `deck_list`, for an agent outside the page; the Datalayer MCP server serves the same tools for a deck of a space. Needs loro-sync 2.5.0 or later.

@@ -4,10 +4,11 @@
 
 """Build the JavaScript halves into ``share/`` when the wheel is built.
 
-The wheel carries two things besides the Python package: the standalone
-interface (``share/datalayer/reactor/apps/decks``) and the Module Federation
+The wheel carries three things besides the Python package: the standalone
+interface (``share/datalayer/reactor/apps/decks``), the Module Federation
 container that lets any Reactor host load the decks plugin
-(``share/datalayer/reactor/extensions/decks``). Both are ``npm`` builds, and
+(``share/datalayer/reactor/extensions/decks``), and what draws a deck in a
+conversation (``datalayer_decks/view``, the page of ``deck_show``). All are ``npm`` builds, and
 a wheel without them is a server with no face — so ``hatch build`` runs them
 when they are missing, and only then: a checkout that ran ``make build`` first,
 or a CI job that built the JavaScript in a step of its own, is not made to do
@@ -27,6 +28,8 @@ from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 ROOT = Path(__file__).parent
 APP = ROOT / "share" / "datalayer" / "reactor" / "apps" / "decks" / "index.html"
 CONTAINER = ROOT / "share" / "datalayer" / "reactor" / "extensions" / "decks" / "remoteEntry.js"
+# What draws a deck in a conversation (`deck_show`, MCP Apps): the toolset refuses to load without it.
+VIEW = ROOT / "datalayer_decks" / "view" / "view.js"
 
 
 class JavaScriptBuildHook(BuildHookInterface):
@@ -38,7 +41,8 @@ class JavaScriptBuildHook(BuildHookInterface):
         # not by pip. Only a real wheel must carry the built halves.
         if version == "editable" or os.environ.get("DATALAYER_DECKS_SKIP_JS"):
             return
-        missing = [name for name, marker in (("interface", APP), ("container", CONTAINER)) if not marker.is_file()]
+        halves = (("interface", APP), ("container", CONTAINER), ("conversation view", VIEW))
+        missing = [name for name, marker in halves if not marker.is_file()]
         if not missing:
             return
         npm = shutil.which("npm")
@@ -67,6 +71,6 @@ class JavaScriptBuildHook(BuildHookInterface):
                 subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=package, check=True)
         self.app.display_info(f"Building the {' and '.join(missing)} into share/ ...")
         subprocess.run([npm, "run", "build:all"], cwd=ROOT, check=True)
-        for name, marker in (("interface", APP), ("container", CONTAINER)):
+        for name, marker in halves:
             if not marker.is_file():
                 raise RuntimeError(f"The {name} build finished but {marker} is not there.")

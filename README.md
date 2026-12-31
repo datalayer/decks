@@ -1320,6 +1320,21 @@ package (`datalayer_decks.toolset`, the `datalayer-decks` entry point of
 `reactor.mcp.extensions`) and any reactor MCP server that has the package
 installed can serve it.
 
+**`deck_show`** draws the deck in the conversation, where the conversation
+is drawn by a host of [MCP Apps](https://github.com/modelcontextprotocol/ext-apps)
+(Claude, VS Code, the Datalayer chat): its slides one at a time, in the
+deck's template and the conversation's colour scheme, with Previous, Next
+and Refresh. Elsewhere it answers one sentence. The page
+(`ui://datalayer-decks/view.html`) is one document of about 500 kB (140 kB
+compressed) that holds no token and fetches nothing: it draws the run of
+slides the tool answered (20 by default) and asks the host for the next run
+or a fresh one, as a call of `deck_show` checked like any other. It does not
+follow the deck while people edit it: Refresh draws it again. What it leaves
+out is said where it would show: a deck's own components (their code is
+never sent to the page, so none of it runs there), Mermaid diagrams, and
+pictures kept at an address (only a picture written in the deck is drawn).
+Code is shown plain, and every step of a slide at once.
+
 The chat's footer has a **model menu**: the models Datalayer AI inference
 routes (Claude on Bedrock, Qwen on Alibaba), opening on the agent's own. The
 model picked answers the next message, on your account's credits.

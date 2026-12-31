@@ -116,7 +116,7 @@ jobs:
           # Without its peers: @datalayer/decks is the one built above, not yet published.
           (cd integrations/docusaurus && npm install --no-audit --no-fund --legacy-peer-deps && npm run build && npm test)
 
-      - name: Build the interface and the container (what the wheel carries)
+      - name: Build the interface, the container and the conversation view (what the wheel carries)
         if: steps.plan.outputs.python != ''
         working-directory: decks
         run: |
@@ -126,6 +126,10 @@ jobs:
           npm run extension:build
           test -f share/datalayer/reactor/apps/decks/index.html
           test -f share/datalayer/reactor/extensions/decks/remoteEntry.js
+          # What draws a deck in a conversation (`deck_show`): one script and one stylesheet in the Python package.
+          npm run build:view
+          test -f datalayer_decks/view/view.js
+          test -f datalayer_decks/view/view.css
 
       - name: Pack the npm packages
         if: steps.plan.outputs.npm != ''
@@ -145,8 +149,9 @@ jobs:
           set -euo pipefail
           python -m pip install --upgrade pip build
           python -m pip install -e ".[test]"
-          python -m pytest tests -q
-          # share/ is built above, so hatch_build.py has nothing to build.
+          # The view is built above: its tests are required, not skipped.
+          DATALAYER_DECKS_VIEW_BUILT=1 python -m pytest tests -q
+          # share/ and the view are built above, so hatch_build.py has nothing to build.
           python -m build --sdist --wheel --outdir dist-py .
           ls -la dist-py
           python - <<'PY'
