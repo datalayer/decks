@@ -6,6 +6,10 @@
 
 # Changelog
 
+## 1.0.54
+
+- `make build` also builds the page that draws a deck in a conversation (`datalayer_decks/view/`), and `make build-view` builds it alone. In a checkout without it, `decks server` started with an error and without its deck tools. The published wheel already carried the page.
+
 ## 1.0.53
 
 - The lock of a folder of decks is no longer a file of the folder (`.decks.lock`): it is `~/.datalayer/locks/decks/<a name made from the folder's real path>.lock` (or under `DATALAYER_LOCKS_DIR`). Every process on a folder meets the same lock, whatever state directory it was given: 1.0.52 kept the lock in the state directory, so a server given one and a command given none wrote the same folder with no lock between them. The state directory keeps the backups and the rooms. A `.decks.lock` left in a folder by an earlier version is not used and can be deleted.
